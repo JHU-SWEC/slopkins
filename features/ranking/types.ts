@@ -35,6 +35,8 @@ export type RankedPlate = {
   hall_slug: HallSlug | null;
   meal: MealType | null;
   created_at: string;
+  /** The day it was eaten (YYYY-MM-DD, Baltimore time). */
+  eaten_on: string;
   dish_names: string[];
   /** Path in the meal-photos bucket, or null if the meal has no photo. */
   photo_path: string | null;

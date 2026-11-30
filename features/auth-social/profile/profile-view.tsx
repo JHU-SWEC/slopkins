@@ -1,8 +1,10 @@
 import Link from "next/link";
 import type { PostList } from "@/features/feed/queries";
+import { Eatmap } from "@/features/ranking/components/eatmap";
 import { RankingsList } from "@/features/ranking/components/rankings-list";
 import WantToTry from "@/features/ranking/components/WantToTry";
 import type { RankedPlate } from "@/features/ranking/types";
+import { todayISO } from "@/lib/dates";
 import { ProfileTabs } from "./profile-tabs";
 import { ProfilePosts } from "./profile-posts";
 import { FollowButton } from "../social/follow-button";
@@ -139,7 +141,13 @@ export function ProfileView({
           {
             id: "activity",
             label: "Activity",
-            panel: <ProfilePosts list={posts} isOwner={isOwner} signedIn={isOwner || viewer.signedIn} />,
+            // The semester at a glance, then the posts themselves.
+            panel: (
+              <>
+                <Eatmap plates={rankedPlates} today={todayISO()} />
+                <ProfilePosts list={posts} isOwner={isOwner} signedIn={isOwner || viewer.signedIn} />
+              </>
+            ),
           },
           {
             id: "rankings",

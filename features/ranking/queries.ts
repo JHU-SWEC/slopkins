@@ -66,7 +66,7 @@ export async function getRankedPlates(supabase: SupabaseClient, userId: string):
   const { data } = await supabase
     .from("plate_rankings")
     .select(
-      "meal_id, sentiment, score, comment, meal:meals!inner(meal, created_at, photo_path, hall:dining_halls(slug), meal_dishes(dish:dishes(name)))",
+      "meal_id, sentiment, score, comment, meal:meals!inner(meal, eaten_on, created_at, photo_path, hall:dining_halls(slug), meal_dishes(dish:dishes(name)))",
     )
     .eq("user_id", userId)
     .order("score", { ascending: false });
@@ -79,6 +79,7 @@ export async function getRankedPlates(supabase: SupabaseClient, userId: string):
   return SENTIMENT_ORDER.flatMap((s) => rows.filter((row) => row.sentiment === s)).flatMap((row, index) => {
     const meal = one<{
       meal: MealType | null;
+      eaten_on: string;
       created_at: string;
       photo_path: string | null;
       hall: unknown;
@@ -97,6 +98,7 @@ export async function getRankedPlates(supabase: SupabaseClient, userId: string):
         hall_slug: hallSlug(one<{ slug: string }>(meal.hall)?.slug),
         meal: meal.meal,
         created_at: meal.created_at,
+        eaten_on: meal.eaten_on,
         dish_names: (meal.meal_dishes ?? []).flatMap((md) => one<{ name: string }>(md.dish)?.name ?? []),
         photo_path: meal.photo_path,
       },
