@@ -73,13 +73,18 @@ export function Eatmap({ plates, today }: { plates: RankedPlate[]; today: string
   // Roving focus: the map is one tab stop; arrow keys move between days.
   const [focused, setFocused] = useState(today);
   const cells = useRef(new Map<string, HTMLButtonElement>());
-  const root = useRef<HTMLElement>(null);
+  // The squares and the open day. A click anywhere else (including the empty
+  // space beside the map on wide screens) closes the day.
+  const grid = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
 
   // Clicking or tapping anywhere outside the map closes the open day.
   useEffect(() => {
     if (!open) return;
     function onPointerDown(event: PointerEvent) {
-      if (!root.current?.contains(event.target as Node)) setOpen(null);
+      const target = event.target as Node;
+      if (grid.current?.contains(target) || panel.current?.contains(target)) return;
+      setOpen(null);
     }
     document.addEventListener("pointerdown", onPointerDown);
     return () => document.removeEventListener("pointerdown", onPointerDown);
@@ -111,7 +116,7 @@ export function Eatmap({ plates, today }: { plates: RankedPlate[]; today: string
   const openPlates = open ? (byDay.get(open) ?? []) : [];
 
   return (
-    <section ref={root} aria-label="Dining activity" className="mb-6">
+    <section aria-label="Dining activity" className="mb-6">
       <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-500">
         <span>
           Active days <span className="font-semibold tabular-nums text-gray-900">{activeDays}</span>
@@ -125,6 +130,7 @@ export function Eatmap({ plates, today }: { plates: RankedPlate[]; today: string
       </p>
 
       <div
+        ref={grid}
         role="group"
         aria-label="Plates ranked per day, last six months. Use the arrow keys to move between days."
         className="mt-3 flex"
@@ -191,7 +197,7 @@ export function Eatmap({ plates, today }: { plates: RankedPlate[]; today: string
       {/* The day you tapped: its plates, until you tap it again or close it. */}
       <div aria-live="polite">
         {open && (
-          <div className="mt-3 rounded-xl bg-gray-50 px-3 py-2.5 dark:bg-white/5">
+          <div ref={panel} className="mt-3 rounded-xl bg-gray-50 px-3 py-2.5 dark:bg-white/5">
             <div className="flex items-center justify-between gap-2 text-sm font-semibold">
               <p>
                 {formatDay(open)}{" "}
