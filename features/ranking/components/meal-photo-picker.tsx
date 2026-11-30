@@ -97,29 +97,46 @@ export function useMealPhoto(): MealPhoto {
   return { path, preview, uploading, error, pick, remove };
 }
 
-// "Add a photo" for the Your meal dialog. No capture attribute, so phones offer
-// both the camera and the photo library.
+// "Add a photo" for the Your meal dialog. On phones and tablets (a coarse
+// pointer) there are two buttons: Take photo opens the camera directly
+// (capture="environment", the back camera) and Choose photo opens the
+// library. Computers have no camera flow for file inputs, so they get one
+// button that opens the file picker.
 export function MealPhotoPicker({ photo, disabled = false }: { photo: MealPhoto; disabled?: boolean }) {
-  const input = useRef<HTMLInputElement>(null);
+  const library = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
 
-  function choose() {
-    input.current?.click();
+  function onFile(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = ""; // lets you pick the same photo again
+    if (file) photo.pick(file);
   }
+
+  const hiddenInput = "sr-only";
+  const secondary = "py-1 font-semibold disabled:opacity-40";
+  const bigButton =
+    "flex min-h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border-2 border-dashed border-gray-200 px-3 py-3 text-sm font-semibold text-gray-600 transition hover:bg-gray-50 disabled:opacity-40";
 
   return (
     <div className="mb-3">
       <input
-        ref={input}
+        ref={library}
         type="file"
         accept="image/*"
-        className="sr-only"
+        className={hiddenInput}
         tabIndex={-1}
         aria-hidden
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          event.target.value = ""; // lets you pick the same photo again
-          if (file) photo.pick(file);
-        }}
+        onChange={onFile}
+      />
+      <input
+        ref={camera}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className={hiddenInput}
+        tabIndex={-1}
+        aria-hidden
+        onChange={onFile}
       />
 
       {photo.preview ? (
@@ -138,9 +155,17 @@ export function MealPhotoPicker({ photo, disabled = false }: { photo: MealPhoto;
             <div className="mt-1 flex gap-4">
               <button
                 type="button"
-                onClick={choose}
+                onClick={() => camera.current?.click()}
                 disabled={disabled}
-                className="py-1 font-semibold text-brand disabled:opacity-40"
+                className={`${secondary} hidden text-brand pointer-coarse:block`}
+              >
+                Retake
+              </button>
+              <button
+                type="button"
+                onClick={() => library.current?.click()}
+                disabled={disabled}
+                className={`${secondary} text-brand`}
               >
                 Change
               </button>
@@ -148,7 +173,7 @@ export function MealPhotoPicker({ photo, disabled = false }: { photo: MealPhoto;
                 type="button"
                 onClick={photo.remove}
                 disabled={disabled}
-                className="py-1 font-semibold text-gray-500 disabled:opacity-40"
+                className={`${secondary} text-gray-500`}
               >
                 Remove
               </button>
@@ -156,27 +181,39 @@ export function MealPhotoPicker({ photo, disabled = false }: { photo: MealPhoto;
           </div>
         </div>
       ) : (
-        <button
-          type="button"
-          onClick={choose}
-          disabled={disabled}
-          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-md border-2 border-dashed border-gray-200 px-4 py-3 text-sm font-semibold text-gray-600 transition hover:bg-gray-50 disabled:opacity-40"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-            className="size-5"
+        <>
+          {/* Phones and tablets: camera or library. */}
+          <div className="hidden gap-2 pointer-coarse:flex">
+            <button
+              type="button"
+              onClick={() => camera.current?.click()}
+              disabled={disabled}
+              className={`${bigButton} flex-1`}
+            >
+              <CameraIcon />
+              Take photo
+            </button>
+            <button
+              type="button"
+              onClick={() => library.current?.click()}
+              disabled={disabled}
+              className={`${bigButton} flex-1`}
+            >
+              <LibraryIcon />
+              Choose photo
+            </button>
+          </div>
+          {/* Computers: the file picker. */}
+          <button
+            type="button"
+            onClick={() => library.current?.click()}
+            disabled={disabled}
+            className={`${bigButton} w-full pointer-coarse:hidden`}
           >
-            <path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" />
-            <circle cx="12" cy="13" r="3.5" />
-          </svg>
-          Add a photo <span className="font-normal text-gray-400">(optional)</span>
-        </button>
+            <CameraIcon />
+            Add a photo <span className="font-normal text-gray-400">(optional)</span>
+          </button>
+        </>
       )}
 
       {photo.error && (
@@ -185,5 +222,42 @@ export function MealPhotoPicker({ photo, disabled = false }: { photo: MealPhoto;
         </p>
       )}
     </div>
+  );
+}
+
+function CameraIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="size-5"
+    >
+      <path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" />
+      <circle cx="12" cy="13" r="3.5" />
+    </svg>
+  );
+}
+
+function LibraryIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      className="size-5"
+    >
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <circle cx="9" cy="10" r="1.5" />
+      <path d="m21 16-5-5-9 9" />
+    </svg>
   );
 }
