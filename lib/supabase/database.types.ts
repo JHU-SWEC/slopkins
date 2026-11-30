@@ -726,6 +726,7 @@ export type Database = {
         Args: { p_author_ids: string[]; p_limit?: number }
         Returns: Json
       }
+      get_want_to_try: { Args: { p_user_id: string }; Returns: Json }
       meal_save_counts: {
         Args: { p_meal_ids: number[] }
         Returns: {

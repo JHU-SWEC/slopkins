@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
-import { getProfileData } from "@/features/auth-social/profile/queries";
-import { getUserPosts } from "@/features/feed/queries";
-import { getRankedPlates } from "@/features/ranking/queries";
+import {
+  getProfileData,
+  getProfileRank,
+  getProfileTabsData,
+} from "@/features/auth-social/profile/queries";
 import { ProfileView } from "@/features/auth-social/profile/profile-view";
 import { ProfileMessage, ProfileSkeleton } from "@/features/auth-social/profile/profile-shell";
 import { connection } from "next/server";
@@ -30,10 +32,11 @@ async function MyProfile() {
   } = await getSignedInUser(supabase);
   if (!user) redirect("/login");
 
-  const [data, posts, rankedPlates] = await Promise.all([
+  // Your id is known already, so the tabs start loading alongside the header.
+  const tabs = getProfileTabsData(supabase, user.id);
+  const [data, rank] = await Promise.all([
     getProfileData(supabase, { id: user.id }),
-    getUserPosts(supabase, user.id),
-    getRankedPlates(supabase, user.id),
+    getProfileRank(supabase, user.id),
   ]);
   if (!data) {
     return (
@@ -46,5 +49,5 @@ async function MyProfile() {
     );
   }
 
-  return <ProfileView data={data} posts={posts} rankedPlates={rankedPlates} isOwner />;
+  return <ProfileView data={{ ...data, rank }} tabs={tabs} isOwner />;
 }

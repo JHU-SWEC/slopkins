@@ -168,27 +168,6 @@ export async function getMealsWithPendingDishes(
   return toMeals(supabase, pending);
 }
 
-/**
- * Dishes a user saved to Want to try, newest first. Public (anyone can read
- * dish_alerts); only the owner can change them.
- */
-export async function getWantToTry(supabase: SupabaseClient, userId: string): Promise<WantToTryItem[]> {
-  const { data } = await supabase
-    .from("dish_alerts")
-    .select(`created_at, dish:dishes(${DISH_COLUMNS})`)
-    .eq("user_id", userId)
-    .order("created_at", { ascending: false });
-  const rows = (data ?? []) as { created_at: string; dish: unknown }[];
-  const dishes = await withPlaces(
-    supabase,
-    rows.flatMap((row) => one<DishRow>(row.dish) ?? []),
-  );
-  return rows.flatMap((row) => {
-    const dish = dishes.get(one<DishRow>(row.dish)?.id ?? 0);
-    return dish ? [{ dish, saved_at: row.created_at }] : [];
-  });
-}
-
 /** Nutrislice food ids of the user's Want to try dishes, for the bookmarks on a menu. */
 export async function getWantToTryFoodIds(supabase: SupabaseClient, userId: string): Promise<number[]> {
   const { data } = await supabase
@@ -201,36 +180,35 @@ export async function getWantToTryFoodIds(supabase: SupabaseClient, userId: stri
   });
 }
 
-/** Plates a user saved from other people's posts, newest first. Public. */
-export async function getSavedPlates(supabase: SupabaseClient, userId: string): Promise<SavedPlate[]> {
-  const { data } = await supabase
-    .from("saved_plates")
-    .select(
-      "id, meal_id, meal, dish_ids, created_at, hall:dining_halls(slug, name), source:meals(photo_path, person:profiles!meals_user_id_fkey(username, display_name))",
-    )
-    .eq("user_id", userId)
-    .order("created_at", { ascending: false });
-  const rows = (data ?? []) as Record<string, unknown>[];
-
-  // One lookup for every dish name across the plates.
-  const ids = [...new Set(rows.flatMap((row) => row.dish_ids as number[]))];
-  const { data: dishRows } =
-    ids.length === 0 ? { data: [] } : await supabase.from("dishes").select("id, name").in("id", ids);
-  const names = new Map((dishRows ?? []).map((dish) => [dish.id as number, dish.name as string]));
-
-  return rows.map((row) => ({
-    id: row.id as number,
-    meal_id: (row.meal_id as number | null) ?? null,
-    hall: one<{ slug: string; name: string }>(row.hall),
-    meal: (row.meal as string | null) ?? null,
-    dishes: (row.dish_ids as number[]).flatMap((id) => {
-      const name = names.get(id);
-      return name ? [{ id, name }] : [];
-    }),
-    from: one<{ username: string; display_name: string | null }>(one<{ person: unknown }>(row.source)?.person),
-    photo_path: one<{ photo_path: string | null }>(row.source)?.photo_path ?? null,
-    saved_at: row.created_at as string,
-  }));
+/**
+ * A profile's Want to Try tab in one call (get_want_to_try): dishes bookmarked
+ * on menus and plates saved from posts, both newest first. Public; only the
+ * owner can change them.
+ */
+export async function getWantToTryTab(
+  supabase: SupabaseClient,
+  userId: string,
+): Promise<{ wantToTry: WantToTryItem[]; savedPlates: SavedPlate[] }> {
+  const { data, error } = await supabase.rpc("get_want_to_try", { p_user_id: userId });
+  if (error) console.error("[get_want_to_try]", error.message);
+  const result = (data ?? {}) as {
+    dishes?: { saved_at: string; dish: DishRow & { hall_slug: string | null; station: string | null } }[];
+    plates?: SavedPlate[];
+  };
+  return {
+    wantToTry: (result.dishes ?? []).map(({ saved_at, dish }) => ({
+      saved_at,
+      dish: {
+        id: dish.id,
+        name: dish.name,
+        calories: dish.calories === null ? null : Number(dish.calories),
+        rankable: dish.rankable,
+        station: dish.station,
+        hall_slug: hallSlug(dish.hall_slug),
+      },
+    })),
+    savedPlates: result.plates ?? [],
+  };
 }
 
 /** An item's community score: the average of every ranked plate it was on. */
