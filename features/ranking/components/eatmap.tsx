@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getHall } from "@/lib/halls";
 import { addDays, formatDay } from "@/lib/dates";
 import { formatScore } from "../score";
@@ -73,6 +73,17 @@ export function Eatmap({ plates, today }: { plates: RankedPlate[]; today: string
   // Roving focus: the map is one tab stop; arrow keys move between days.
   const [focused, setFocused] = useState(today);
   const cells = useRef(new Map<string, HTMLButtonElement>());
+  const root = useRef<HTMLElement>(null);
+
+  // Clicking or tapping anywhere outside the map closes the open day.
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(event: PointerEvent) {
+      if (!root.current?.contains(event.target as Node)) setOpen(null);
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [open]);
 
   if (byDay.size === 0) return null;
 
@@ -100,7 +111,7 @@ export function Eatmap({ plates, today }: { plates: RankedPlate[]; today: string
   const openPlates = open ? (byDay.get(open) ?? []) : [];
 
   return (
-    <section aria-label="Dining activity" className="mb-6">
+    <section ref={root} aria-label="Dining activity" className="mb-6">
       <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-500">
         <span>
           Active days <span className="font-semibold tabular-nums text-gray-900">{activeDays}</span>
