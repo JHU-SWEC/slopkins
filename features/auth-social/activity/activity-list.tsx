@@ -12,11 +12,12 @@ export function ActivityList({
   now,
 }: {
   items: ActivityItem[];
-  /** When you last opened Activity (ISO), or null on your first visit. */
+  /** When you last opened Activity (ISO), or null on your first visit (all new). */
   lastSeen: string | null;
   now: number;
 }) {
-  const isNew = (item: ActivityItem) => lastSeen !== null && item.at > lastSeen;
+  // Matches the bell's badge, which counts everything on a first visit.
+  const isNew = (item: ActivityItem) => lastSeen === null || item.at > lastSeen;
 
   const groups = [
     { title: "New", items: items.filter(isNew) },
