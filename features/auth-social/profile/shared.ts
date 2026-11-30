@@ -1,5 +1,4 @@
 // Used by both server code and browser code, so nothing server-only here.
-import type { SavedPlate, WantToTryItem } from "@/features/ranking/types";
 import type { Tables } from "@/lib/supabase/database.types";
 
 export type Profile = Pick<
@@ -9,12 +8,6 @@ export type Profile = Pick<
 
 export type ProfileData = {
   profile: Profile;
-  /** False until the profile-page migration adds grade/major/bio. */
-  detailsReady: boolean;
-  /** Dishes they bookmarked on menus. Public. */
-  wantToTry: WantToTryItem[];
-  /** Plates saved from other people's posts. Public. */
-  savedPlates: SavedPlate[];
   followers: number;
   following: number;
   rank: { position: number } | null;

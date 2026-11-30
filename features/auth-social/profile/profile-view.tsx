@@ -1,15 +1,15 @@
 import Link from "next/link";
-import type { PostList } from "@/features/feed/queries";
+import { Suspense } from "react";
 import { Eatmap } from "@/features/ranking/components/eatmap";
 import { RankingsList } from "@/features/ranking/components/rankings-list";
 import WantToTry from "@/features/ranking/components/WantToTry";
-import type { RankedPlate } from "@/features/ranking/types";
 import { todayISO } from "@/lib/dates";
 import { ProfileTabs } from "./profile-tabs";
 import { ProfilePosts } from "./profile-posts";
 import { FollowButton } from "../social/follow-button";
 import { Avatar } from "./avatar";
 import { ShareButton } from "./share-button";
+import type { ProfileTabsData } from "./queries";
 import {
   avatarSrc,
   isPlaceholderUsername,
@@ -23,22 +23,23 @@ export type Viewer = { signedIn: boolean; iFollow: boolean; followsMe: boolean }
 // The whole profile page. `isOwner` = you're looking at your own profile,
 // which adds Edit, your own ranked list, and "add something" hints. Anyone else
 // sees a Follow button instead.
+//
+// The header renders as soon as its one query is back; the tabs' data
+// (`tabs`, already loading) streams in under it, so the page never waits on
+// the slowest list.
 export function ProfileView({
   data,
-  posts,
-  rankedPlates,
+  tabs,
   isOwner,
   viewer = { signedIn: false, iFollow: false, followsMe: false },
 }: {
   data: ProfileData;
-  /** Their logged meals, shown like the feed. */
-  posts: PostList;
-  /** Every plate they ranked, best first (Rankings tab). */
-  rankedPlates: RankedPlate[];
+  /** Everything under the header, started before the header was ready. */
+  tabs: Promise<ProfileTabsData>;
   isOwner: boolean;
   viewer?: Viewer;
 }) {
-  const { profile, wantToTry, savedPlates } = data;
+  const { profile } = data;
   const name = shownName(profile);
 
   return (
@@ -136,33 +137,64 @@ export function ProfileView({
       </section>
 
       {/* ---------- 2. Tabs: Activity (posts by date), Rankings (your list, best first), Want to Try ---------- */}
-      <ProfileTabs
-        tabs={[
-          {
-            id: "activity",
-            label: "Activity",
-            // The semester at a glance, then the posts themselves.
-            panel: (
-              <>
-                <Eatmap plates={rankedPlates} today={todayISO()} />
-                <ProfilePosts list={posts} isOwner={isOwner} signedIn={isOwner || viewer.signedIn} />
-              </>
-            ),
-          },
-          {
-            id: "rankings",
-            label: "Rankings",
-            panel: <RankingsList plates={rankedPlates} isOwner={isOwner} />,
-          },
-          // Public, like the rest of the profile; only you can remove things.
-          {
-            id: "want-to-try",
-            label: "Want to Try",
-            panel: <WantToTry items={wantToTry} plates={savedPlates} isOwner={isOwner} />,
-          },
-        ]}
-      />
+      <Suspense fallback={<TabsSkeleton />}>
+        <ProfileTabsSection tabs={tabs} isOwner={isOwner} signedIn={isOwner || viewer.signedIn} />
+      </Suspense>
+    </div>
+  );
+}
 
+async function ProfileTabsSection({
+  tabs,
+  isOwner,
+  signedIn,
+}: {
+  tabs: Promise<ProfileTabsData>;
+  isOwner: boolean;
+  signedIn: boolean;
+}) {
+  const { posts, rankedPlates, wantToTry, savedPlates } = await tabs;
+  return (
+    <ProfileTabs
+      tabs={[
+        {
+          id: "activity",
+          label: "Activity",
+          // The last six months at a glance, then the posts themselves.
+          panel: (
+            <>
+              <Eatmap plates={rankedPlates} today={todayISO()} />
+              <ProfilePosts list={posts} isOwner={isOwner} signedIn={signedIn} />
+            </>
+          ),
+        },
+        {
+          id: "rankings",
+          label: "Rankings",
+          panel: <RankingsList plates={rankedPlates} isOwner={isOwner} />,
+        },
+        // Public, like the rest of the profile; only you can remove things.
+        {
+          id: "want-to-try",
+          label: "Want to Try",
+          panel: <WantToTry items={wantToTry} plates={savedPlates} isOwner={isOwner} />,
+        },
+      ]}
+    />
+  );
+}
+
+/** The tab bar and a few gray rows, while the tabs' data streams in. */
+function TabsSkeleton() {
+  return (
+    <div className="animate-pulse" aria-label="Loading">
+      <div className="-mx-4 mt-6 flex gap-2 border-b border-gray-200 px-4 py-3">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="mx-auto h-4 w-20 rounded bg-gray-100" />
+        ))}
+      </div>
+      <div className="mt-4 h-28 rounded-2xl bg-gray-100" />
+      <div className="mt-4 h-48 rounded-2xl bg-gray-100" />
     </div>
   );
 }

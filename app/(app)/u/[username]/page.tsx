@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
-import { getProfileData } from "@/features/auth-social/profile/queries";
+import {
+  getProfileData,
+  getProfileRank,
+  getProfileTabsData,
+} from "@/features/auth-social/profile/queries";
 import { getRelationships } from "@/features/auth-social/social/queries";
-import { getUserPosts } from "@/features/feed/queries";
-import { getRankedPlates } from "@/features/ranking/queries";
 import { ProfileView } from "@/features/auth-social/profile/profile-view";
 import { ProfileMessage, ProfileSkeleton } from "@/features/auth-social/profile/profile-shell";
 import { connection } from "next/server";
@@ -47,18 +49,18 @@ async function UserProfile({ username }: { username: string }) {
 
   const viewerId = user?.id ?? null;
   const isOwner = data.profile.id === viewerId;
-  // Do you follow them, and do they follow you? (For the Follow button.)
-  const [{ iFollow, followsMe }, posts, rankedPlates] = await Promise.all([
+  // Start everything under the header now; it streams in on its own.
+  const tabs = getProfileTabsData(supabase, data.profile.id);
+  // The header still needs their rank and whether you follow each other.
+  const [rank, { iFollow, followsMe }] = await Promise.all([
+    getProfileRank(supabase, data.profile.id),
     getRelationships(supabase, viewerId, [data.profile.id]),
-    getUserPosts(supabase, data.profile.id),
-    getRankedPlates(supabase, data.profile.id),
   ]);
 
   return (
     <ProfileView
-      data={data}
-      posts={posts}
-      rankedPlates={rankedPlates}
+      data={{ ...data, rank }}
+      tabs={tabs}
       isOwner={isOwner}
       viewer={{
         signedIn: viewerId !== null,
