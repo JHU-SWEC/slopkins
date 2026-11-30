@@ -2,11 +2,12 @@ import Link from "next/link";
 import { Suspense } from "react";
 import PendingMeals from "@/features/ranking/components/PendingMeals";
 import { halls } from "@/lib/halls";
+import { PAGE_TITLE } from "@/lib/ui";
 
 export default function Dining() {
   return (
     <>
-      <h1 className="text-2xl font-bold tracking-tight text-heritage-blue dark:text-white">Dining halls</h1>
+      <h1 className={PAGE_TITLE}>Dining halls</h1>
       <p className="mt-1 text-gray-500">Where did you just eat?</p>
 
       {/* Logged meals with dishes still waiting to be ranked. */}

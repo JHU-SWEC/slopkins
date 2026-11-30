@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PAGE_TITLE, button } from "@/lib/ui";
 
 // Gray placeholder blocks shown for a split second while a profile loads.
 export function ProfileSkeleton() {
@@ -29,11 +30,11 @@ export function ProfileMessage({
 }) {
   return (
     <div className="py-16 text-center">
-      <h1 className="text-2xl font-bold tracking-tight text-heritage-blue dark:text-white">{title}</h1>
+      <h1 className={PAGE_TITLE}>{title}</h1>
       <p className="mt-2 text-gray-500">{body}</p>
       <Link
         href={linkHref}
-        className="mt-6 inline-block rounded-xl bg-brand px-5 py-3 font-semibold text-on-brand transition hover:bg-brand/90"
+        className={`mt-6 ${button()}`}
       >
         {linkLabel}
       </Link>

@@ -1,7 +1,8 @@
 import { shownName } from "@/features/auth-social/profile/shared";
 import { getHall } from "@/lib/halls";
 import type { SavedPlate, WantToTryItem } from "../types";
-import { EmptyTab, LIST_BOX, LIST_ROW, ListCount, PlateThumb, RowText } from "./list-row";
+import { EmptyState } from "@/lib/ui";
+import { LIST_BOX, LIST_ROW, ListCount, PlateThumb, RowText } from "./list-row";
 import { RemoveSavedPlate, RemoveWantToTry } from "./want-to-try-buttons";
 
 /**
@@ -21,12 +22,11 @@ export default function WantToTry({
 }) {
   if (items.length === 0 && plates.length === 0) {
     return isOwner ? (
-      <EmptyTab
-        message="Tap the bookmark on a dish or a friend's post to save it here."
-        action={{ label: "Browse menus", href: "/dining" }}
-      />
+      <EmptyState action={{ label: "Browse menus", href: "/dining" }}>
+        Tap the bookmark on a dish or a friend&apos;s post to save it here.
+      </EmptyState>
     ) : (
-      <EmptyTab message="Nothing saved yet." />
+      <EmptyState>No saved dishes yet.</EmptyState>
     );
   }
 

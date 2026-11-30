@@ -5,6 +5,7 @@ import { PeopleList } from "@/features/auth-social/social/people-list";
 import { getNewestProfiles, searchProfiles } from "@/features/auth-social/social/queries";
 import { SearchBox } from "@/features/auth-social/social/search-box";
 import { connection } from "next/server";
+import { EmptyState, PAGE_TITLE } from "@/lib/ui";
 
 export const metadata: Metadata = { title: "Explore · Slopkins" };
 
@@ -13,7 +14,7 @@ export default function ExplorePage({ searchParams }: PageProps<"/explore">) {
   const query = searchParams.then(({ q }) => (typeof q === "string" ? q : ""));
   return (
     <div className="text-heritage-blue dark:text-white">
-      <h1 className="text-2xl font-bold tracking-tight">Explore</h1>
+      <h1 className={PAGE_TITLE}>Explore</h1>
 
       {/* Section 1: Find friends (search, then new members). Section 2, Featured
           lists, comes after it inside Results, before you type. */}
@@ -59,9 +60,7 @@ async function Results({ query }: { query: string }) {
         {/* Placeholder: the lists themselves are still to be decided. */}
         <section className="mt-10">
           <h2 className="text-lg font-bold tracking-tight">Featured lists</h2>
-          <p className="mt-3 rounded-2xl border-2 border-dashed border-gray-200 p-6 text-center text-sm text-gray-500">
-            Coming soon.
-          </p>
+          <EmptyState className="mt-3">Coming soon.</EmptyState>
         </section>
       </>
     );

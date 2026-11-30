@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { mealDate, mealTitle } from "../format";
 import type { RankedPlate } from "../types";
-import { EmptyTab, LIST_BOX, LIST_ROW, ListCount, PlateThumb, RowText } from "./list-row";
+import { EmptyState } from "@/lib/ui";
+import { LIST_BOX, LIST_ROW, ListCount, PlateThumb, RowText } from "./list-row";
 import { ScoreCircle } from "./score-circle";
 
 type Order = "best" | "worst";
@@ -22,9 +23,9 @@ export function RankingsList({ plates, isOwner }: { plates: RankedPlate[]; isOwn
 
   if (plates.length === 0) {
     return isOwner ? (
-      <EmptyTab message="Plates you rank will show up here, best first." action={{ label: "Log a meal", href: "/dining" }} />
+      <EmptyState action={{ label: "Log a meal", href: "/dining" }}>Plates you rank will show up here, best first.</EmptyState>
     ) : (
-      <EmptyTab message="No plates ranked yet." />
+      <EmptyState>No plates ranked yet.</EmptyState>
     );
   }
 

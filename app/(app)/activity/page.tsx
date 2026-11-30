@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
+import { EmptyState, PAGE_TITLE } from "@/lib/ui";
 import { ActivityList } from "@/features/auth-social/activity/activity-list";
 import { MarkActivitySeen } from "@/features/auth-social/activity/mark-seen";
 import { getActivity } from "@/features/auth-social/activity/queries";
@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Notifications · Slopkins" };
 export default function ActivityPage() {
   return (
     <div className="text-heritage-blue dark:text-white">
-      <h1 className="mb-4 text-2xl font-bold tracking-tight">Notifications</h1>
+      <h1 className={`mb-6 ${PAGE_TITLE}`}>Notifications</h1>
       <Suspense fallback={<ActivitySkeleton />}>
         <Activity />
       </Suspense>
@@ -34,12 +34,9 @@ async function Activity() {
 
   if (!user) {
     return (
-      <Empty>
-        <Link href="/login" className="font-semibold underline">
-          Log in
-        </Link>{" "}
-        to see who followed you and who liked, commented on or bookmarked your posts.
-      </Empty>
+      <EmptyState action={{ label: "Log in", href: "/login" }}>
+        Log in to see who followed you and who liked, commented on or bookmarked your posts.
+      </EmptyState>
     );
   }
 
@@ -50,25 +47,14 @@ async function Activity() {
     <>
       <MarkActivitySeen />
       {items.length === 0 ? (
-        <Empty>
-          Nothing here yet. When people follow you, or like, comment on or bookmark your posts,
-          it&apos;ll show up here.{" "}
-          <Link href="/explore" className="font-semibold underline">
-            Find people to follow
-          </Link>
-        </Empty>
+        <EmptyState action={{ label: "Find people to follow", href: "/explore" }}>
+          No notifications yet. When people follow you, or like, comment on or bookmark your posts,
+          you&apos;ll see it here.
+        </EmptyState>
       ) : (
         <ActivityList items={items} lastSeen={lastSeen} now={now} />
       )}
     </>
-  );
-}
-
-function Empty({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="rounded-2xl border-2 border-dashed border-gray-200 p-6 text-center text-sm text-gray-500 dark:border-white/15 dark:text-white/60">
-      {children}
-    </p>
   );
 }
 

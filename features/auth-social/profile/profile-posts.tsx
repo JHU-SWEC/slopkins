@@ -1,6 +1,6 @@
 import { Post } from "@/features/feed/post";
 import type { PostList } from "@/features/feed/queries";
-import { EmptyTab } from "@/features/ranking/components/list-row";
+import { EmptyState } from "@/lib/ui";
 
 /**
  * The Posts tab: every meal this person logged, newest first, as the same
@@ -19,9 +19,9 @@ export function ProfilePosts({
 
   if (posts.length === 0) {
     return isOwner ? (
-      <EmptyTab message="Meals you log will show up here." action={{ label: "Log a meal", href: "/dining" }} />
+      <EmptyState action={{ label: "Log a meal", href: "/dining" }}>Meals you log will show up here.</EmptyState>
     ) : (
-      <EmptyTab message="No meals logged yet." />
+      <EmptyState>No meals logged yet.</EmptyState>
     );
   }
 

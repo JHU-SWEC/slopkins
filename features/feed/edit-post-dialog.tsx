@@ -6,6 +6,7 @@ import { timeAgo } from "@/features/auth-social/activity/shared";
 import { mealPhotoSrc } from "@/features/ranking/photo";
 import { editPostAction } from "./actions";
 import type { FeedPost } from "./queries";
+import { button } from "@/lib/ui";
 
 const MAX_NOTES = 500;
 
@@ -172,7 +173,7 @@ export function EditPostDialog({ post, now, onClose }: { post: FeedPost; now: nu
             type="button"
             onClick={close}
             disabled={saving}
-            className="rounded-lg px-4 py-2 text-sm font-semibold text-gray-600 transition hover:bg-gray-100 disabled:opacity-40"
+            className={button("ghost", { size: "sm" })}
           >
             Cancel
           </button>
@@ -180,7 +181,7 @@ export function EditPostDialog({ post, now, onClose }: { post: FeedPost; now: nu
             type="button"
             onClick={save}
             disabled={saving || !changed}
-            className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-on-brand transition hover:bg-brand/90 disabled:opacity-40"
+            className={button("primary", { size: "sm" })}
           >
             {saving ? "Saving…" : "Save"}
           </button>

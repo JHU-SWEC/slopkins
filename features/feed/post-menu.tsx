@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { deletePostAction } from "./actions";
 import { EditPostDialog } from "./edit-post-dialog";
 import type { FeedPost } from "./queries";
+import { button } from "@/lib/ui";
 
 // "⋯" menu on your own feed posts: Edit post (a popup for the notes and
 // photo) and Delete post (with a confirm step). Big tap targets for phones.
@@ -82,7 +83,7 @@ export function PostMenu({ post, now }: { post: FeedPost; now: number }) {
                   type="button"
                   onClick={() => setConfirming(false)}
                   disabled={working}
-                  className="flex-1 rounded-md border border-gray-200 py-2.5 text-sm font-semibold text-gray-700 disabled:opacity-40"
+                  className={`flex-1 ${button("secondary", { size: "sm" })}`}
                 >
                   Cancel
                 </button>
@@ -90,7 +91,7 @@ export function PostMenu({ post, now }: { post: FeedPost; now: number }) {
                   type="button"
                   onClick={deletePost}
                   disabled={working}
-                  className="flex-1 rounded-md bg-red-600 py-2.5 text-sm font-semibold text-white disabled:opacity-60"
+                  className={`flex-1 ${button("danger", { size: "sm" })}`}
                 >
                   {working ? "Deleting…" : "Delete post"}
                 </button>

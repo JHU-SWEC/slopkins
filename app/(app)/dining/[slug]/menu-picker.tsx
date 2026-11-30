@@ -16,6 +16,7 @@ import { BasisToggle } from "./basis-toggle";
 import { MealCart, servingsOf, type CartItem } from "./meal-cart";
 import { NutritionFacts } from "./nutrition-facts";
 import { useShowMacros } from "../use-macros";
+import { button } from "@/lib/ui";
 
 type SortKey = "menu" | "calories" | "protein" | "carbs" | "fat" | "sugar" | "fiber" | "sodium";
 type SortDirection = "asc" | "desc";
@@ -393,7 +394,7 @@ export function MenuPicker({
             type="button"
             disabled={cartItems.length === 0}
             onClick={() => setCartOpen(true)}
-            className="rounded-md bg-brand px-5 py-3 font-semibold text-on-brand transition hover:bg-brand/90 disabled:opacity-40 disabled:hover:bg-brand"
+            className={button()}
           >
             Review meal
           </button>

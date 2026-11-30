@@ -17,10 +17,5 @@ export const SENTIMENT_STYLES: Record<Sentiment, { score: string; number: string
   disliked: { score: "bg-rose-500 text-white", number: "text-rose-600" },
 };
 
-export const primaryButton =
-  "block w-full rounded-md bg-brand py-3 text-center font-semibold text-on-brand transition hover:bg-brand/90 disabled:opacity-40";
-export const secondaryButton =
-  "block w-full rounded-md border border-gray-200 py-3 text-center font-semibold transition hover:bg-gray-50";
-
 /** A bordered list, like the menu and hall lists. */
 export const listBox = "divide-y divide-gray-100 rounded-2xl border border-gray-200";

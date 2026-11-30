@@ -160,7 +160,7 @@ export function MealPhotoPicker({ photo, disabled = false }: { photo: MealPhoto;
           type="button"
           onClick={choose}
           disabled={disabled}
-          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-md border-2 border-dashed border-gray-200 px-4 py-3 text-sm font-semibold text-gray-600 transition hover:bg-gray-50 disabled:opacity-40"
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-gray-200 px-4 py-3 text-sm font-semibold text-gray-600 transition hover:bg-gray-50 disabled:opacity-40"
         >
           <svg
             viewBox="0 0 24 24"

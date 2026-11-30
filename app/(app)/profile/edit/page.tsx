@@ -10,6 +10,7 @@ import { EditProfileForm } from "@/features/auth-social/profile/edit-profile-for
 import { ProfileMessage } from "@/features/auth-social/profile/profile-shell";
 import { isPlaceholderUsername, suggestUsername } from "@/features/auth-social/profile/shared";
 import { connection } from "next/server";
+import { PAGE_TITLE } from "@/lib/ui";
 
 export const metadata: Metadata = { title: "Edit profile · Slopkins" };
 
@@ -17,7 +18,7 @@ export const metadata: Metadata = { title: "Edit profile · Slopkins" };
 export default function EditProfilePage() {
   return (
     <>
-      <h1 className="mb-8 text-2xl font-bold tracking-tight text-heritage-blue dark:text-white">Edit profile</h1>
+      <h1 className={`mb-8 ${PAGE_TITLE}`}>Edit profile</h1>
       <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-gray-100" />}>
         <EditProfile />
       </Suspense>
