@@ -172,3 +172,44 @@ export async function getActivity(
 
   return { items: items.sort((a, b) => b.at.localeCompare(a.at)).slice(0, MAX_ITEMS), now };
 }
+
+/**
+ * How many Activity items arrived after `since` (ISO), for the badge on the
+ * bell. Same sources and filters as getActivity, but counts only (no rows),
+ * so it's cheap enough to run on every page. Capped at the same 30 days.
+ */
+export async function countNewActivity(
+  supabase: SupabaseClient,
+  viewerId: string,
+  since: string | null,
+): Promise<number> {
+  const floor = new Date(Date.now() - DAYS_BACK * 24 * 60 * 60 * 1000).toISOString();
+  const after = since && since > floor ? since : floor;
+  const count = { count: "exact", head: true } as const;
+  const onMyMeals = "meal_id, meal:meals!inner(user_id)";
+
+  const results = await Promise.all([
+    supabase.from("follows").select("followee_id", count).eq("followee_id", viewerId).gt("created_at", after),
+    supabase
+      .from("meal_likes")
+      .select(onMyMeals, count)
+      .eq("meal.user_id", viewerId)
+      .neq("user_id", viewerId)
+      .gt("created_at", after),
+    supabase
+      .from("meal_comments")
+      .select(onMyMeals, count)
+      .eq("meal.user_id", viewerId)
+      .neq("user_id", viewerId)
+      .gt("created_at", after),
+    supabase
+      .from("saved_plates")
+      .select(onMyMeals, count)
+      .eq("meal.user_id", viewerId)
+      .neq("user_id", viewerId)
+      .gt("created_at", after),
+  ]);
+  const failed = results.find((result) => result.error);
+  if (failed) throw failed.error;
+  return results.reduce((total, result) => total + (result.count ?? 0), 0);
+}

@@ -3,6 +3,11 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
+import {
+  NewActivityBadge,
+  notificationsLabel,
+  useNewActivityCount,
+} from "@/features/auth-social/activity/new-count";
 import { NotificationsPanel } from "@/features/auth-social/activity/notifications-panel";
 import { startTour } from "@/features/tour/Tour";
 import { GearIcon, SettingsMenu } from "./settings-menu";
@@ -107,6 +112,8 @@ export function NavLinks({ pathname }: { pathname?: string }) {
   const [panelOpenOn, setPanelOpenOn] = useState<string | null>(null);
   const here = pathname ?? "";
   const panelOpen = panelOpenOn === here;
+  // The bell's badge, cleared while the panel or the Activity page is open.
+  const newCount = useNewActivityCount(panelOpen || here.startsWith("/activity"));
 
   return (
     <>
@@ -129,13 +136,16 @@ export function NavLinks({ pathname }: { pathname?: string }) {
                   type="button"
                   onClick={() => setPanelOpenOn(panelOpen ? null : here)}
                   data-tour={`tab-${tab.label.toLowerCase()}`}
-                  aria-label={tab.label}
+                  aria-label={notificationsLabel(newCount)}
                   aria-expanded={panelOpen}
                   className={`${ROW} cursor-pointer ${
                     active ? "text-heritage-blue dark:text-white" : "text-gray-400 hover:text-gray-600 md:text-gray-600 md:hover:text-gray-900"
                   }`}
                 >
-                  <Icon>{tab.icon}</Icon>
+                  <span className="relative">
+                    <Icon>{tab.icon}</Icon>
+                    <NewActivityBadge count={newCount} className="-right-2 -top-1.5" />
+                  </span>
                   <span aria-hidden="true" className={`${LABEL} ${active ? "font-semibold" : ""}`}>
                     {tab.label}
                   </span>
