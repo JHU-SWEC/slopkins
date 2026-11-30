@@ -3,12 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { getHall } from "@/lib/halls";
 import { addDays, formatDay } from "@/lib/dates";
+import { MONTHS, monthBlocks, platesByDay } from "../eatmap-data";
 import { formatScore } from "../score";
 import type { RankedPlate } from "../types";
 import { SENTIMENT_STYLES } from "./styles";
 
-/** How many months the map shows, this one included. */
-const MONTHS = 6;
 /** Largest a square gets on wide screens, in px (smaller on phones). */
 const MAX_CELL = 14;
 /** Space between squares and between month blocks, in px. */
@@ -24,34 +23,6 @@ const LEVELS = [
   "bg-heritage-blue dark:bg-spirit-blue",
 ];
 
-type MonthBlock = {
-  label: string;
-  /** Weekday of the 1st (0 = Sunday): how far down the first column it starts. */
-  offset: number;
-  /** Every day shown, YYYY-MM-DD (the current month stops at today). */
-  days: string[];
-  weeks: number;
-};
-
-/** The last MONTHS months up to today, each laid out as its own block of weeks. */
-function monthBlocks(today: string): MonthBlock[] {
-  const year = Number(today.slice(0, 4));
-  const month = Number(today.slice(5, 7)) - 1;
-  return Array.from({ length: MONTHS }, (_, i) => {
-    const first = new Date(Date.UTC(year, month - (MONTHS - 1 - i), 1));
-    const iso = first.toISOString().slice(0, 10);
-    const length = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
-    const days = Array.from({ length }, (_, d) => addDays(iso, d)).filter((day) => day <= today);
-    const offset = first.getUTCDay();
-    return {
-      label: formatDay(iso, { month: "short", weekday: undefined, day: undefined }),
-      offset,
-      days,
-      weeks: Math.ceil((offset + days.length) / 7),
-    };
-  });
-}
-
 /**
  * A GitHub-style map of the last six months: one square per day, darker the
  * more plates were ranked, one block per month. Tap a day to see its plates.
@@ -61,13 +32,8 @@ function monthBlocks(today: string): MonthBlock[] {
 export function Eatmap({ plates, today }: { plates: RankedPlate[]; today: string }) {
   const months = monthBlocks(today);
   const start = months[0].days[0];
-
   // Plates in range, grouped by the day they were eaten.
-  const byDay = new Map<string, RankedPlate[]>();
-  for (const plate of plates) {
-    if (plate.eaten_on < start || plate.eaten_on > today) continue;
-    byDay.set(plate.eaten_on, [...(byDay.get(plate.eaten_on) ?? []), plate]);
-  }
+  const byDay = platesByDay(plates, months, today);
 
   const [open, setOpen] = useState<string | null>(null);
   // Roving focus: the map is one tab stop; arrow keys move between days.

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import {
+  getBasicProfile,
   getProfileData,
   getProfileRank,
   getProfileTabsData,
@@ -11,7 +12,19 @@ import { ProfileView } from "@/features/auth-social/profile/profile-view";
 import { ProfileMessage, ProfileSkeleton } from "@/features/auth-social/profile/profile-shell";
 import { connection } from "next/server";
 
-export const metadata: Metadata = { title: "Profile · Slopkins" };
+// Each profile gets its own title, e.g. "Jennifer (@jeli) · Slopkins", which
+// link previews show next to the image from opengraph-image.tsx.
+export async function generateMetadata({ params }: PageProps<"/u/[username]">): Promise<Metadata> {
+  const { username } = await params;
+  const profile = await getBasicProfile(await createClient(), { username: decodeURIComponent(username) });
+  if (!profile) return { title: "Profile not found · Slopkins" };
+  const handle = `@${profile.username}`;
+  const name = profile.display_name?.trim();
+  return {
+    title: name ? `${name} (${handle}) · Slopkins` : `${handle} · Slopkins`,
+    description: `See what ${name || handle} is eating at JHU's dining halls on Slopkins.`,
+  };
+}
 
 // /u/<username> — anyone's profile. This is the link the Share button gives out.
 export default function UserProfilePage({ params }: PageProps<"/u/[username]">) {
