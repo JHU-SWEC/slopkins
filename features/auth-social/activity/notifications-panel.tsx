@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
+import { EmptyState, PAGE_TITLE } from "@/lib/ui";
 import { ActivityList } from "./activity-list";
 import type { ActivityItem } from "./queries";
 
@@ -47,7 +47,7 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
         className="fixed inset-y-0 left-0 z-30 hidden w-[400px] flex-col rounded-r-2xl border-r border-gray-200 bg-white text-heritage-blue shadow-xl md:flex dark:text-white"
       >
         <div className="flex items-center justify-between px-6 pb-2 pt-7">
-          <h2 className="text-2xl font-bold tracking-tight">Notifications</h2>
+          <h2 className={PAGE_TITLE}>Notifications</h2>
           <button
             type="button"
             onClick={onClose}
@@ -59,32 +59,24 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
         </div>
         <div className="flex-1 overflow-y-auto px-6 pb-6 pt-2">
           {failed ? (
-            <Empty>Couldn&apos;t load notifications. Try again in a bit.</Empty>
+            <EmptyState>Couldn&apos;t load notifications. Try again in a bit.</EmptyState>
           ) : !data ? (
             <Skeleton />
           ) : !data.signedIn ? (
-            <Empty>
-              <Link href="/login" className="font-semibold underline">
-                Log in
-              </Link>{" "}
-              to see who followed you and who liked, commented on or bookmarked your posts.
-            </Empty>
+            <EmptyState action={{ label: "Log in", href: "/login" }}>
+              Log in to see who followed you and who liked, commented on or bookmarked your posts.
+            </EmptyState>
           ) : data.items.length === 0 ? (
-            <Empty>Nothing here yet. When people follow you, or like, comment on or bookmark your posts, it&apos;ll show up here.</Empty>
+            <EmptyState action={{ label: "Find people to follow", href: "/explore" }}>
+              No notifications yet. When people follow you, or like, comment on or bookmark your posts,
+              you&apos;ll see it here.
+            </EmptyState>
           ) : (
             <ActivityList items={data.items} lastSeen={data.lastSeen} now={data.now} />
           )}
         </div>
       </aside>
     </>
-  );
-}
-
-function Empty({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="rounded-2xl border-2 border-dashed border-gray-200 p-6 text-center text-sm text-gray-500 dark:border-white/15 dark:text-white/60">
-      {children}
-    </p>
   );
 }
 

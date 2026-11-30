@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { button } from "@/lib/ui";
 
 // Where /auth/callback sends people if Google sign-in didn't finish.
 export default function AuthErrorPage() {
@@ -11,7 +12,7 @@ export default function AuthErrorPage() {
         </p>
         <Link
           href="/login"
-          className="mt-6 block w-full rounded-md bg-brand py-3 text-center font-semibold text-on-brand transition hover:bg-brand/90"
+          className={`mt-6 ${button("primary", { full: true })}`}
         >
           Back to log in
         </Link>

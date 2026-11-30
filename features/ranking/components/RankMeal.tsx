@@ -9,7 +9,8 @@ import type { MealWithDishes, RankedPlate } from "../types";
 import { Confetti } from "./Confetti";
 import { DishNames, MyPlateCard, RankPlate, type RankResult } from "./RankPlate";
 import { ScoreCircle } from "./score-circle";
-import { SENTIMENT_LABELS, primaryButton, secondaryButton } from "./styles";
+import { button } from "@/lib/ui";
+import { SENTIMENT_LABELS } from "./styles";
 
 /**
  * Ranking for one logged meal: the plate as a whole, then a summary.
@@ -96,7 +97,7 @@ export function RankDraft({ list }: { list: RankedPlate[] }) {
     return (
       <div className="mt-6">
         <p className="text-gray-500">There&apos;s no meal to rank. Pick what you ate on a dining hall&apos;s menu.</p>
-        <Link href="/dining" className={`mt-4 ${primaryButton}`}>
+        <Link href="/dining" className={`mt-4 ${button("primary", { full: true })}`}>
           Log a meal
         </Link>
       </div>
@@ -216,10 +217,10 @@ function Summary({
       )}
 
       <div className="mt-6 space-y-2">
-        <Link href="/profile#rankings" className={primaryButton}>
+        <Link href="/profile#rankings" className={button("primary", { full: true })}>
           View my rankings
         </Link>
-        <Link href="/feed" className={secondaryButton}>
+        <Link href="/feed" className={button("secondary", { full: true })}>
           Done
         </Link>
       </div>

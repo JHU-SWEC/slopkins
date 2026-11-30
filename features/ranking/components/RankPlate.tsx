@@ -13,7 +13,8 @@ import {
 import { mealDate, mealTitle } from "../format";
 import { mealPhotoSrc } from "../photo";
 import type { MealWithDishes, RankPlateInput, RankedPlate, Sentiment } from "../types";
-import { SENTIMENT_LABELS, SENTIMENT_STYLES, primaryButton } from "./styles";
+import { button } from "@/lib/ui";
+import { SENTIMENT_LABELS, SENTIMENT_STYLES } from "./styles";
 import { TextButton } from "./ui";
 
 type Answer = { opponent: RankedPlate; newWon: boolean };
@@ -241,7 +242,7 @@ export function RankPlate({
           <button
             type="button"
             onClick={() => onRank({ sentiment, position: range.low, comment: null })}
-            className={`mt-6 ${primaryButton}`}
+            className={`mt-6 ${button("primary", { full: true })}`}
           >
             Try again
           </button>

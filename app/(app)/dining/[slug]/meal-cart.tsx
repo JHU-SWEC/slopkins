@@ -5,6 +5,7 @@ import { MealPhotoPicker, type MealPhoto } from "@/features/ranking/components/m
 import type { MenuDish } from "@/lib/menus";
 import { mealTotals, nutritionForServings } from "@/lib/nutrition";
 import { NutritionLabel } from "./nutrition-facts";
+import { button } from "@/lib/ui";
 
 export type AmountUnit = "serving" | "g";
 
@@ -199,7 +200,7 @@ export function MealCart({
               type="button"
               disabled={items.length === 0 || !canLog || logging || photo.uploading}
               onClick={onLog}
-              className="w-full rounded-md bg-brand py-3 font-semibold text-on-brand transition hover:bg-brand/90 disabled:opacity-40 disabled:hover:bg-brand"
+              className={button("primary", { full: true })}
             >
               {logging ? "Saving…" : photo.uploading ? "Uploading photo…" : "Log & rank"}
             </button>

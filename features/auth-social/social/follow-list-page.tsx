@@ -3,9 +3,11 @@ import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { ProfileMessage } from "../profile/profile-shell";
 import { getBasicProfile } from "../profile/queries";
 import { shownName } from "../profile/shared";
+import { FollowTabs } from "./follow-tabs";
 import { PeopleList } from "./people-list";
 import { getFollowCounts, getFollowList } from "./queries";
 import { connection } from "next/server";
+import { PAGE_TITLE } from "@/lib/ui";
 
 // /u/<username>/followers and /u/<username>/following.
 // Like Instagram: two tabs at the top, a list of people underneath.
@@ -39,70 +41,55 @@ export async function FollowListPage({
   }
 
   const viewerId = user?.id ?? null;
-  const [counts, people] = await Promise.all([
+  // Both lists at once (each is capped at LIST_LIMIT), so the tabs switch
+  // without going back to the server.
+  const [counts, followers, following] = await Promise.all([
     getFollowCounts(supabase, profile.id),
-    getFollowList(supabase, profile.id, kind, viewerId),
+    getFollowList(supabase, profile.id, "followers", viewerId),
+    getFollowList(supabase, profile.id, "following", viewerId),
   ]);
   const isMe = profile.id === viewerId;
 
-  const empty =
-    kind === "followers"
-      ? isMe
-        ? "No followers yet. Share your profile so friends can find you."
-        : "No followers yet."
-      : isMe
-        ? (
-            <>
-              You aren&apos;t following anyone yet.{" "}
-              <Link href="/explore" className="font-semibold text-heritage-blue underline">
-                Find people
-              </Link>
-            </>
-          )
-        : "Not following anyone yet.";
-
   return (
-    <div className="text-heritage-blue">
+    <div className="text-heritage-blue dark:text-white">
       <Link
         href={`/u/${profile.username}`}
         className="text-sm font-semibold underline-offset-2 hover:underline"
       >
         ‹ Back to profile
       </Link>
-      <h1 className="mt-3 truncate text-2xl font-bold tracking-tight">{shownName(profile)}</h1>
+      <h1 className={`mt-3 truncate ${PAGE_TITLE}`}>{shownName(profile)}</h1>
       {profile.display_name && <p className="text-gray-500">@{profile.username}</p>}
 
-      <nav aria-label="Followers and following" className="mt-5 grid grid-cols-2 border-b border-gray-200">
-        <Tab
-          href={`/u/${profile.username}/followers`}
-          active={kind === "followers"}
-          label={`${counts.followers} ${counts.followers === 1 ? "Follower" : "Followers"}`}
-        />
-        <Tab
-          href={`/u/${profile.username}/following`}
-          active={kind === "following"}
-          label={`${counts.following} Following`}
-        />
-      </nav>
-
-      <div className="mt-2">
-        <PeopleList people={people} viewerId={viewerId} empty={empty} />
-      </div>
+      <FollowTabs
+        username={profile.username}
+        initial={kind}
+        tabs={[
+          {
+            id: "followers",
+            label: `${counts.followers} ${counts.followers === 1 ? "Follower" : "Followers"}`,
+            panel: (
+              <PeopleList
+                people={followers}
+                viewerId={viewerId}
+                empty={isMe ? "No followers yet. Share your profile so friends can find you." : "No followers yet."}
+              />
+            ),
+          },
+          {
+            id: "following",
+            label: `${counts.following} Following`,
+            panel: (
+              <PeopleList
+                people={following}
+                viewerId={viewerId}
+                empty={isMe ? "You aren't following anyone yet." : "Not following anyone yet."}
+                emptyAction={isMe ? { label: "Find people to follow", href: "/explore" } : undefined}
+              />
+            ),
+          },
+        ]}
+      />
     </div>
-  );
-}
-
-function Tab({ href, active, label }: { href: string; active: boolean; label: string }) {
-  return (
-    <Link
-      href={href}
-      replace
-      aria-current={active ? "page" : undefined}
-      className={`-mb-px border-b-2 py-3 text-center text-sm font-semibold transition ${
-        active ? "border-brand text-brand" : "border-transparent text-gray-400 hover:text-gray-600"
-      }`}
-    >
-      {label}
-    </Link>
   );
 }

@@ -4,6 +4,7 @@ import { startTransition, useActionState, useState } from "react";
 import { chooseUsername, type EditProfileState } from "./actions";
 import { nameProblem } from "./name-rules";
 import { DISPLAY_NAME_LIMIT, USERNAME_PATTERN } from "./shared";
+import { button } from "@/lib/ui";
 
 const inputClass =
   "mt-1 block w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-heritage-blue placeholder:text-gray-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30";
@@ -92,7 +93,7 @@ export function WelcomeForm({ suggested }: { suggested: { username: string; disp
       <button
         type="submit"
         disabled={saving || !usernameOk || !displayName.trim() || Boolean(displayNameProblem)}
-        className="w-full rounded-xl bg-brand py-3 font-semibold text-on-brand shadow-sm transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+        className={button("primary", { full: true })}
       >
         {saving ? "Saving…" : "Continue"}
       </button>

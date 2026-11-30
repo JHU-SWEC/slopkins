@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { TourStep } from "./steps";
+import { button } from "@/lib/ui";
 
 // floor: the lowest point the spotlight and card may use (above fixed bars).
 type Rect = { top: number; left: number; width: number; height: number; floor: number };
@@ -308,7 +309,7 @@ export function TourOverlay({
               <button
                 type="button"
                 onClick={onBack}
-                className="rounded-md border border-gray-200 bg-white px-3 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
+                className={button("secondary", { size: "sm" })}
               >
                 Back
               </button>
@@ -316,7 +317,7 @@ export function TourOverlay({
             <button
               type="button"
               onClick={onNext}
-              className="rounded-md bg-brand px-4 py-2 text-sm font-semibold text-on-brand transition hover:bg-brand/90"
+              className={button("primary", { size: "sm" })}
             >
               {last ? "Done" : "Next"}
             </button>

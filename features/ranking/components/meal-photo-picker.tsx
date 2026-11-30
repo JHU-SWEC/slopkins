@@ -115,7 +115,7 @@ export function MealPhotoPicker({ photo, disabled = false }: { photo: MealPhoto;
   const hiddenInput = "sr-only";
   const secondary = "py-1 font-semibold disabled:opacity-40";
   const bigButton =
-    "flex min-h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border-2 border-dashed border-gray-200 px-3 py-3 text-sm font-semibold text-gray-600 transition hover:bg-gray-50 disabled:opacity-40";
+    "flex min-h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border-2 border-dashed border-gray-200 px-3 py-3 text-sm font-semibold text-gray-600 transition hover:bg-gray-50 disabled:opacity-40";
 
   return (
     <div className="mb-3">

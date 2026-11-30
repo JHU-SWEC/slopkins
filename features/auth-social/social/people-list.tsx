@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EmptyState, type EmptyAction } from "@/lib/ui";
 import { Avatar } from "../profile/avatar";
 import { avatarSrc, shownName } from "../profile/shared";
 import { FollowButton } from "./follow-button";
@@ -10,18 +11,17 @@ export function PeopleList({
   people,
   viewerId,
   empty,
+  emptyAction,
 }: {
   people: Person[];
   /** The signed-in user's id, or null if signed out. */
   viewerId: string | null;
-  empty: React.ReactNode;
+  /** What to say when the list is empty, and optionally one next step. */
+  empty: string;
+  emptyAction?: EmptyAction;
 }) {
   if (people.length === 0) {
-    return (
-      <p className="rounded-2xl border-2 border-dashed border-gray-200 p-6 text-center text-sm text-gray-500 dark:border-white/15 dark:text-white/60">
-        {empty}
-      </p>
-    );
+    return <EmptyState action={emptyAction}>{empty}</EmptyState>;
   }
 
   return (
@@ -31,7 +31,7 @@ export function PeopleList({
         return (
           <li key={person.id} className="flex items-center gap-3 py-3">
             <Link href={`/u/${person.username}`} className="flex min-w-0 flex-1 items-center gap-3">
-              <Avatar src={avatarSrc(person.avatar_url)} name={name} size={48} />
+              <Avatar src={avatarSrc(person.avatar_url)} name={name} size={44} />
               <span className="min-w-0">
                 <span className="block truncate font-semibold">{name}</span>
                 <span className="flex items-center gap-2 text-sm text-gray-500 dark:text-white/60">

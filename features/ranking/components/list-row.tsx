@@ -1,5 +1,4 @@
 import Image from "next/image";
-import Link from "next/link";
 import { mealPhotoSrc } from "../photo";
 
 // Building blocks shared by the profile's list tabs (Rankings, Want to Try), so
@@ -49,22 +48,5 @@ export function PlateThumb({ photoPath }: { photoPath: string | null }) {
         </svg>
       )}
     </span>
-  );
-}
-
-/**
- * What a profile tab shows when it's empty: one quiet dashed box. On your own
- * profile it adds a link to get started; on anyone else's it's just the text.
- */
-export function EmptyTab({ message, action }: { message: string; action?: { label: string; href: string } }) {
-  return (
-    <div className="rounded-2xl border-2 border-dashed border-gray-200 px-6 py-8 text-center">
-      <p className="text-sm text-gray-500">{message}</p>
-      {action && (
-        <Link href={action.href} className="mt-2 inline-block text-sm font-semibold text-brand hover:text-brand/80">
-          {action.label} ›
-        </Link>
-      )}
-    </div>
   );
 }

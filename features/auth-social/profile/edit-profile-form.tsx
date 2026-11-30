@@ -15,6 +15,7 @@ import {
   avatarSrc,
   type Profile,
 } from "./shared";
+import { button } from "@/lib/ui";
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB, same limit as the storage bucket
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
@@ -251,14 +252,14 @@ export function EditProfileForm({
       <div className="mt-8 flex items-center justify-end gap-2">
         <Link
           href="/profile"
-          className="rounded-lg px-4 py-2.5 text-sm font-semibold text-gray-500 transition hover:text-gray-800"
+          className={button("ghost", { size: "sm" })}
         >
           Cancel
         </Link>
         <button
           type="submit"
           disabled={saving || uploading || !usernameOk || !displayName.trim() || Boolean(displayNameProblem)}
-          className="rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-on-brand transition hover:bg-brand/90 disabled:cursor-not-allowed disabled:opacity-50"
+          className={button("primary", { size: "sm" })}
         >
           {saving ? "Saving…" : "Save"}
         </button>

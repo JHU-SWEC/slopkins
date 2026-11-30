@@ -9,6 +9,7 @@ import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { getDishScoresByFoodId, getWantToTryFoodIds } from "@/features/ranking/queries";
 import { DaySwitcher, type MenuDay } from "./day-switcher";
 import { MenuPicker } from "./menu-picker";
+import { PAGE_TITLE } from "@/lib/ui";
 
 // Cache Components needs at least one param to prerender.
 export function generateStaticParams() {
@@ -62,7 +63,7 @@ async function HallMenu({
     console.warn("[dining]", (error as Error).message);
     return (
       <>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight">{hall.name}</h1>
+        <h1 className={`mt-2 ${PAGE_TITLE}`}>{hall.name}</h1>
         <DaySwitcher days={dayLinks(hall.slug, today)} date={date}>
           <p className="mt-6 text-gray-500">
             Couldn&apos;t load {isToday ? "today's" : `${formatDay(date)}'s`} menu. Try again in a bit.
@@ -93,7 +94,7 @@ async function HallMenu({
 
   return (
     <>
-      <h1 className="mt-2 text-2xl font-bold tracking-tight">{hall.name}</h1>
+      <h1 className={`mt-2 ${PAGE_TITLE}`}>{hall.name}</h1>
       <p className="mt-1 text-gray-500">
         {isToday
           ? "Select everything you ate."

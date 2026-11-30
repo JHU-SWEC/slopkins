@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Post } from "@/features/feed/post";
 import { getFeed } from "@/features/feed/queries";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
+import { EmptyState } from "@/lib/ui";
 
 export const metadata: Metadata = { title: "Feed · Slopkins" };
 
@@ -32,29 +32,19 @@ async function Feed() {
 
   if (!user) {
     return (
-      <Empty>
-        <Link href="/login" className="font-semibold underline">
-          Log in
-        </Link>{" "}
-        to see what your friends are eating.
-      </Empty>
+      <EmptyState className="mt-6" action={{ label: "Log in", href: "/login" }}>
+        Log in to see what your friends are eating.
+      </EmptyState>
     );
   }
 
   const { posts, now, viewer } = await getFeed(supabase);
   if (posts.length === 0) {
     return (
-      <Empty>
-        Nothing here yet. Log a meal on{" "}
-        <Link href="/dining" className="font-semibold underline">
-          Dining
-        </Link>
-        , or{" "}
-        <Link href="/explore" className="font-semibold underline">
-          find people to follow
-        </Link>
-        .
-      </Empty>
+      <EmptyState className="mt-6" action={{ label: "Find people to follow", href: "/explore" }}>
+        Your feed is empty. Follow friends to see what they&apos;re eating, or tap Log to post your own
+        meal.
+      </EmptyState>
     );
   }
 
@@ -70,14 +60,6 @@ async function Feed() {
         ))}
       </ul>
     </section>
-  );
-}
-
-function Empty({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="mt-6 rounded-2xl border-2 border-dashed border-gray-200 p-6 text-center text-sm text-gray-500">
-      {children}
-    </p>
   );
 }
 
