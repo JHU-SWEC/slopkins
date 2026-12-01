@@ -16,7 +16,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Slopkins",
-  description: "Rank JHU dining hall dishes.",
+  // One line on what it does and the social side, like Beli and Instagram.
+  description: "Rank JHU dining hall plates, check today's menus, and see what your friends are eating.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

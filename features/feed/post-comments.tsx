@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useOptimistic, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { timeAgo } from "@/features/auth-social/activity/shared";
 import { shownName } from "@/features/auth-social/profile/shared";
 import { addComment, deleteComment, setCommentLiked } from "./actions";
@@ -44,6 +44,42 @@ export function PostComments({
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sending, startSending] = useTransition();
+  const formRef = useRef<HTMLFormElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+
+  // A tap anywhere outside the box closes it. Typed text is kept for next time.
+  // The comment icon is left out so its own toggle still works.
+  // Only a real tap counts, not a scroll: on touch, the browser cancels the
+  // pointer once a scroll starts (pointercancel, no pointerup), and a drag that
+  // moves more than a few px is ignored too. We don't listen for `click` on
+  // document because iOS Safari doesn't send it for taps on plain elements.
+  useEffect(() => {
+    if (!open) return;
+    let start: { x: number; y: number; id: number } | null = null;
+    const outside = (target: EventTarget | null) =>
+      !(formRef.current?.contains(target as Node) || toggleRef.current?.contains(target as Node));
+
+    function onDown(event: PointerEvent) {
+      start = outside(event.target) ? { x: event.clientX, y: event.clientY, id: event.pointerId } : null;
+    }
+    function onUp(event: PointerEvent) {
+      if (!start || event.pointerId !== start.id) return;
+      const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y);
+      start = null;
+      if (moved < 10) setOpen(false);
+    }
+    function onCancel() {
+      start = null;
+    }
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("pointerup", onUp);
+    document.addEventListener("pointercancel", onCancel);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("pointerup", onUp);
+      document.removeEventListener("pointercancel", onCancel);
+    };
+  }, [open]);
 
   const visible = expanded ? list : list.slice(-SHOWN);
   const hidden = list.length - visible.length;
@@ -82,6 +118,7 @@ export function PostComments({
         {like}
         {/* No count here: the comments show right below, with "View all" when there are more. */}
         <button
+          ref={toggleRef}
           type="button"
           onClick={() => setOpen((was) => !was)}
           aria-expanded={open}
@@ -135,7 +172,7 @@ export function PostComments({
       )}
 
       {open && (
-        <form id={formId} onSubmit={submit} className="mt-2 flex items-center gap-2">
+        <form ref={formRef} id={formId} onSubmit={submit} className="mt-2 flex items-center gap-2">
           <label htmlFor={`comment-${mealId}`} className="sr-only">
             Add a comment
           </label>
