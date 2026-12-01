@@ -3,8 +3,9 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Post } from "@/features/feed/post";
 import { getFeed } from "@/features/feed/queries";
+import { Logo } from "../logo";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
-import { EmptyState } from "@/lib/ui";
+import { EmptyState, PAGE_TITLE } from "@/lib/ui";
 
 export const metadata: Metadata = { title: "Feed · Slopkins" };
 
@@ -12,8 +13,15 @@ export const metadata: Metadata = { title: "Feed · Slopkins" };
 export default function FeedPage() {
   return (
     <>
-      {/* The home screen shows the app name, like Instagram and Beli. */}
-      <h1 className="text-3xl font-extrabold tracking-tight text-heritage-blue dark:text-white">Slopkins</h1>
+      {/* Phones: the home screen opens with the logo, like Instagram. Laptops
+          have the logo at the top of the sidebar, so the page is titled
+          "Your feed" instead (and the small label above the posts is hidden). */}
+      <h1>
+        <Logo className="h-14 md:hidden" />
+        <span className={`hidden md:block ${PAGE_TITLE}`}>
+          Your feed
+        </span>
+      </h1>
       <Suspense fallback={<FeedSkeleton />}>
         <Feed />
       </Suspense>
@@ -51,10 +59,10 @@ async function Feed() {
   // The label sits just above the newest post, apart from the title.
   return (
     <section className="mt-6" aria-labelledby="feed-label">
-      <h2 id="feed-label" className="text-sm text-gray-500">
+      <h2 id="feed-label" className="text-sm text-gray-500 md:hidden">
         Your feed
       </h2>
-      <ul className="mt-2 space-y-4">
+      <ul className="mt-2 space-y-4 md:mt-0">
         {posts.map((post) => (
           <Post key={post.id} post={post} now={now} mine={post.person.id === user.id} viewer={viewer} />
         ))}
@@ -67,10 +75,10 @@ function FeedSkeleton() {
   return (
     // Same label and spacing as the loaded feed, so nothing jumps.
     <div className="mt-6" aria-label="Loading feed">
-      <p className="text-sm text-gray-500">Your feed</p>
-      <div className="mt-2 animate-pulse space-y-4">
+      <p className="text-sm text-gray-500 md:hidden">Your feed</p>
+      <div className="mt-2 animate-pulse space-y-4 md:mt-0">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="rounded-2xl border border-gray-200 p-4">
+          <div key={i} className="rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_4px_16px_rgb(0_0_0/0.06)] dark:ring-1 dark:ring-white/10">
             <div className="flex items-center gap-3">
               <div className="size-10 rounded-full bg-gray-100" />
               <div className="h-4 flex-1 rounded bg-gray-100" />

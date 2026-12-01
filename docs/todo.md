@@ -17,3 +17,10 @@ Next features, in order.
 6. [ ] **Want to Try: "On the menu today"**
    - On the profile's Want to Try tab (`features/ranking/components/WantToTry.tsx`), tag each saved dish that's being served today, e.g. "On the menu today · FFC lunch", linking to that hall's menu.
    - Check saved dishes against today's menus from the weekly cache (`getMenus` in `lib/menus.ts`), matching on the Nutrislice food id. No database change needed.
+7. [ ] **Idea: water refill station ranker**
+   - Potential feature: let students rank campus water refill stations (taste, temperature, flow, bottle filler or not), using the same "which was better?" pairwise ranking as plates.
+   - Not scoped yet: would need a list of stations and their locations.
+8. [ ] **HEIC photos from non-Safari browsers**
+   - Chrome, Edge and Firefox can't decode HEIC (iPhone camera format), so a HEIC photo picked there can't be shrunk to JPEG on the device. It used to upload as-is (some pickers label HEIC `image/jpeg`) and then never display: meal #45's photo was one (HEIC bytes served as JPEG); fixed on 2026-12-01 by converting it to JPEG and re-uploading.
+   - Now `meal-photo-picker.tsx` checks the file's real bytes and shows "use a JPG or PNG" instead. Safari still converts HEIC fine.
+   - To support HEIC everywhere: lazy-load a HEIC decoder (e.g. `heic2any`, ~1 MB WebAssembly, LGPL libheif) only when one is picked. Skipped for now since it's rare (1 of 8 photos); revisit if people hit the message often.

@@ -10,6 +10,7 @@ import {
 } from "@/features/auth-social/activity/new-count";
 import { NotificationsPanel } from "@/features/auth-social/activity/notifications-panel";
 import { startTour } from "@/features/tour/Tour";
+import { Logo } from "./logo";
 import { GearIcon, SettingsMenu } from "./settings-menu";
 
 // Outline icons, 24×24, stroked in the tab's text color.
@@ -174,6 +175,16 @@ export function NavLinks({ pathname }: { pathname?: string }) {
           );
         })}
       </ul>
+
+      {/* Laptop only: the logo in the top corner, linking home, like Instagram.
+          It stays in the first 72px, so it doesn't move as the sidebar widens. */}
+      <Link
+        href="/feed"
+        aria-label="Slopkins home"
+        className="absolute left-0 top-6 hidden w-[72px] justify-center transition-opacity hover:opacity-80 md:flex"
+      >
+        <Logo className="h-10" />
+      </Link>
 
       {/* Laptop only: tutorial and settings, at the bottom like Instagram's "More". */}
       <div className="absolute inset-x-3 bottom-6 hidden flex-col gap-1 md:flex">
