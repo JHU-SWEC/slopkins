@@ -63,6 +63,7 @@ type NutrisliceWeek = {
     date: string;
     menu_items?: {
       position?: number;
+      station_id?: number | null;
       text?: string | null;
       is_section_title?: boolean;
       is_station_header?: boolean;
@@ -140,16 +141,38 @@ async function getWeek(
 
 type NutrisliceItem = NonNullable<NonNullable<NutrisliceWeek["days"]>[number]["menu_items"]>[number];
 
+function isHeader(item: NutrisliceItem) {
+  return Boolean(item.is_station_header || item.is_section_title || (!item.food && item.text));
+}
+
 function toDishes(items: NutrisliceItem[]) {
-  // Items come in menu order; station headers are items with text and no food.
+  // Every item carries its station's id, and each station has a header item
+  // with its name. position restarts in every station, so it only orders
+  // items within a station; stations go in the order their headers appear.
+  const headers = new Map<number, { name: string; order: number }>();
+  items.forEach((item, index) => {
+    if (isHeader(item) && item.station_id != null && !headers.has(item.station_id)) {
+      headers.set(item.station_id, { name: item.text?.trim() || "Menu", order: index });
+    }
+  });
+  // Items without a station id (none seen so far) keep the old behavior: the
+  // last header before them in the list.
+  let lastHeader = "Menu";
+  let lastOrder = -1;
+  const placed = items.flatMap((item, index) => {
+    if (isHeader(item)) {
+      lastHeader = item.text?.trim() || "Menu";
+      lastOrder = index;
+      return [];
+    }
+    const header = item.station_id != null ? headers.get(item.station_id) : undefined;
+    return [{ item, index, station: header?.name ?? lastHeader, order: header?.order ?? lastOrder }];
+  });
+  placed.sort((a, b) => a.order - b.order || (a.item.position ?? 0) - (b.item.position ?? 0) || a.index - b.index);
+
   const dishes: FullDish[] = [];
   const seen = new Set<string>();
-  let station = "Menu";
-  for (const item of [...items].sort((a, b) => (a.position ?? 0) - (b.position ?? 0))) {
-    if (item.is_station_header || item.is_section_title || (!item.food && item.text)) {
-      station = item.text?.trim() || "Menu";
-      continue;
-    }
+  for (const { item, station } of placed) {
     const food = item.food;
     if (!food?.id || !food.name?.trim()) continue;
     // Nutrislice sometimes lists a dish twice in one station.
