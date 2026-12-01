@@ -44,7 +44,7 @@ export function Post({
   const profileHref = `/u/${post.person.username}`;
 
   return (
-    <li className="rounded-2xl border border-gray-200 p-4">
+    <li className="rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_4px_16px_rgb(0_0_0/0.06)] dark:ring-1 dark:ring-white/10">
       <div className="flex items-center gap-3">
         <Link href={profileHref} className="shrink-0">
           <Avatar src={avatarSrc(post.person.avatar_url)} name={name} size={40} />
