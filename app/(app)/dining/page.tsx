@@ -25,7 +25,6 @@ export default function Dining() {
             >
               <div className="min-w-0">
                 <p className="font-semibold text-heritage-blue dark:text-white">{hall.name}</p>
-                <p className="text-sm text-gray-500">{hall.description}</p>
                 {/* Top-rated mains being served now; streams in after the card. */}
                 <Suspense>
                   <ServingNow hall={hall} />

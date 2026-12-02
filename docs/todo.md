@@ -24,3 +24,6 @@ Next features, in order.
    - Chrome, Edge and Firefox can't decode HEIC (iPhone camera format), so a HEIC photo picked there can't be shrunk to JPEG on the device. It used to upload as-is (some pickers label HEIC `image/jpeg`) and then never display: meal #45's photo was one (HEIC bytes served as JPEG); fixed on 2026-12-01 by converting it to JPEG and re-uploading.
    - Now `meal-photo-picker.tsx` checks the file's real bytes and shows "use a JPG or PNG" instead. Safari still converts HEIC fine.
    - To support HEIC everywhere: lazy-load a HEIC decoder (e.g. `heic2any`, ~1 MB WebAssembly, LGPL libheif) only when one is picked. Skipped for now since it's rare (1 of 8 photos); revisit if people hit the message often.
+9. [ ] **Hours of operation for the dining halls**
+   - Show each hall's hours on its card on `/dining` when there's no top-rated pick to show (e.g. "Dinner until 8pm" or "Closed · opens 7am"), since `ServingNow` (`features/dining/serving-now.tsx`) renders nothing after the last meal or when no main scores in the liked band.
+   - Nutrislice has no real hours: the school's `mon_start`/`mon_end` fields are disabled 7am–midnight placeholders. The hours would have to be entered by hand in `lib/halls.ts`, from JHU Dining.

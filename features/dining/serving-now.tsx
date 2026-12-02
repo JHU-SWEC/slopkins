@@ -11,7 +11,7 @@ const PICKS = 2;
 
 /**
  * One line for a hall card naming the top-rated mains at the meal being served
- * now (or next), e.g. "Top-rated at lunch: Butter Chicken · Jerk Chicken".
+ * now (or next), e.g. "Top-rated at lunch: Butter Chicken, Jerk Chicken".
  * Scores stay on the menu page; here they read as unexplained numbers.
  * Only liked-band dishes count as picks; with none, it renders nothing.
  * Levering has no meals, so it uses every kitchen's menu today.
@@ -40,9 +40,9 @@ export default async function ServingNow({ hall }: { hall: Hall }) {
   if (picks.length === 0) return null;
 
   return (
-    <p className="mt-1.5 truncate text-sm text-gray-500">
+    <p className="mt-1.5 text-sm text-gray-500 text-pretty">
       {label}:{" "}
-      <span className="font-medium text-heritage-blue dark:text-white">{picks.map((p) => p.name).join(" · ")}</span>
+      <span className="font-medium text-heritage-blue dark:text-white">{picks.map((p) => p.name).join(", ")}</span>
     </p>
   );
 }
