@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 import { useMealPhoto } from "@/features/ranking/components/meal-photo-picker";
 import { saveDraft } from "@/features/ranking/draft";
 import { SENTIMENT_STYLES } from "@/features/ranking/components/styles";
+import { FavoriteToggle } from "@/features/ranking/components/favorite-toggle";
 import { WantToTryToggle } from "@/features/ranking/components/want-to-try-buttons";
 import type { DishScore } from "@/features/ranking/queries";
 import { formatScore } from "@/features/ranking/score";
@@ -53,6 +54,7 @@ export function MenuPicker({
   canLog,
   date,
   savedFoodIds,
+  favoriteFoodIds,
   scores,
 }: {
   hallSlug: HallSlug;
@@ -64,6 +66,8 @@ export function MenuPicker({
   date: string;
   /** Dishes on your Want to try list; null when signed out (no bookmarks). */
   savedFoodIds: number[] | null;
+  /** Your favorite dishes (notified when they're on the menu); null when signed out. */
+  favoriteFoodIds: number[] | null;
   /** Community score per item (by food id), from everyone's ranked plates. */
   scores: Record<number, DishScore>;
 }) {
@@ -82,6 +86,16 @@ export function MenuPicker({
   const [query, setQuery] = useState("");
   // Want to try bookmarks, by Nutrislice food id. Null when signed out.
   const [saved, setSaved] = useState(() => (savedFoodIds ? new Set(savedFoodIds) : null));
+  // Favorites, by Nutrislice food id. Null when signed out.
+  const [favorites, setFavorites] = useState(() => (favoriteFoodIds ? new Set(favoriteFoodIds) : null));
+  function setDishFavorite(foodId: number, isFavorite: boolean) {
+    setFavorites((prev) => {
+      const next = new Set(prev);
+      if (isFavorite) next.add(foodId);
+      else next.delete(foodId);
+      return next;
+    });
+  }
   function setDishSaved(foodId: number, isSaved: boolean) {
     setSaved((prev) => {
       const next = new Set(prev);
@@ -323,6 +337,18 @@ export function MenuPicker({
                     )}
                     {scores[dish.id] && <ScoreBubble score={scores[dish.id]} />}
                   </label>
+                  {favorites && (
+                    <FavoriteToggle
+                      hallSlug={hallSlug}
+                      menuTypeSlug={tab.menuTypeSlug}
+                      date={date}
+                      foodId={dish.id}
+                      name={dish.name}
+                      favorite={favorites.has(dish.id)}
+                      onChange={(isFavorite) => setDishFavorite(dish.id, isFavorite)}
+                      tourTarget={sectionIndex === 0 && dishIndex === 0 ? "favorite-dish" : undefined}
+                    />
+                  )}
                   {saved && (
                     <WantToTryToggle
                       hallSlug={hallSlug}

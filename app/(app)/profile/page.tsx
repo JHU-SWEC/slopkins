@@ -33,7 +33,7 @@ async function MyProfile() {
   if (!user) redirect("/login");
 
   // Your id is known already, so the tabs start loading alongside the header.
-  const tabs = getProfileTabsData(supabase, user.id);
+  const tabs = getProfileTabsData(supabase, user.id, { isOwner: true });
   const [data, rank] = await Promise.all([
     getProfileData(supabase, { id: user.id }),
     getProfileRank(supabase, user.id),

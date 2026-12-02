@@ -180,6 +180,18 @@ export async function getWantToTryFoodIds(supabase: SupabaseClient, userId: stri
   });
 }
 
+/** Your favorite dishes as Nutrislice food ids, for filling in the hearts on a menu. */
+export async function getFavoriteFoodIds(supabase: SupabaseClient, userId: string): Promise<number[]> {
+  const { data } = await supabase
+    .from("dish_favorites")
+    .select("dish:dishes(nutrislice_food_id)")
+    .eq("user_id", userId);
+  return ((data ?? []) as { dish: unknown }[]).flatMap((row) => {
+    const id = one<{ nutrislice_food_id: number }>(row.dish)?.nutrislice_food_id;
+    return typeof id === "number" ? [id] : [];
+  });
+}
+
 /**
  * A profile's Want to Try tab in one call (get_want_to_try): dishes bookmarked
  * on menus and plates saved from posts, both newest first. Public; only the

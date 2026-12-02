@@ -68,7 +68,7 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
             </EmptyState>
           ) : data.items.length === 0 ? (
             <EmptyState action={{ label: "Find people to follow", href: "/explore" }}>
-              No notifications yet. When people follow you, or like, comment on or bookmark your posts,
+              No notifications yet. When people follow you, like, comment on or bookmark your posts, or a favorite dish is on the menu,
               you&apos;ll see it here.
             </EmptyState>
           ) : (

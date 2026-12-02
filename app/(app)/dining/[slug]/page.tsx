@@ -6,7 +6,7 @@ import { getHall, halls } from "@/lib/halls";
 import { currentMeal, formatDay, menuDays, pickMenuDate, todayISO } from "@/lib/dates";
 import { getMenus, listMenus } from "@/lib/menus";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
-import { getDishScoresByFoodId, getWantToTryFoodIds } from "@/features/ranking/queries";
+import { getDishScoresByFoodId, getFavoriteFoodIds, getWantToTryFoodIds } from "@/features/ranking/queries";
 import { DaySwitcher, type MenuDay } from "./day-switcher";
 import { MenuPicker } from "./menu-picker";
 import { PAGE_TITLE } from "@/lib/ui";
@@ -50,10 +50,17 @@ async function HallMenu({
   const date = pickMenuDate((await searchParams).date, today);
   const isToday = date === today;
 
-  // Signed-in people get bookmarks for Want to try, already filled for saved dishes.
+  // Signed-in people get bookmarks for Want to try and hearts for favorites,
+  // already filled in for their dishes.
   const supabase = await createClient();
-  const savedFoodIds = getSignedInUser(supabase)
-    .then(({ data: { user } }) => (user ? getWantToTryFoodIds(supabase, user.id) : null))
+  const signedIn = getSignedInUser(supabase)
+    .then(({ data: { user } }) => user)
+    .catch(() => null);
+  const savedFoodIds = signedIn
+    .then((user) => (user ? getWantToTryFoodIds(supabase, user.id) : null))
+    .catch(() => null);
+  const favoriteFoodIds = signedIn
+    .then((user) => (user ? getFavoriteFoodIds(supabase, user.id) : null))
     .catch(() => null);
 
   let tabs;
@@ -110,6 +117,7 @@ async function HallMenu({
           canLog={isToday}
           date={date}
           savedFoodIds={await savedFoodIds}
+          favoriteFoodIds={await favoriteFoodIds}
           scores={scores}
         />
       </DaySwitcher>
