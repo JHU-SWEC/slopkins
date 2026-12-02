@@ -100,21 +100,21 @@ export function SettingsMenu({
         >
           {/* Stays open, so you can see the change and flip back. */}
           <button type="button" role="menuitem" onClick={toggleTheme} className={`${ITEM} text-gray-700`}>
-            <span className="dark:hidden">Dark mode</span>
-            <span className="hidden dark:inline">Light mode</span>
+            <span className="dark:hidden">Dark Mode</span>
+            <span className="hidden dark:inline">Light Mode</span>
           </button>
           <button type="button" role="menuitem" onClick={toggleRarityScores} className={`${ITEM} text-gray-700`}>
-            <span className="rarity:hidden">Loot rarity scores</span>
-            <span className="hidden rarity:inline">Number scores</span>
+            <span className="rarity:hidden">Loot Rarity Scores</span>
+            <span className="hidden rarity:inline">Numeric Scores</span>
           </button>
           {signedIn === false ? (
             <Link href="/login" role="menuitem" onClick={() => setOpen(false)} className={`${ITEM} text-gray-700`}>
-              Log in
+              Log In
             </Link>
           ) : (
             <form action={logOut}>
               <button type="submit" role="menuitem" className={`${ITEM} text-red-600 hover:text-red-700`}>
-                Log out
+                Log Out
               </button>
             </form>
           )}

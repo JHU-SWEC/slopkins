@@ -28,26 +28,31 @@ export function PeopleList({
     <ul className="divide-y divide-gray-100 dark:divide-white/10">
       {people.map((person) => {
         const name = shownName(person);
+        const sub = person.detail ?? (person.display_name ? `@${person.username}` : null);
+        // When they follow you and you don't follow back, the button already
+        // says "Follow back", so the tag would only repeat it (and squeeze the line).
+        const showFollowsYou = person.followsMe && person.iFollow;
         return (
           <li key={person.id} className="flex items-center gap-3 py-3">
             <Link href={`/u/${person.username}`} className="flex min-w-0 flex-1 items-center gap-3">
-              <Avatar src={avatarSrc(person.avatar_url)} name={name} size={44} />
+              {/* shrink-0: otherwise a long name squeezes the photo on phones */}
+              <span className="shrink-0">
+                <Avatar src={avatarSrc(person.avatar_url)} name={name} size={44} />
+              </span>
+              {/* Name on top; one quiet line under it: the detail ("2 plates this
+                  week") when there is one, else @username. */}
               <span className="min-w-0">
-                <span className="block truncate font-semibold">{name}</span>
-                <span className="flex items-center gap-2 text-sm text-gray-500 dark:text-white/60">
-                  {person.display_name && <span className="truncate">@{person.username}</span>}
-                  {person.detail && (
-                    <>
-                      {person.display_name && <span aria-hidden>·</span>}
-                      <span className="shrink-0">{person.detail}</span>
-                    </>
-                  )}
-                  {person.followsMe && (
-                    <span className="shrink-0 rounded-md bg-gray-100 px-1.5 py-0.5 text-xs font-medium dark:bg-white/10">
-                      Follows you
-                    </span>
-                  )}
-                </span>
+                <span className="block truncate font-semibold leading-snug">{name}</span>
+                {(sub || showFollowsYou) && (
+                  <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-sm leading-snug text-gray-500 dark:text-white/60">
+                    {sub && <span className="truncate">{sub}</span>}
+                    {showFollowsYou && (
+                      <span className="shrink-0 rounded-md bg-gray-100 px-1.5 py-0.5 text-xs font-medium dark:bg-white/10">
+                        Follows you
+                      </span>
+                    )}
+                  </span>
+                )}
               </span>
             </Link>
             {person.id === viewerId ? (

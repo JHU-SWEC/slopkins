@@ -102,7 +102,8 @@ export function ProfileView({
               <h1 className="line-clamp-2 break-words text-xl font-bold leading-tight tracking-tight text-gray-900">{name}</h1>
               <p className="flex flex-wrap items-center gap-2 text-sm text-gray-500">
                 {profile.display_name && <span className="truncate">@{profile.username}</span>}
-                {!isOwner && viewer.followsMe && (
+                {/* Only once you follow back: until then the button says "Follow back". */}
+                {!isOwner && viewer.followsMe && viewer.iFollow && (
                   <span className="rounded-md bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-600">
                     Follows you
                   </span>
