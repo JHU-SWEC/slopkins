@@ -1,15 +1,18 @@
 // CLIP text embeddings of every FFC and Nolan's dish (this week and next),
 // for the plate scanner.
 //
+//   npx tsx scripts/embed-dishes.ts
+//     Upserts them into dish_embeddings. Needs NEXT_PUBLIC_SUPABASE_URL and
+//     SUPABASE_SECRET_KEY in the environment (the GitHub Actions job sets them).
 //   npx tsx scripts/embed-dishes.ts --out scripts/plate-scan-data/embed
 //     Writes embeddings.json, menus/<hall>/<menuTypeSlug>/<date>.json and
 //     report.txt there, for the offline test (scripts/eval-plate-scan.ts).
 //   npx tsx scripts/embed-dishes.ts --stations
 //     Rewrites features/plate-scan/stations.json (build-your-own station prompts).
-//
-// Uploading to Supabase comes with the dish_embeddings migration.
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { createClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/supabase/database.types";
 import { encodeEmbedding } from "@/features/plate-scan/codec";
 import { MODEL } from "@/features/plate-scan/model";
 import { isComposite, isCondiment, SKIP_STATIONS } from "@/features/plate-scan/names";
@@ -22,11 +25,7 @@ async function main() {
   const outIndex = args.indexOf("--out");
   const outDir = outIndex >= 0 ? args[outIndex + 1] : undefined;
   if (args.includes("--stations")) return writeStations();
-  if (!outDir) {
-    console.error("Usage: npx tsx scripts/embed-dishes.ts --out <dir> | --stations");
-    process.exit(1);
-  }
-
+  if (!outDir) supabaseEnv(); // fail fast, before the slow part
   const days = await fetchAllMenus();
   const names = new Map<number, string>();
   for (const day of days) for (const dish of day.dishes) names.set(dish.id, dish.name);
@@ -38,11 +37,14 @@ async function main() {
   const perDish = prompts.length / ids.length;
   const vectors = await encode(prompts);
 
-  const items: Record<number, { name: string; embedding: string; scale: number }> = {};
+  const items: Record<number, Item> = {};
   ids.forEach((id, i) => {
     const vector = average(vectors.slice(i * perDish, (i + 1) * perDish));
     items[id] = { name: names.get(id)!, ...encodeEmbedding(vector) };
   });
+  const report = buildReport(days);
+  if (!outDir) return upload(items, report);
+
   await mkdir(outDir, { recursive: true });
   await writeFile(
     path.join(outDir, "embeddings.json"),
@@ -57,9 +59,49 @@ async function main() {
     await writeFile(path.join(dir, `${day.date}.json`), JSON.stringify({ meal: day.meal, dishes }));
   }
 
-  const report = buildReport(days);
   await writeFile(path.join(outDir, "report.txt"), report);
   console.log(`Wrote ${outDir} (see report.txt for stations and dropped names)`);
+}
+
+function supabaseEnv() {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !key) {
+    console.error("Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SECRET_KEY, or use --out <dir>.");
+    process.exit(1);
+  }
+  return { url, key };
+}
+
+type Item = { name: string; embedding: string; scale: number };
+
+// Upserts every dish's embedding. Rewriting all of them each run means renames
+// and prompt changes need no bookkeeping.
+async function upload(items: Record<number, Item>, report: string) {
+  const { url, key } = supabaseEnv();
+  const supabase = createClient<Database>(url, key, { auth: { persistSession: false } });
+  const updatedAt = new Date().toISOString();
+  const rows = Object.entries(items).map(([id, item]) => ({
+    nutrislice_food_id: Number(id),
+    model: MODEL,
+    prompt_version: PROMPT_VERSION,
+    name: item.name,
+    embedding: item.embedding,
+    scale: item.scale,
+    updated_at: updatedAt,
+  }));
+  for (let i = 0; i < rows.length; i += 200) {
+    const { error } = await supabase
+      .from("dish_embeddings")
+      .upsert(rows.slice(i, i + 200), { onConflict: "nutrislice_food_id,model,prompt_version" });
+    if (error?.code === "PGRST205") {
+      console.warn("dish_embeddings doesn't exist yet; push the migration first. Nothing uploaded.");
+      return;
+    }
+    if (error) throw new Error(`Upload failed: ${error.message}`);
+  }
+  console.log(`Upserted ${rows.length} embeddings (${MODEL}, prompts v${PROMPT_VERSION}).\n`);
+  console.log(report);
 }
 
 function buildReport(days: Awaited<ReturnType<typeof fetchAllMenus>>) {
