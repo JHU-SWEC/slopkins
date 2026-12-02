@@ -16,8 +16,12 @@ export default function SignIn() {
         <div className="mt-10">
           <GoogleSignInButton />
         </div>
-        <Link href="/dining" className="mt-6 inline-block text-sm text-gray-500 hover:text-gray-700 hover:underline">
-          Just browsing? See today&apos;s menus
+        {/* Same shape as the Google button, but quieter: sign-in stays the main action. */}
+        <Link
+          href="/dining"
+          className="mt-3 flex w-full items-center justify-center rounded-xl bg-gray-100 py-3 font-semibold text-gray-600 transition hover:bg-gray-200 dark:bg-gray-50 dark:hover:bg-gray-100"
+        >
+          Browse today&apos;s menus
         </Link>
       </main>
     </div>
