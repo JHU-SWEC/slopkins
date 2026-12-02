@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Profile } from "../profile/shared";
+import { isPlaceholderUsername, type Profile } from "../profile/shared";
 
 /** A person in a list (followers, following, search results). */
 export type Person = Pick<Profile, "id" | "username" | "display_name" | "avatar_url"> & {
@@ -7,6 +7,8 @@ export type Person = Pick<Profile, "id" | "username" | "display_name" | "avatar_
   iFollow: boolean;
   /** They follow you. */
   followsMe: boolean;
+  /** An extra line of context, e.g. "6 plates this week". */
+  detail?: string;
 };
 
 type PersonBasics = Pick<Profile, "id" | "username" | "display_name" | "avatar_url">;
@@ -122,18 +124,73 @@ export async function searchProfiles(
   return withRelationships(supabase, viewerId, people);
 }
 
-/** The newest members, shown on the search page before you type anything. */
-export async function getNewestProfiles(
+/**
+ * Who to follow on Explore: people who ranked the most plates in the last
+ * week, with "N plates this week" as their detail line. Leaves out the viewer,
+ * people they already follow and accounts still on a placeholder username.
+ * Tops up with the newest members ("New on Slopkins") when fewer than
+ * `limit` were active.
+ */
+export async function getActiveProfiles(
   supabase: SupabaseClient,
   viewerId: string | null,
-  limit = 10,
+  limit = 5,
 ): Promise<Person[]> {
-  let query = supabase
-    .from("profiles")
-    .select(PERSON_COLUMNS)
-    .order("created_at", { ascending: false })
-    .limit(limit);
-  if (viewerId) query = query.neq("id", viewerId);
-  const { data } = await query;
-  return withRelationships(supabase, viewerId, (data ?? []) as PersonBasics[]);
+  const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  // Who you follow (to leave out) and who follows you (for "Follows you"), up
+  // front and alongside the plates, instead of a getRelationships call at the end.
+  const noRows = Promise.resolve({ data: [] as { followee_id: string; follower_id: string }[] });
+  const [ranked, followed, followers] = await Promise.all([
+    // meals!inner drops plates on deleted meals (meals RLS).
+    supabase.from("plate_rankings").select("user_id, meals!inner(id)").gte("created_at", since),
+    viewerId ? supabase.from("follows").select("followee_id").eq("follower_id", viewerId) : noRows,
+    viewerId ? supabase.from("follows").select("follower_id").eq("followee_id", viewerId) : noRows,
+  ]);
+  const followsMe = new Set<string>((followers.data ?? []).map((row) => row.follower_id));
+
+  const skip = new Set<string>((followed.data ?? []).map((row) => row.followee_id));
+  if (viewerId) skip.add(viewerId);
+
+  const plates = new Map<string, number>();
+  for (const { user_id } of ranked.data ?? []) {
+    if (!skip.has(user_id)) plates.set(user_id, (plates.get(user_id) ?? 0) + 1);
+  }
+  // A few extra, since some may turn out to be placeholder accounts.
+  const topIds = [...plates.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit * 2)
+    .map(([id]) => id);
+  const { data: active } = topIds.length
+    ? await supabase.from("profiles").select(PERSON_COLUMNS).in("id", topIds)
+    : { data: [] };
+
+  const usable = (p: PersonBasics) => !skip.has(p.id) && !isPlaceholderUsername(p.username);
+  const picked: PersonBasics[] = ((active ?? []) as PersonBasics[])
+    .filter(usable)
+    .sort((a, b) => (plates.get(b.id) ?? 0) - (plates.get(a.id) ?? 0))
+    .slice(0, limit);
+  // Short on active people: fill with the newest members you don't follow yet.
+  // Filtered in the query, so this only comes up empty when there's truly no one left.
+  if (picked.length < limit) {
+    const exclude = [...skip, ...picked.map((p) => p.id)];
+    let newest = supabase
+      .from("profiles")
+      .select(PERSON_COLUMNS)
+      .not("username", "like", "user\\_%")
+      .order("created_at", { ascending: false })
+      .limit(limit - picked.length + 5);
+    if (exclude.length) newest = newest.not("id", "in", `(${exclude.join(",")})`);
+    const { data } = await newest;
+    picked.push(...((data ?? []) as PersonBasics[]).filter(usable).slice(0, limit - picked.length));
+  }
+
+  return picked.map((p) => {
+    const n = plates.get(p.id);
+    return {
+      ...p,
+      iFollow: false, // people you follow were left out above
+      followsMe: followsMe.has(p.id),
+      detail: !n ? "New on Slopkins" : n === 1 ? "1 plate this week" : `${n} plates this week`,
+    };
+  });
 }

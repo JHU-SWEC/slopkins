@@ -7,8 +7,7 @@ import { saveDraft } from "@/features/ranking/draft";
 import { SENTIMENT_STYLES } from "@/features/ranking/components/styles";
 import { WantToTryToggle } from "@/features/ranking/components/want-to-try-buttons";
 import type { DishScore } from "@/features/ranking/queries";
-import { formatScore } from "@/features/ranking/score";
-import type { Sentiment } from "@/features/ranking/types";
+import { bandOf, formatScore } from "@/features/ranking/score";
 import type { HallSlug } from "@/lib/halls";
 import type { MenuDish, MenuTab, Nutrition } from "@/lib/menus";
 import { mealTotals, nutritionFor, type Basis } from "@/lib/nutrition";
@@ -406,12 +405,6 @@ export function MenuPicker({
 
 
 /** Same bands as plate scores: liked above 7, fine above 4. */
-function bandOf(score: number): Sentiment {
-  if (score > 7) return "liked";
-  if (score > 4) return "fine";
-  return "disliked";
-}
-
 /** An item's average Slopkins rating, e.g. "8.2", with the plate count on hover. */
 function ScoreBubble({ score }: { score: DishScore }) {
   const plates = score.plates === 1 ? "1 plate" : `${score.plates} plates`;

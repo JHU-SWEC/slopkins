@@ -3,7 +3,7 @@
 // Server-only: Nutrislice doesn't allow browser requests (no CORS).
 import "server-only";
 import { cacheLife } from "next/cache";
-import { weekStart } from "@/lib/dates";
+import { currentMeal, weekStart } from "@/lib/dates";
 import type { Hall, HallMenu } from "@/lib/halls";
 
 const NUTRISLICE = "https://hopkinsdining.api.nutrislice.com/menu/api";
@@ -104,6 +104,19 @@ export async function getMenus(hall: Hall, date: string): Promise<MenuTab<FullDi
  * one fetch. Only the parsed dishes are kept, not the raw response.
  * Failed fetches throw, and errors aren't cached, so the next visit retries.
  */
+/**
+ * Today's tab for the meal being served now, or the next meal that has food.
+ * -1 when no meal is left today. Halls without meals (Levering) return -1 too.
+ */
+export function servingNowIndex(tabs: MenuTab[], now = new Date()): number {
+  const order = ["breakfast", "lunch", "dinner"] as const;
+  for (const meal of order.slice(order.indexOf(currentMeal(now)))) {
+    const index = tabs.findIndex((t) => t.meal === meal && t.dishes.length > 0);
+    if (index >= 0) return index;
+  }
+  return -1;
+}
+
 /** The menu for the browser's list: each dish without its label details. */
 export function listMenus(tabs: MenuTab<FullDish>[]): MenuTab[] {
   return tabs.map((tab) => ({

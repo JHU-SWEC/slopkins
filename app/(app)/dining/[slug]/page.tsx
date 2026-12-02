@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { getHall, halls } from "@/lib/halls";
-import { currentMeal, formatDay, menuDays, pickMenuDate, todayISO } from "@/lib/dates";
-import { getMenus, listMenus } from "@/lib/menus";
+import { formatDay, menuDays, pickMenuDate, todayISO } from "@/lib/dates";
+import { getMenus, listMenus, servingNowIndex } from "@/lib/menus";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { getDishScoresByFoodId, getWantToTryFoodIds } from "@/features/ranking/queries";
 import { DaySwitcher, type MenuDay } from "./day-switcher";
@@ -82,15 +82,7 @@ async function HallMenu({
   // Today opens on the meal being served now (or the next one that has food);
   // other days start on the first tab. Halls without meals (Levering) start on
   // their first kitchen.
-  let firstTab = 0;
-  if (isToday) {
-    const order = ["breakfast", "lunch", "dinner"] as const;
-    const fromNow = order.slice(order.indexOf(currentMeal()));
-    const found = fromNow
-      .map((meal) => tabs.findIndex((t) => t.meal === meal && t.dishes.length > 0))
-      .find((index) => index >= 0);
-    if (found !== undefined) firstTab = found;
-  }
+  const firstTab = isToday ? Math.max(servingNowIndex(tabs), 0) : 0;
 
   return (
     <>

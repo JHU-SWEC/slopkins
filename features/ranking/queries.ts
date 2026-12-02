@@ -156,16 +156,16 @@ export async function getMealsWithPendingDishes(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<MealWithDishes[]> {
+  // Filtered in the database: only meals with a pending dish come back (the
+  // !inner `pending` embed), so the usual answer is zero rows, not 30 meals.
   const { data } = await supabase
     .from("meals")
-    .select(MEAL_COLUMNS)
+    .select(`${MEAL_COLUMNS}, pending:meal_dishes!inner(rank_status)`)
     .eq("user_id", userId)
+    .eq("pending.rank_status", "pending")
     .order("created_at", { ascending: false })
     .limit(30);
-  const pending = ((data ?? []) as MealRow[]).filter((row) =>
-    row.meal_dishes.some((md) => md.rank_status === "pending"),
-  );
-  return toMeals(supabase, pending);
+  return toMeals(supabase, (data ?? []) as MealRow[]);
 }
 
 /** Nutrislice food ids of the user's Want to try dishes, for the bookmarks on a menu. */

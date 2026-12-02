@@ -36,6 +36,12 @@ export function PeopleList({
                 <span className="block truncate font-semibold">{name}</span>
                 <span className="flex items-center gap-2 text-sm text-gray-500 dark:text-white/60">
                   {person.display_name && <span className="truncate">@{person.username}</span>}
+                  {person.detail && (
+                    <>
+                      {person.display_name && <span aria-hidden>·</span>}
+                      <span className="shrink-0">{person.detail}</span>
+                    </>
+                  )}
                   {person.followsMe && (
                     <span className="shrink-0 rounded-md bg-gray-100 px-1.5 py-0.5 text-xs font-medium dark:bg-white/10">
                       Follows you
