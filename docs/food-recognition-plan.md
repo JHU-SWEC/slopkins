@@ -382,7 +382,7 @@ Line numbers refer to `main` at `f3cec23`. Everything new lives under `features/
 - **Props:**
   - `menuTypeSlug`, `meal`, `dishes: MenuDish[]`;
   - `isPicked(ids)`, `onChip(ids)`, `onShowStation(station)`, `onUsePhoto(file)`;
-  - `suspend` (true while the cart dialog is open): when it turns true during `loading` or `processing`, ScanPlate calls `reset()`; with the fallback, it also disposes a kept worker. So the meal-photo camera in the cart never opens with the model in memory.
+  - **Cart cancels a scan:** opening Review meal calls `cancelActiveScan()` (`features/plate-scan/active-scan.ts`), which resets a scan that's downloading or processing. So the meal-photo camera in the cart never opens with the model in memory. (A tiny module rather than a prop, so no effect has to set state.)
 - **States:** `idle`, `choosing` (Take or Choose, plus the first-time note), `loading` (spinner, MB, Cancel), `processing`, `suggestions`, `error` ("Couldn't scan that photo. Try again or pick your dishes below.").
 - **Inputs:** two hidden inputs, the same as `meal-photo-picker.tsx:122-140`.
 - **Lifetime under `cacheComponents`:** a page you leave stays mounted but hidden. Effects clean up on hide and run again on show, and `useState` is kept.
@@ -420,7 +420,7 @@ Line numbers refer to `main` at `f3cec23`. Everything new lives under `features/
     }
   }
   ```
-- **Render:** when `canScan && tab.meal !== null && dishCandidates(tab.dishes, tab.meal).length > 0` (from `features/plate-scan/candidates.ts`, pure and small; memoized per tab), render `<ScanPlate key={tab.menuTypeSlug} …/>` above the search box, with `suspend={cartOpen}` (the existing cart state) and:
+- **Render:** when `canScan && tab.meal !== null && dishCandidates(tab.dishes, tab.meal).length > 0` (from `features/plate-scan/candidates.ts`, pure and small; memoized per tab), render `<ScanPlate key={tab.menuTypeSlug} …/>` above the search box (the Review meal button calls `cancelActiveScan()` before opening the cart), with:
   - `isPicked={(ids) => ids.some((id) => cart.has(id))}`;
   - `onChip={toggleChip}`;
   - `onShowStation={setQuery}`;
@@ -483,6 +483,10 @@ No changes to `meal-cart.tsx`, `features/ranking/*`, the tour or the feed.
 - **Photos:** only **Use as meal photo** uploads one, through the existing `useMealPhoto().pick()`.
 - **Vercel:** no new secrets. New variables: the off switch (`NEXT_PUBLIC_PLATE_SCAN`) and `ONNXRUNTIME_NODE_INSTALL=skip`.
 - **If Scan plate is hidden or fails,** logging works exactly as it does now.
+
+### First follow-up test: more crops
+
+If `plate_scans` shows side dishes being missed (a small scoop next to a big entrée), try 6 crops instead of 2: the whole photo, its center, and a 2×2 grid of tiles. Each dish keeps its **best** score from any one tile instead of the average across crops, so an item that fills one tile can win even if it's small on the whole plate. That's about 3× the image work per scan (roughly 3–4.5 s instead of 1–1.5 s on a phone; not measured yet), no extra download, and a change only in `crops.ts` and `score.ts`. Held for now (Dec 2) to keep scans fast.
 
 ### Later (Phase 1.5)
 

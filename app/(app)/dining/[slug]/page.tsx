@@ -9,6 +9,7 @@ import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { getDishScoresByFoodId, getWantToTryFoodIds } from "@/features/ranking/queries";
 import { DaySwitcher, type MenuDay } from "./day-switcher";
 import { MenuPicker } from "./menu-picker";
+import { plateScanEnabled } from "@/features/plate-scan/flag";
 import { PAGE_TITLE } from "@/lib/ui";
 
 // Cache Components needs at least one param to prerender.
@@ -108,6 +109,7 @@ async function HallMenu({
           date={date}
           savedFoodIds={await savedFoodIds}
           scores={scores}
+          canScan={plateScanEnabled && isToday && !!user}
         />
       </DaySwitcher>
     </>

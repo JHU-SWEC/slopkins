@@ -52,3 +52,4 @@ next-env.d.ts
 # plate scanner: model cache and local test data
 /.cache/
 /scripts/plate-scan-data/
+/public/ort/
