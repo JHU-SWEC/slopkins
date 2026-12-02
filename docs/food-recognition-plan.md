@@ -58,28 +58,13 @@ Suggestions only help if they beat what the menu already shows without a photo. 
 
 **Metric:** recall@8, the share of a photo's units found among its chips, averaged over photos.
 
-**Baseline (no photo):** the first 8 entries of a no-photo list built from the same candidates. It's a little stronger than today's Mains section, which sorts by score (`menu-picker.tsx:185-187`), not by how often a dish was ranked:
+**Baseline (no photo):** the first 8 entries of what the menu page shows today without a photo, built from the same candidates:
 - the tab's station candidates;
-- then its dish groups that contain at least one `isMain` member, each shown as its most-ranked member (any member, main or not), ordered most-ranked first.
+- then its dish groups that contain at least one `isMain` member, each shown as its first member in menu order, in menu order.
 
-**Score snapshot (`scores.json`)**
-- **Exported today (Dec 1), before the first test photo.** Only meals created before then count, so the testers' own Log & rank of photographed plates can't push those dishes up the baseline.
-- **Query:** run once with the Supabase SQL editor. It bypasses RLS, so it excludes soft-deleted meals explicitly, matching what `dish_scores` shows signed-in users.
-  ```sql
-  select distinct pr.meal_id, d.name, pr.score
-  from public.plate_rankings pr
-  join public.meals m on m.id = pr.meal_id
-  join public.meal_dishes md on md.meal_id = pr.meal_id
-  join public.dishes d on d.id = md.dish_id
-  where m.deleted_at is null
-    and m.created_at < '2026-12-01T05:00:00Z'; -- midnight Dec 1, New York
-  ```
-- **Aggregated in the eval script by `normalizeName`,** not food id. 292 of 724 dish names have more than one Nutrislice id across two weeks, so an id-keyed snapshot would miss most of today's dishes.
-  - Per name: `num_rankings` = distinct meals; `avg_score` = mean of those meals' scores (weighted by meal).
-  - A plate with two same-name ids counts once.
-- **Order:** `num_rankings` descending, then `avg_score` descending with unranked last, then menu order.
+That's the Mains section as it looks before launch: it sorts by community score (`menu-picker.tsx:185-187`), and there are no real scores yet (only test posts), so mains keep menu order. No data export is needed. Once real scores exist, the baseline could sort by them instead.
 
-**Same pipeline for both:** the baseline uses the same `buildCandidates()` output as the scanner, including lookalike grouping. Only a group's best-ranked member is listed, and its alternates don't count.
+**Same pipeline for both:** the baseline uses the same `buildCandidates()` output as the scanner, including lookalike grouping; a group's other members don't count.
 
 **Decision rule, fixed in advance**
 - **One primary configuration decides:** `VISION_DTYPE = "q4"`, `PRIOR_MAIN = log 1.5`, `GROUP_COS = 0.9`.
@@ -193,7 +178,7 @@ Built from the active tab's `MenuDish[]` (stations are correct since PR #46):
 5. **Group lookalikes** (only to reduce repeats):
    - **Dish** candidates whose text-vector cosine is above `GROUP_COS` (0.9) are linked into connected groups; station candidates are never grouped. `buildCandidates` returns groups; each member keeps its own `ids`, `label`, `isMain` and vector.
    - **Scanner:** every member is a separate entry in the softmax. Each group is then shown as its best-scoring member, and the other members become that chip's `alternates`, never toggled or counted.
-   - **Baseline:** each group is shown as its most-ranked member, the same way.
+   - **Baseline:** each group is shown as its first member in menu order.
    - Measured at 0.9: FFC Lunch 12-01 groups Hamburger with Turkey Burger, and Indian Style Basmati Rice with Basmati Rice. Black Bean and Plant Based burgers stay separate.
 
 **`names.ts` unit tests** (names from the real menus, outside composite stations):
@@ -462,7 +447,6 @@ No changes to `meal-cart.tsx`, `features/ranking/*`, the tour or the feed.
   - photos;
   - `labels.json` (`file → { hall, menuTypeSlug, date, items: foodId[] }`);
   - the `--out` directory (embeddings and menus);
-  - `scores.json`.
 - **Pipeline:** the same `candidates.ts`, `crops.ts` and `score.ts` on each photo's menu, through `onnxruntime-node`.
   - Photos are rotated and resized with `sharp`.
   - **Known gap:** `sharp` resizes slightly differently from a browser canvas. The phone test catches large differences.
@@ -475,7 +459,7 @@ No changes to `meal-cart.tsx`, `features/ranking/*`, the tour or the feed.
 
 | Dates | Work | Exit |
 |---|---|---|
-| Dec 1–3 | Export `scores.json` today, before the first photo. Take and label 30–40 plate photos (25+ decision photos, as defined in Go/no-go), starting today. Build `menu-parse.ts`, the shared modules, `embed-dishes.ts --out`, `print-menu.ts` and the eval script. Run the go/no-go. | **Decision on Dec 3** by the rule above. |
+| Dec 1–3 | Take and label 30–40 plate photos (25+ decision photos, as defined in Go/no-go), starting today. Build `menu-parse.ts`, the shared modules, `embed-dishes.ts --out`, `print-menu.ts` and the eval script. Run the go/no-go. | **Decision on Dec 3** by the rule above. |
 | Dec 3–4 | **PR 1:** the migration and types, the dependency, `copy-ort`, the alias, the shared modules, the scripts and the workflow. Set `ONNXRUNTIME_NODE_INSTALL=skip` in Vercel first. After merge, push the migration and run the workflow once by hand. | Table filled; build time recorded; no `.wasm` in `.next/static`; `/dining/ffc` unchanged. |
 | Dec 4–8 | **PR 2:** worker, client, `ScanPlate`, the edits, behind the flag (Preview). | The manual checklist (below), on desktop and one phone. |
 | Dec 9–10 | Phone test on the stable branch-alias Preview URL: iPhone 12/13 and an Android. | **First scan of a page visit**, model already cached, photo chosen to chips, at least 10 visits per device: p50 ≤ 5 s, p90 ≤ 10 s. The very first scan (download) is reported separately. No tab reload, including a second scan with **Take photo** and taking a meal photo right after a scan. The cache survives a Safari restart. A portrait photo is oriented correctly. |
@@ -519,7 +503,7 @@ No changes to `meal-cart.tsx`, `features/ranking/*`, the tour or the feed.
 ### Decisions
 
 - **Scope:** suggestions only, dish chips plus station chips. Region splitting and tap-to-identify move to Phase 2.
-- **Gate:** an offline go/no-go against the no-photo baseline (station chips, then the most-ranked mains by name, from a pre-test snapshot). One primary configuration and a paired gain on decision photos decide, on Dec 3.
+- **Gate:** an offline go/no-go against the no-photo baseline (station chips, then the mains in menu order, as the page shows before launch). One primary configuration and a paired gain on decision photos decide, on Dec 3.
 - **Model:** OpenAI CLIP ViT-B/32 (MIT), `q4` primary, on the plain single-threaded WASM build.
 - **Code supply:** Transformers.js is an exact-pinned npm dependency, bundled into the worker. The ORT WASM is self-hosted. Only the model weights come from a third party (Hugging Face, pinned sha).
 - **Photos:** a photo is never uploaded unless the user taps **Use as meal photo**. The model loads only after the photo is chosen.
