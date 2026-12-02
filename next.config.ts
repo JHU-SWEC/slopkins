@@ -30,6 +30,12 @@ const nextConfig: NextConfig = {
     ],
   },
   turbopack: {
+    resolveAlias: {
+      // The plate scanner runs ONNX Runtime on WASM only. Transformers.js
+      // imports the WebGPU bundle, which would also ship a 26 MB WASM file we
+      // never load; the plain build loads its glue from /ort/ instead.
+      "onnxruntime-web/webgpu": "./node_modules/onnxruntime-web/dist/ort.wasm.min.mjs",
+    },
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],

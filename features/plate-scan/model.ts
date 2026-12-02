@@ -1,0 +1,21 @@
+// Which CLIP model the plate scanner uses. Everything that loads it or tags
+// stored embeddings reads these, so changing one re-keys the embeddings.
+import ort from "./ort.json";
+
+/** OpenAI CLIP ViT-B/32 as ONNX (MIT). */
+export const CLIP_MODEL = "Xenova/clip-vit-base-patch32";
+/** Pinned by full sha so the weights can never change under us. */
+export const CLIP_REVISION = "6b7c523703ae26e39be4b03774966f8571c7f523";
+/** Stored with each embedding (dish_embeddings.model). */
+export const MODEL = `clip-vit-b32@${CLIP_REVISION.slice(0, 8)}`;
+
+/** Image encoder weights on the phone: "q4" (63.6 MB) or "q8" (89.1 MB). */
+export type VisionDtype = "q4" | "q8";
+export const VISION_DTYPE: VisionDtype = "q4";
+
+/** ONNX Runtime's plain WASM build, copied into public/ by scripts/copy-ort.mjs. */
+export const ORT_VERSION: string = ort.version;
+export const ORT_WASM_PATHS = {
+  mjs: `/ort/${ORT_VERSION}/ort-wasm-simd-threaded.mjs`,
+  wasm: `/ort/${ORT_VERSION}/ort-wasm-simd-threaded.wasm`,
+} as const;

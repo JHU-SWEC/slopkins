@@ -156,16 +156,16 @@ export async function getMealsWithPendingDishes(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<MealWithDishes[]> {
+  // Filtered in the database: only meals with a pending dish come back (the
+  // !inner `pending` embed), so the usual answer is zero rows, not 30 meals.
   const { data } = await supabase
     .from("meals")
-    .select(MEAL_COLUMNS)
+    .select(`${MEAL_COLUMNS}, pending:meal_dishes!inner(rank_status)`)
     .eq("user_id", userId)
+    .eq("pending.rank_status", "pending")
     .order("created_at", { ascending: false })
     .limit(30);
-  const pending = ((data ?? []) as MealRow[]).filter((row) =>
-    row.meal_dishes.some((md) => md.rank_status === "pending"),
-  );
-  return toMeals(supabase, pending);
+  return toMeals(supabase, (data ?? []) as MealRow[]);
 }
 
 /** Nutrislice food ids of the user's Want to try dishes, for the bookmarks on a menu. */
@@ -235,22 +235,17 @@ export async function getDishScoresByFoodId(
   foodIds: number[],
 ): Promise<Record<number, DishScore>> {
   if (foodIds.length === 0) return {};
-  const { data: dishes } = await supabase
+  // One round trip: each dish with its score embedded (PostgREST follows the
+  // view's dish_id to dishes). !inner leaves out dishes nobody has ranked.
+  const { data } = await supabase
     .from("dishes")
-    .select("id, nutrislice_food_id")
+    .select("nutrislice_food_id, dish_scores!inner(avg_score, num_rankings)")
     .in("nutrislice_food_id", [...new Set(foodIds)]);
-  const foodIdOf = new Map((dishes ?? []).map((d) => [d.id as number, d.nutrislice_food_id as number]));
-  if (foodIdOf.size === 0) return {};
-
-  const { data: scores } = await supabase
-    .from("dish_scores")
-    .select("dish_id, avg_score, num_rankings")
-    .in("dish_id", [...foodIdOf.keys()]);
   const byFoodId: Record<number, DishScore> = {};
-  for (const row of scores ?? []) {
-    const foodId = foodIdOf.get(row.dish_id as number);
-    if (foodId === undefined || row.avg_score === null) continue;
-    byFoodId[foodId] = { score: Number(row.avg_score), plates: Number(row.num_rankings) };
+  for (const row of (data ?? []) as { nutrislice_food_id: number; dish_scores: unknown }[]) {
+    const score = one<{ avg_score: number | string | null; num_rankings: number }>(row.dish_scores);
+    if (!score || score.avg_score === null) continue;
+    byFoodId[row.nutrislice_food_id] = { score: Number(score.avg_score), plates: Number(score.num_rankings) };
   }
   return byFoodId;
 }

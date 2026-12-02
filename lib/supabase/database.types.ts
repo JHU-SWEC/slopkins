@@ -144,6 +144,36 @@ export type Database = {
           },
         ]
       }
+      dish_embeddings: {
+        Row: {
+          embedding: string
+          model: string
+          name: string
+          nutrislice_food_id: number
+          prompt_version: number
+          scale: number
+          updated_at: string
+        }
+        Insert: {
+          embedding: string
+          model: string
+          name: string
+          nutrislice_food_id: number
+          prompt_version: number
+          scale: number
+          updated_at?: string
+        }
+        Update: {
+          embedding?: string
+          model?: string
+          name?: string
+          nutrislice_food_id?: number
+          prompt_version?: number
+          scale?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       dish_favorites: {
         Row: {
           created_at: string
@@ -526,6 +556,57 @@ export type Database = {
           },
           {
             foreignKeyName: "plate_rankings_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      plate_scans: {
+        Row: {
+          chips: Json
+          created_at: string
+          dining_hall_slug: string
+          id: number
+          meal: Database["public"]["Enums"]["meal_type"]
+          model: string
+          prompt_version: number
+          served_on: string
+          user_id: string
+        }
+        Insert: {
+          chips: Json
+          created_at?: string
+          dining_hall_slug: string
+          id?: never
+          meal: Database["public"]["Enums"]["meal_type"]
+          model: string
+          prompt_version: number
+          served_on?: string
+          user_id?: string
+        }
+        Update: {
+          chips?: Json
+          created_at?: string
+          dining_hall_slug?: string
+          id?: never
+          meal?: Database["public"]["Enums"]["meal_type"]
+          model?: string
+          prompt_version?: number
+          served_on?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plate_scans_dining_hall_slug_fkey"
+            columns: ["dining_hall_slug"]
+            isOneToOne: false
+            referencedRelation: "dining_halls"
+            referencedColumns: ["slug"]
+          },
+          {
+            foreignKeyName: "plate_scans_user_id_fkey"
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"

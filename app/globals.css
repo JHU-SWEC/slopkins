@@ -3,6 +3,9 @@
 /* `dark:` follows the toggle (data-theme on <html>), not the OS setting. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+/* `rarity:` applies when scores show as loot rarities (settings menu, data-scores on <html>). */
+@custom-variant rarity (&:where([data-scores="rarity"] *));
+
 :root {
   --background: #ffffff;
   --foreground: #171717;

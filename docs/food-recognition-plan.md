@@ -38,9 +38,16 @@ Real menus (12 menu-weeks, FFC and Nolan's, weeks of 2026-11-29 and 2026-12-06) 
 - Portion size, grams or macros.
 - Levering kitchens (they have no meal tabs).
 
-### Go/no-go first
+### Launch plan (updated Dec 2)
 
-Suggestions only help if they beat what the menu already shows without a photo. Before any app code, an **offline test** on a laptop decides whether to build the feature.
+The site isn't public yet; only the team has the link. So instead of gating the build on an offline photo test, the scanner ships to everyone signed in, and real use measures it:
+- **Off switch:** `NEXT_PUBLIC_PLATE_SCAN` (§0) stays as a kill switch, on in Production and Preview.
+- **Measurement:** each scan saves the chips it showed to `plate_scans` (§1), with no photo. Comparing them with the meal the user then logs gives the same recall@8 the offline test would, from real plates.
+- **The offline test below is kept, but optional:** `scripts/eval-plate-scan.ts` exists if labeled photos are ever collected.
+
+### Go/no-go (optional offline test)
+
+Suggestions only help if they beat what the menu already shows without a photo. An **offline test** on a laptop can check that from labeled photos.
 
 **Photos and labels**
 - 30–40 photos of real FFC and Nolan's plates, spread over as many meals as possible.
@@ -58,28 +65,13 @@ Suggestions only help if they beat what the menu already shows without a photo. 
 
 **Metric:** recall@8, the share of a photo's units found among its chips, averaged over photos.
 
-**Baseline (no photo):** the first 8 entries of a no-photo list built from the same candidates. It's a little stronger than today's Mains section, which sorts by score (`menu-picker.tsx:185-187`), not by how often a dish was ranked:
+**Baseline (no photo):** the first 8 entries of what the menu page shows today without a photo, built from the same candidates:
 - the tab's station candidates;
-- then its dish groups that contain at least one `isMain` member, each shown as its most-ranked member (any member, main or not), ordered most-ranked first.
+- then its dish groups that contain at least one `isMain` member, each shown as its first member in menu order, in menu order.
 
-**Score snapshot (`scores.json`)**
-- **Exported today (Dec 1), before the first test photo.** Only meals created before then count, so the testers' own Log & rank of photographed plates can't push those dishes up the baseline.
-- **Query:** run once with the Supabase SQL editor. It bypasses RLS, so it excludes soft-deleted meals explicitly, matching what `dish_scores` shows signed-in users.
-  ```sql
-  select distinct pr.meal_id, d.name, pr.score
-  from public.plate_rankings pr
-  join public.meals m on m.id = pr.meal_id
-  join public.meal_dishes md on md.meal_id = pr.meal_id
-  join public.dishes d on d.id = md.dish_id
-  where m.deleted_at is null
-    and m.created_at < '2026-12-01T05:00:00Z'; -- midnight Dec 1, New York
-  ```
-- **Aggregated in the eval script by `normalizeName`,** not food id. 292 of 724 dish names have more than one Nutrislice id across two weeks, so an id-keyed snapshot would miss most of today's dishes.
-  - Per name: `num_rankings` = distinct meals; `avg_score` = mean of those meals' scores (weighted by meal).
-  - A plate with two same-name ids counts once.
-- **Order:** `num_rankings` descending, then `avg_score` descending with unranked last, then menu order.
+That's the Mains section as it looks before launch: it sorts by community score (`menu-picker.tsx:185-187`), and there are no real scores yet (only test posts), so mains keep menu order. No data export is needed. Once real scores exist, the baseline could sort by them instead.
 
-**Same pipeline for both:** the baseline uses the same `buildCandidates()` output as the scanner, including lookalike grouping. Only a group's best-ranked member is listed, and its alternates don't count.
+**Same pipeline for both:** the baseline uses the same `buildCandidates()` output as the scanner, including lookalike grouping; a group's other members don't count.
 
 **Decision rule, fixed in advance**
 - **One primary configuration decides:** `VISION_DTYPE = "q4"`, `PRIOR_MAIN = log 1.5`, `GROUP_COS = 0.9`.
@@ -193,7 +185,7 @@ Built from the active tab's `MenuDish[]` (stations are correct since PR #46):
 5. **Group lookalikes** (only to reduce repeats):
    - **Dish** candidates whose text-vector cosine is above `GROUP_COS` (0.9) are linked into connected groups; station candidates are never grouped. `buildCandidates` returns groups; each member keeps its own `ids`, `label`, `isMain` and vector.
    - **Scanner:** every member is a separate entry in the softmax. Each group is then shown as its best-scoring member, and the other members become that chip's `alternates`, never toggled or counted.
-   - **Baseline:** each group is shown as its most-ranked member, the same way.
+   - **Baseline:** each group is shown as its first member in menu order.
    - Measured at 0.9: FFC Lunch 12-01 groups Hamburger with Turkey Burger, and Indian Style Basmati Rice with Basmati Rice. Black Bean and Plant Based burgers stay separate.
 
 **`names.ts` unit tests** (names from the real menus, outside composite stations):
@@ -258,35 +250,17 @@ Line numbers refer to `main` at `f3cec23`. Everything new lives under `features/
 #### 0. Feature flag
 
 - **File:** `features/plate-scan/flag.ts`: `export const plateScanEnabled = process.env.NEXT_PUBLIC_PLATE_SCAN === "1"`.
-- **Vercel:** on for **Preview** only.
+- **Vercel:** `1` in Production and Preview. It's only an off switch: set `0` and redeploy to hide Scan plate.
 - **Changing it needs a redeploy:** `NEXT_PUBLIC_` values are fixed at build time.
 
-#### 1. Migration: `supabase/migrations/<ts>_dish_embeddings.sql` (new)
+#### 1. Migration: `supabase/migrations/20261202120000_plate_scan.sql` (new)
 
-```sql
--- CLIP text embeddings of dish names for the on-device plate scanner.
--- Rewritten every few hours by the embed-dishes job (secret key); signed-in users read it.
-create table public.dish_embeddings (
-  nutrislice_food_id bigint not null,
-  model text not null,              -- MODEL in features/plate-scan/model.ts
-  prompt_version int not null,      -- PROMPT_VERSION in features/plate-scan/prompts.ts
-  name text not null,               -- the name it was embedded from
-  embedding text not null,          -- base64 of 512 int8 values
-  scale real not null,              -- int8 value * scale = unit vector component
-  updated_at timestamptz not null default now(),
-  primary key (nutrislice_food_id, model, prompt_version)
-);
+- **`dish_embeddings`:** CLIP text embeddings, keyed by `(nutrislice_food_id, model, prompt_version)`, with `name`, `embedding` (base64 of 512 int8 values), `scale` and `updated_at`. Signed-in users can select; only the secret key writes.
+- **`plate_scans`:** one row per scan: `user_id` (defaults to `auth.uid()`), `dining_hall_slug`, `meal`, `served_on` (today in New York), `model`, `prompt_version`, and `chips` (a JSON array of `{ kind, ids }`, best first, under 8 KB). Users can only insert their own rows; there's no select grant, so it's read through the SQL editor.
+- **Types:** `lib/supabase/database.types.ts` is updated in the same PR. It was written by hand in the generator's format, because there's no local Supabase; regenerate it after the migration is pushed to confirm.
+- **Push the migration from `main` right after merge,** then run the workflow once by hand. Until the table exists, the script logs "table missing" and uploads nothing (PostgREST `PGRST205`).
 
-alter table public.dish_embeddings enable row level security;
-create policy "signed-in users read dish embeddings"
-  on public.dish_embeddings for select to authenticated using (true);
-
-revoke all on public.dish_embeddings from anon, authenticated;
-grant select on public.dish_embeddings to authenticated;
-```
-
-- **Types:** regenerate `lib/supabase/database.types.ts` in the same PR.
-- **Push the migration from `main` right after merge.** Until then the script logs "table missing" and exits 0 (PostgREST `PGRST205`).
+**Measuring from `plate_scans`:** a scan is matched to the same user's meal with the same hall, meal and day, logged after the scan. Recall@8 is the share of that meal's dishes (by food id, with build-your-own items counted once per station) that appear in the scan's chips.
 
 #### 2. Shared modules (new: pure, no DOM, safe in Node)
 
@@ -408,7 +382,7 @@ grant select on public.dish_embeddings to authenticated;
 - **Props:**
   - `menuTypeSlug`, `meal`, `dishes: MenuDish[]`;
   - `isPicked(ids)`, `onChip(ids)`, `onShowStation(station)`, `onUsePhoto(file)`;
-  - `suspend` (true while the cart dialog is open): when it turns true during `loading` or `processing`, ScanPlate calls `reset()`; with the fallback, it also disposes a kept worker. So the meal-photo camera in the cart never opens with the model in memory.
+  - **Cart cancels a scan:** opening Review meal calls `cancelActiveScan()` (`features/plate-scan/active-scan.ts`), which resets a scan that's downloading or processing. So the meal-photo camera in the cart never opens with the model in memory. (A tiny module rather than a prop, so no effect has to set state.)
 - **States:** `idle`, `choosing` (Take or Choose, plus the first-time note), `loading` (spinner, MB, Cancel), `processing`, `suggestions`, `error` ("Couldn't scan that photo. Try again or pick your dishes below.").
 - **Inputs:** two hidden inputs, the same as `meal-photo-picker.tsx:122-140`.
 - **Lifetime under `cacheComponents`:** a page you leave stays mounted but hidden. Effects clean up on hide and run again on show, and `useState` is kept.
@@ -446,7 +420,7 @@ grant select on public.dish_embeddings to authenticated;
     }
   }
   ```
-- **Render:** when `canScan && tab.meal !== null && dishCandidates(tab.dishes, tab.meal).length > 0` (from `features/plate-scan/candidates.ts`, pure and small; memoized per tab), render `<ScanPlate key={tab.menuTypeSlug} …/>` above the search box, with `suspend={cartOpen}` (the existing cart state) and:
+- **Render:** when `canScan && tab.meal !== null && dishCandidates(tab.dishes, tab.meal).length > 0` (from `features/plate-scan/candidates.ts`, pure and small; memoized per tab), render `<ScanPlate key={tab.menuTypeSlug} …/>` above the search box (the Review meal button calls `cancelActiveScan()` before opening the cart), with:
   - `isPicked={(ids) => ids.some((id) => cart.has(id))}`;
   - `onChip={toggleChip}`;
   - `onShowStation={setQuery}`;
@@ -462,7 +436,6 @@ No changes to `meal-cart.tsx`, `features/ranking/*`, the tour or the feed.
   - photos;
   - `labels.json` (`file → { hall, menuTypeSlug, date, items: foodId[] }`);
   - the `--out` directory (embeddings and menus);
-  - `scores.json`.
 - **Pipeline:** the same `candidates.ts`, `crops.ts` and `score.ts` on each photo's menu, through `onnxruntime-node`.
   - Photos are rotated and resized with `sharp`.
   - **Known gap:** `sharp` resizes slightly differently from a browser canvas. The phone test catches large differences.
@@ -475,11 +448,11 @@ No changes to `meal-cart.tsx`, `features/ranking/*`, the tour or the feed.
 
 | Dates | Work | Exit |
 |---|---|---|
-| Dec 1–3 | Export `scores.json` today, before the first photo. Take and label 30–40 plate photos (25+ decision photos, as defined in Go/no-go), starting today. Build `menu-parse.ts`, the shared modules, `embed-dishes.ts --out`, `print-menu.ts` and the eval script. Run the go/no-go. | **Decision on Dec 3** by the rule above. |
-| Dec 3–4 | **PR 1:** the migration and types, the dependency, `copy-ort`, the alias, the shared modules, the scripts and the workflow. Set `ONNXRUNTIME_NODE_INSTALL=skip` in Vercel first. After merge, push the migration and run the workflow once by hand. | Table filled; build time recorded; no `.wasm` in `.next/static`; `/dining/ffc` unchanged. |
-| Dec 4–8 | **PR 2:** worker, client, `ScanPlate`, the edits, behind the flag (Preview). | The manual checklist (below), on desktop and one phone. |
-| Dec 9–10 | Phone test on the stable branch-alias Preview URL: iPhone 12/13 and an Android. | **First scan of a page visit**, model already cached, photo chosen to chips, at least 10 visits per device: p50 ≤ 5 s, p90 ≤ 10 s. The very first scan (download) is reported separately. No tab reload, including a second scan with **Take photo** and taking a meal photo right after a scan. The cache survives a Safari restart. A portrait photo is oriented correctly. |
-| Dec 10 | **PR 3:** turn the flag on in Production, only if every exit passed. Dec 11 is slack. | — |
+| Dec 1–2 | **Done (PR #52):** `menu-parse.ts`, the shared modules, `print-menu.ts`, `embed-dishes.ts --out` and the optional eval script. `ONNXRUNTIME_NODE_INSTALL=skip` set in Vercel. | — |
+| Dec 2–3 | **PR 1:** the migration and types, `embed-dishes.ts` upload mode, the workflow. After merge, push the migration and run the workflow once by hand. | `dish_embeddings` filled; workflow green. |
+| Dec 3–8 | **PR 2:** worker, client, `ScanPlate`, the edits, `copy-ort`, the alias, scan logging. Set `NEXT_PUBLIC_PLATE_SCAN=1` in Production and Preview. | The manual checklist (below), on desktop and one phone. |
+| Dec 9–10 | The team uses it on real meals; check `plate_scans` against logged meals, and phone speed on an iPhone 12/13 and an Android. | **First scan of a page visit**, model already cached, photo chosen to chips, at least 10 visits per device: p50 ≤ 5 s, p90 ≤ 10 s. The very first scan (download) is reported separately. No tab reload, including a second scan with **Take photo** and taking a meal photo right after a scan. The cache survives a Safari restart. A portrait photo is oriented correctly. |
+| Dec 10–11 | Fix what the team finds; turn the switch off if it's not helping. | — |
 
 **Manual checklist for PR 2** (Playwright isn't set up, and sign-in is Google-only):
 - The button shows only today, signed in, on meal tabs.
@@ -508,18 +481,22 @@ No changes to `meal-cart.tsx`, `features/ranking/*`, the tour or the feed.
 - **Ranking:** `/rank`, `logAndRankMealAction`, the feed and notifications are untouched.
 - **Menus:** the menu payload and behavior are unchanged. `lib/menus.ts` only moves its parsing into `lib/menu-parse.ts`.
 - **Photos:** only **Use as meal photo** uploads one, through the existing `useMealPhoto().pick()`.
-- **Vercel:** no new secrets. New variables: the on/off flag and `ONNXRUNTIME_NODE_INSTALL=skip`.
+- **Vercel:** no new secrets. New variables: the off switch (`NEXT_PUBLIC_PLATE_SCAN`) and `ONNXRUNTIME_NODE_INSTALL=skip`.
 - **If Scan plate is hidden or fails,** logging works exactly as it does now.
+
+### First follow-up test: more crops
+
+If `plate_scans` shows side dishes being missed (a small scoop next to a big entrée), try 6 crops instead of 2: the whole photo, its center, and a 2×2 grid of tiles. Each dish keeps its **best** score from any one tile instead of the average across crops, so an item that fills one tile can win even if it's small on the whole plate. That's about 3× the image work per scan (roughly 3–4.5 s instead of 1–1.5 s on a phone; not measured yet), no extra download, and a change only in `crops.ts` and `score.ts`. Held for now (Dec 2) to keep scans fast.
 
 ### Later (Phase 1.5)
 
-- **Save scans:** a `plate_scans` table holding per-crop image vectors, the chips shown and the chips tapped. It's keyed by normalized name rather than food id, since ids rotate.
+- **Save more per scan:** extend `plate_scans` (Phase 1 already saves the chips shown) with per-crop image vectors and the chips tapped. Key it by normalized name rather than food id, since ids rotate.
 - **Why:** labeled data for a linear-probe or kNN classifier in Phase 2.
 
 ### Decisions
 
 - **Scope:** suggestions only, dish chips plus station chips. Region splitting and tap-to-identify move to Phase 2.
-- **Gate:** an offline go/no-go against the no-photo baseline (station chips, then the most-ranked mains by name, from a pre-test snapshot). One primary configuration and a paired gain on decision photos decide, on Dec 3.
+- **Launch:** on for everyone signed in, behind an off switch, since the site is team-only before launch. Accuracy is measured from `plate_scans` instead of an offline gate; the offline test stays optional.
 - **Model:** OpenAI CLIP ViT-B/32 (MIT), `q4` primary, on the plain single-threaded WASM build.
 - **Code supply:** Transformers.js is an exact-pinned npm dependency, bundled into the worker. The ORT WASM is self-hosted. Only the model weights come from a third party (Hugging Face, pinned sha).
 - **Photos:** a photo is never uploaded unless the user taps **Use as meal photo**. The model loads only after the photo is chosen.

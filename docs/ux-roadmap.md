@@ -50,7 +50,7 @@ These turn the feed and search into ways to find good food, not just friends.
 | 13 | Dish chips on posts link to the dish page | Instagram tags | `features/feed/post.tsx` | S |
 | 14 | Friends' score beside the community score ("Your friends: 8.4") | Beli | Menu rows, dish page | M |
 | 15 | Taste match on profiles ("82% taste match") | Beli, Letterboxd | `features/auth-social/profile/profile-view.tsx`, new SQL function | M |
-| 16 | Suggested people: mutual follows, same hall, similar taste | Instagram "Suggested for you" | Search empty state, `getNewestProfiles` | M |
+| 16 | Suggested people: mutual follows, same hall, similar taste | Instagram "Suggested for you" | Search empty state, `getActiveProfiles` | M |
 | 17 | Row at the top of the feed showing friends who ate in the last few hours | Instagram Stories, BeReal | `app/(app)/feed/page.tsx` | M |
 | 18 | Replies and @mentions in comments | Instagram | `features/feed/post-comments.tsx` | M |
 | 19 | Grouped notifications ("Kyle and 3 others liked your plate") | Instagram | `features/auth-social/activity/*` | S |

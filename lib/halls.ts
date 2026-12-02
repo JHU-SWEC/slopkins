@@ -16,7 +16,6 @@ export const halls = [
   {
     slug: "ffc",
     name: "FFC",
-    description: "Fresh Food Cafe",
     schoolSlug: "hopkins-cafe",
     menus: [
       { label: "Breakfast", meal: "breakfast", menuTypeSlug: "hopkins-cafe-breakfast" },
@@ -27,7 +26,6 @@ export const halls = [
   {
     slug: "nolans",
     name: "Nolan's",
-    description: "Nolan's on 33rd",
     schoolSlug: "nolans-on-33rd",
     menus: [
       { label: "Breakfast", meal: "breakfast", menuTypeSlug: "nolans-breakfast" },
@@ -39,7 +37,6 @@ export const halls = [
   {
     slug: "levering",
     name: "Levering",
-    description: "Levering Kitchens",
     schoolSlug: "site-1",
     menus: [
       { label: "Taco Kitchen", meal: null, menuTypeSlug: "butterfly" },
@@ -51,7 +48,6 @@ export const halls = [
 ] as const satisfies readonly {
   slug: string;
   name: string;
-  description: string;
   schoolSlug: string;
   menus: readonly HallMenu[];
 }[];

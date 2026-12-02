@@ -20,6 +20,13 @@ export function sentimentScore(sentiment: Sentiment, position: number, groupSize
   return max - ((max - min) * position) / groupSize;
 }
 
+/** The band a score falls in, e.g. 8.2 → liked. Matches SCORE_RANGES (lower bound exclusive). */
+export function bandOf(score: number): Sentiment {
+  if (score > SCORE_RANGES.liked.min) return "liked";
+  if (score > SCORE_RANGES.fine.min) return "fine";
+  return "disliked";
+}
+
 export function formatScore(score: number): string {
   return (Math.round(score * 10) / 10).toFixed(1);
 }

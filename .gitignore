@@ -48,3 +48,8 @@ next-env.d.ts
 /.mcp.json
 /skills-lock.json
 /docs/system-design.md
+
+# plate scanner: model cache and local test data
+/.cache/
+/scripts/plate-scan-data/
+/public/ort/
