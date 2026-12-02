@@ -1,8 +1,11 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
+import { cancelActiveScan } from "@/features/plate-scan/active-scan";
+import { dishCandidates } from "@/features/plate-scan/candidates";
 import { useMealPhoto } from "@/features/ranking/components/meal-photo-picker";
 import { saveDraft } from "@/features/ranking/draft";
 import { SENTIMENT_STYLES } from "@/features/ranking/components/styles";
@@ -18,6 +21,9 @@ import { MealCart, servingsOf, type CartItem } from "./meal-cart";
 import { NutritionFacts } from "./nutrition-facts";
 import { useShowMacros } from "../use-macros";
 import { button } from "@/lib/ui";
+
+// The plate scanner's UI, loaded only where Scan plate shows.
+const ScanPlate = dynamic(() => import("@/features/plate-scan/scan-plate"), { ssr: false });
 
 type SortKey = "menu" | "calories" | "protein" | "carbs" | "fat" | "sugar" | "fiber" | "sodium";
 type SortDirection = "asc" | "desc";
@@ -57,6 +63,7 @@ export function MenuPicker({
   date,
   savedFoodIds,
   scores,
+  canScan = false,
 }: {
   hallSlug: HallSlug;
   signedIn: boolean;
@@ -70,6 +77,8 @@ export function MenuPicker({
   savedFoodIds: number[] | null;
   /** Community score per item (by food id), from everyone's ranked plates. */
   scores: Record<number, DishScore>;
+  /** Show Scan plate (signed in, today, switch on). Meal tabs with dishes only. */
+  canScan?: boolean;
 }) {
   const [logging, startLogging] = useTransition();
   const [logError, setLogError] = useState<string | null>(null);
@@ -122,6 +131,23 @@ export function MenuPicker({
       return next;
     });
   }
+
+  // A scan chip may stand for several ids (the same dish listed more than once).
+  function toggleChip(ids: number[]) {
+    if (ids.some((id) => cart.has(id))) ids.forEach(removeItem);
+    else {
+      const dish = tab.dishes.find((d) => d.id === ids[0]);
+      if (dish) toggle(dish);
+    }
+  }
+
+  // Scan plate needs dishes it can suggest; a tab of only build-your-own
+  // stations (Nolan's weekend breakfast) has none.
+  const scanMeal = canScan ? tab.meal : null;
+  const scannable = useMemo(
+    () => scanMeal !== null && dishCandidates(tab.dishes, scanMeal).length > 0,
+    [scanMeal, tab.dishes],
+  );
 
   function updateItem(item: CartItem) {
     setCart((prev) => new Map(prev).set(item.dish.id, item));
@@ -226,6 +252,19 @@ export function MenuPicker({
           </button>
         ))}
       </div>
+
+      {scanMeal !== null && scannable && (
+        <ScanPlate
+          key={tab.menuTypeSlug}
+          hallSlug={hallSlug}
+          meal={scanMeal}
+          dishes={tab.dishes}
+          isPicked={(ids) => ids.some((id) => cart.has(id))}
+          onChip={toggleChip}
+          onShowStation={setQuery}
+          onUsePhoto={photo.pick}
+        />
+      )}
 
       {tab.dishes.length > 0 && (
         <div className="relative mt-4">
@@ -410,7 +449,10 @@ export function MenuPicker({
               <button
                 type="button"
                 disabled={cartItems.length === 0}
-                onClick={() => setCartOpen(true)}
+                onClick={() => {
+                  cancelActiveScan();
+                  setCartOpen(true);
+                }}
                 className={button()}
               >
                 Review meal
