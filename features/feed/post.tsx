@@ -3,9 +3,8 @@ import Link from "next/link";
 import { Avatar } from "@/features/auth-social/profile/avatar";
 import { avatarSrc, shownName } from "@/features/auth-social/profile/shared";
 import { timeAgo } from "@/features/auth-social/activity/shared";
-import { SENTIMENT_STYLES } from "@/features/ranking/components/styles";
+import { ScoreCircle } from "@/features/ranking/components/score-circle";
 import { mealPhotoSrc } from "@/features/ranking/photo";
-import { formatScore } from "@/features/ranking/score";
 import { LikeButton } from "./like-button";
 import { PostComments } from "./post-comments";
 import { PostMenu } from "./post-menu";
@@ -69,16 +68,7 @@ export function Post({
         {/* The plate's score: a light gray circle with the number in its
             sentiment color, in the same spot on every post. Your own unranked plate gets a nudge to rank it instead. */}
         {post.ranking ? (
-          <span
-            role="img"
-            aria-label={`Plate score ${formatScore(post.ranking.score)} out of 10`}
-            title="Plate score"
-            className={`grid size-11 shrink-0 place-items-center rounded-full border-[1.5px] border-gray-200 bg-white text-sm font-semibold tracking-tight tabular-nums ${
-              SENTIMENT_STYLES[post.ranking.sentiment].number
-            }`}
-          >
-            {formatScore(post.ranking.score)}
-          </span>
+          <ScoreCircle score={post.ranking.score} sentiment={post.ranking.sentiment} size="sm" look="ring" />
         ) : (
           mine && (
             <Link

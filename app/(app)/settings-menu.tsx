@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { logOut } from "@/features/auth-social/actions";
 import { createClient } from "@/lib/supabase/client";
 import { toggleTheme } from "@/app/theme-toggle";
+import { toggleRarityScores } from "@/features/ranking/rarity";
 
 // Gear outline.
 export function GearIcon({ className = "h-5 w-5" }: { className?: string }) {
@@ -27,7 +28,8 @@ export function GearIcon({ className = "h-5 w-5" }: { className?: string }) {
 
 // Signed in? The layout is shared by signed-out pages too, so ask the browser
 // client (it reads the session cookie) and keep up with logins and logouts.
-function useSignedIn() {
+// Null until it knows. Also used by the macro toggle.
+export function useSignedIn() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   useEffect(() => {
     const supabase = createClient();
@@ -42,7 +44,7 @@ const ITEM =
   "flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition hover:bg-gray-100";
 
 /**
- * Settings: a gear that opens a small menu with dark mode and log out.
+ * Settings: a gear that opens a small menu with dark mode, loot rarity scores and log out.
  * `children` is what's inside the gear button; `menuClassName` places the menu.
  */
 export function SettingsMenu({
@@ -100,6 +102,10 @@ export function SettingsMenu({
           <button type="button" role="menuitem" onClick={toggleTheme} className={`${ITEM} text-gray-700`}>
             <span className="dark:hidden">Dark mode</span>
             <span className="hidden dark:inline">Light mode</span>
+          </button>
+          <button type="button" role="menuitem" onClick={toggleRarityScores} className={`${ITEM} text-gray-700`}>
+            <span className="rarity:hidden">Loot rarity scores</span>
+            <span className="hidden rarity:inline">Number scores</span>
           </button>
           {signedIn === false ? (
             <Link href="/login" role="menuitem" onClick={() => setOpen(false)} className={`${ITEM} text-gray-700`}>
