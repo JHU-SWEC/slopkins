@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { SENTIMENT_STYLES, listBox } from "@/features/ranking/components/styles";
+import { ScoreCircle } from "@/features/ranking/components/score-circle";
+import { listBox } from "@/features/ranking/components/styles";
 import { bandOf, formatScore } from "@/features/ranking/score";
 import { createClient } from "@/lib/supabase/server";
 import { formatDay, todayISO } from "@/lib/dates";
@@ -75,14 +76,7 @@ export default async function SlopOfTheWeek() {
                 <p className="truncate font-semibold text-heritage-blue dark:text-white">{award.name}</p>
                 <p className="text-sm text-gray-500">{detail}</p>
               </div>
-              {/* The feed's score circle: gray ring, number in the band's color. */}
-              <span
-                role="img"
-                aria-label={`Average score ${formatScore(award.score)} out of 10`}
-                className={`grid size-11 shrink-0 place-items-center rounded-full border-[1.5px] border-gray-200 bg-white text-sm font-semibold tracking-tight tabular-nums ${SENTIMENT_STYLES[bandOf(award.score)].number}`}
-              >
-                {formatScore(award.score)}
-              </span>
+              <ScoreCircle score={award.score} sentiment={bandOf(award.score)} size="sm" look="ring" />
             </Row>
           </li>
         ))}

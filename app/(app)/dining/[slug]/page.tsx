@@ -4,7 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { getHall, halls } from "@/lib/halls";
 import { formatDay, menuDays, pickMenuDate, todayISO } from "@/lib/dates";
-import { getMenus, listMenus, servingNowIndex } from "@/lib/menus";
+import { getMenus, listMenus, servingNowIndex, type MenuTab } from "@/lib/menus";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { getDishScoresByFoodId, getWantToTryFoodIds } from "@/features/ranking/queries";
 import { DaySwitcher, type MenuDay } from "./day-switcher";
@@ -50,11 +50,13 @@ async function HallMenu({
   const date = pickMenuDate((await searchParams).date, today);
   const isToday = date === today;
 
-  // Signed-in people get bookmarks for Want to try, already filled for saved dishes.
+  // Anyone can read the menu. Signed-in people can also log and rank, see
+  // macros, and bookmark Want to try (already filled for saved dishes).
   const supabase = await createClient();
-  const savedFoodIds = getSignedInUser(supabase)
-    .then(({ data: { user } }) => (user ? getWantToTryFoodIds(supabase, user.id) : null))
+  const user = await getSignedInUser(supabase)
+    .then(({ data }) => data.user)
     .catch(() => null);
+  const savedFoodIds = user ? getWantToTryFoodIds(supabase, user.id).catch(() => null) : null;
 
   let tabs;
   try {
@@ -88,7 +90,9 @@ async function HallMenu({
     <>
       <h1 className={`mt-2 ${PAGE_TITLE}`}>{hall.name}</h1>
       <p className="mt-1 text-gray-500">
-        {isToday
+        {!user
+          ? "Log in to see macros and to log and rank what you ate."
+          : isToday
           ? "Select everything you ate."
           : `Plan ahead for ${formatDay(date, { weekday: "long" })}. You can log it that day.`}
       </p>
@@ -97,8 +101,9 @@ async function HallMenu({
         <MenuPicker
           key={date}
           hallSlug={hall.slug}
-          tabs={listMenus(tabs)}
+          tabs={user ? listMenus(tabs) : withoutMacros(listMenus(tabs))}
           firstTab={firstTab}
+          signedIn={!!user}
           canLog={isToday}
           date={date}
           savedFoodIds={await savedFoodIds}
@@ -107,6 +112,21 @@ async function HallMenu({
       </DaySwitcher>
     </>
   );
+}
+
+// Signed-out visitors get names, stations and tags only; the macros never
+// reach their browser.
+function withoutMacros(tabs: MenuTab[]): MenuTab[] {
+  return tabs.map((tab) => ({
+    ...tab,
+    dishes: tab.dishes.map((dish) => ({
+      ...dish,
+      calories: null,
+      nutrition: Object.fromEntries(Object.keys(dish.nutrition).map((key) => [key, null])) as MenuTab["dishes"][number]["nutrition"],
+      servingSize: null,
+      servingGrams: null,
+    })),
+  }));
 }
 
 // Today and the next few days. Future days can be browsed and planned, not logged.

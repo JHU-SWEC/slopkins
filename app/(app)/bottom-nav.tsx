@@ -82,7 +82,7 @@ export function BottomNav() {
 
 // Shared look for every sidebar row (tabs and the two buttons at the bottom).
 const ROW = "flex h-full items-center justify-center transition md:h-12 md:w-full md:justify-start md:gap-4 md:rounded-xl md:px-3 md:hover:bg-gray-100";
-const LABEL = "hidden whitespace-nowrap opacity-0 transition-opacity duration-200 md:inline md:group-hover/nav:opacity-100 md:group-focus-within/nav:opacity-100";
+const LABEL = "hidden whitespace-nowrap opacity-0 transition-opacity duration-200 md:inline md:group-hover/nav:opacity-100 md:group-has-[:focus-visible]/nav:opacity-100";
 
 function Icon({ children }: { children: React.ReactNode }) {
   return (
@@ -106,7 +106,10 @@ function Icon({ children }: { children: React.ReactNode }) {
 // buttons float in the top right). Laptops (md and up): everything is in a
 // slim column down the left edge with no bar behind it, that widens on hover
 // to show each name, like Instagram. It slides over the page rather than
-// pushing it.
+// pushing it. Only the button groups (tabs, logo, tutorial and settings)
+// catch the pointer, not the empty column between them, so the sidebar opens
+// when you reach a button and closes as soon as you move off. Mouse clicks
+// don't hold it open; keyboard focus does.
 export function NavLinks({ pathname }: { pathname?: string }) {
   // Laptops: the bell opens a slide-out panel instead of the /activity page.
   // Remembering the page it opened on closes it when you go somewhere else.
@@ -122,11 +125,11 @@ export function NavLinks({ pathname }: { pathname?: string }) {
       data-tour="tabs"
       // The notifications panel replaces the sidebar while it's open (laptops only;
       // phones never open it). Closing the panel brings the sidebar back.
-      className={`group/nav fixed inset-x-0 bottom-0 z-40 h-16 border-t border-gray-200 bg-white md:inset-x-auto md:inset-y-0 md:left-0 md:h-auto md:w-[72px] md:overflow-hidden md:border-t-0 md:bg-transparent! md:transition-[width] md:duration-200 md:hover:w-56 md:focus-within:w-56 ${
+      className={`group/nav fixed inset-x-0 bottom-0 z-40 h-16 border-t border-gray-200 bg-white md:pointer-events-none md:inset-x-auto md:inset-y-0 md:left-0 md:flex md:h-auto md:w-[72px] md:flex-col md:justify-center md:overflow-hidden md:border-t-0 md:bg-transparent! md:transition-[width] md:duration-200 md:hover:w-52 md:has-[:focus-visible]:w-52 ${
         panelOpen ? "md:hidden" : ""
       }`}
     >
-      <ul className="mx-auto flex h-full max-w-2xl md:mx-0 md:max-w-none md:flex-col md:justify-center md:gap-1 md:px-3">
+      <ul className="pointer-events-auto mx-auto flex h-full max-w-2xl md:mx-0 md:h-auto md:max-w-none md:flex-col md:gap-1 md:px-3">
         {tabs.map((tab) => {
           const isBell = tab.href === "/activity";
           const active = isBell ? panelOpen || (!panelOpenOn && pathname?.startsWith(tab.href)) : !panelOpen && pathname?.startsWith(tab.href);
@@ -181,13 +184,13 @@ export function NavLinks({ pathname }: { pathname?: string }) {
       <Link
         href="/feed"
         aria-label="Slopkins home"
-        className="absolute left-0 top-6 hidden w-[72px] justify-center transition-opacity hover:opacity-80 md:flex"
+        className="pointer-events-auto absolute left-0 top-6 hidden w-[72px] justify-center transition-opacity hover:opacity-80 md:flex"
       >
         <Logo className="h-10" />
       </Link>
 
       {/* Laptop only: tutorial and settings, at the bottom like Instagram's "More". */}
-      <div className="absolute inset-x-3 bottom-6 hidden flex-col gap-1 md:flex">
+      <div className="pointer-events-auto absolute inset-x-3 bottom-6 hidden flex-col gap-1 md:flex">
         <button type="button" onClick={startTour} aria-label="How Slopkins works" className={`${ROW} cursor-pointer text-gray-600 hover:text-gray-900`}>
           <Icon>
             {/* Question mark in a circle. */}

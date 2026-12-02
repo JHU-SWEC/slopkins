@@ -1,13 +1,17 @@
 "use client";
 
 import { HoverLabel } from "@/app/hover-label";
+import { useSignedIn } from "../settings-menu";
 import { setShowMacros, useShowMacros } from "./use-macros";
 
 // Shows or hides calories and macros on the dining pages. Phones: the row
 // along the top right is settings, tour, notifications, then this. Laptops:
-// those live in the sidebar, so this takes the corner.
+// those live in the sidebar, so this takes the corner. Signed-in only: the
+// menu leaves macros out for signed-out visitors.
 export function MacroToggle() {
   const show = useShowMacros();
+  const signedIn = useSignedIn();
+  if (!signedIn) return null;
   const label = show ? "Hide macros" : "Show macros";
 
   return (

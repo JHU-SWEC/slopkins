@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { GoogleSignInButton } from "@/features/auth-social/google-sign-in-button";
 import { Logo } from "./(app)/logo";
 
@@ -15,6 +16,9 @@ export default function SignIn() {
         <div className="mt-10">
           <GoogleSignInButton />
         </div>
+        <Link href="/dining" className="mt-6 inline-block text-sm text-gray-500 hover:text-gray-700 hover:underline">
+          Just browsing? See today&apos;s menus
+        </Link>
       </main>
     </div>
   );
