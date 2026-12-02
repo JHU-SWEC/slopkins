@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { useMealPhoto } from "@/features/ranking/components/meal-photo-picker";
@@ -7,6 +8,7 @@ import { saveDraft } from "@/features/ranking/draft";
 import { SENTIMENT_STYLES } from "@/features/ranking/components/styles";
 import { WantToTryToggle } from "@/features/ranking/components/want-to-try-buttons";
 import type { DishScore } from "@/features/ranking/queries";
+import { RARITIES, rarityOf } from "@/features/ranking/rarity";
 import { formatScore } from "@/features/ranking/score";
 import type { Sentiment } from "@/features/ranking/types";
 import type { HallSlug } from "@/lib/halls";
@@ -46,8 +48,10 @@ type Section = {
 };
 
 // canLog is false for future days: you can plan a meal but not log it yet.
+// Signed out, it's a read-only menu: no checklist, macros or bookmarks.
 export function MenuPicker({
   hallSlug,
+  signedIn,
   tabs,
   firstTab = 0,
   canLog,
@@ -56,6 +60,7 @@ export function MenuPicker({
   scores,
 }: {
   hallSlug: HallSlug;
+  signedIn: boolean;
   tabs: MenuTab[];
   /** The tab to open on (today: the meal being served now). */
   firstTab?: number;
@@ -90,7 +95,7 @@ export function MenuPicker({
       return next;
     });
   }
-  const showMacros = useShowMacros();
+  const showMacros = useShowMacros() && signedIn;
   // With macros hidden, nutrient sorts don't apply; the saved pick returns when they're back.
   const activeSort: SortKey = showMacros ? sortKey : "menu";
 
@@ -306,13 +311,15 @@ export function MenuPicker({
                   data-tour={sectionIndex === 0 && dishIndex === 0 ? "menu-list" : undefined}
                   className="flex items-center hover:bg-gray-50"
                 >
-                  <label className="flex flex-1 cursor-pointer items-center gap-3 py-3 pl-4">
-                    <input
-                      type="checkbox"
-                      checked={cart.has(dish.id)}
-                      onChange={() => toggle(dish)}
-                      className="h-5 w-5 accent-brand"
-                    />
+                  <DishRow signedIn={signedIn}>
+                    {signedIn && (
+                      <input
+                        type="checkbox"
+                        checked={cart.has(dish.id)}
+                        onChange={() => toggle(dish)}
+                        className="h-5 w-5 accent-brand"
+                      />
+                    )}
                     <span className="flex-1">
                       <span className="block font-medium">{dish.name}</span>
                       {/* Mixed-station lists show where to find each dish. */}
@@ -322,7 +329,7 @@ export function MenuPicker({
                       <span className="text-sm text-gray-400">{sortValue(dish)}</span>
                     )}
                     {scores[dish.id] && <ScoreBubble score={scores[dish.id]} />}
-                  </label>
+                  </DishRow>
                   {saved && (
                     <WantToTryToggle
                       hallSlug={hallSlug}
@@ -360,50 +367,71 @@ export function MenuPicker({
         onClose={() => setDetailDish(null)}
       />
 
-      <MealCart
-        items={cartItems}
-        open={cartOpen}
-        onClose={() => setCartOpen(false)}
-        onChange={updateItem}
-        onRemove={removeItem}
-        caption={caption}
-        onCaptionChange={setCaption}
-        canLog={canLog}
-        showMacros={showMacros}
-        onLog={log}
-        logging={logging}
-        logError={logError}
-        photo={photo}
-      />
+      {signedIn && (
+        <MealCart
+          items={cartItems}
+          open={cartOpen}
+          onClose={() => setCartOpen(false)}
+          onChange={updateItem}
+          onRemove={removeItem}
+          caption={caption}
+          onCaptionChange={setCaption}
+          canLog={canLog}
+          showMacros={showMacros}
+          onLog={log}
+          logging={logging}
+          logError={logError}
+          photo={photo}
+        />
+      )}
 
       <div data-tour="review-meal" className="fixed inset-x-0 bottom-16 border-t md:bottom-0 md:left-[72px] border-gray-200 bg-white px-4 py-3">
         <div className="mx-auto flex max-w-2xl items-center gap-3">
-          <p className="flex-1 text-sm text-gray-500">
-            {cartItems.length === 0 ? (
-              "Check off what you ate"
-            ) : (
-              <>
-                <span className="font-semibold text-heritage-blue dark:text-white">
-                  {cartItems.length} {cartItems.length === 1 ? "item" : "items"}
-                </span>
-                {cartCalories !== null && ` · ${cartCalories} cal`}
-              </>
-            )}
-          </p>
-          <button
-            type="button"
-            disabled={cartItems.length === 0}
-            onClick={() => setCartOpen(true)}
-            className={button()}
-          >
-            Review meal
-          </button>
+          {!signedIn ? (
+            <>
+              <p className="flex-1 text-sm text-gray-500">Log in to log and rank your meals</p>
+              <Link href="/login" className={button()}>
+                Log in
+              </Link>
+            </>
+          ) : (
+            <>
+              <p className="flex-1 text-sm text-gray-500">
+                {cartItems.length === 0 ? (
+                  "Check off what you ate"
+                ) : (
+                  <>
+                    <span className="font-semibold text-heritage-blue dark:text-white">
+                      {cartItems.length} {cartItems.length === 1 ? "item" : "items"}
+                    </span>
+                    {cartCalories !== null && ` · ${cartCalories} cal`}
+                  </>
+                )}
+              </p>
+              <button
+                type="button"
+                disabled={cartItems.length === 0}
+                onClick={() => setCartOpen(true)}
+                className={button()}
+              >
+                Review meal
+              </button>
+            </>
+          )}
         </div>
       </div>
     </>
   );
 }
 
+/** A dish's row: a checkbox label you tap to pick it, or plain text when signed out. */
+function DishRow({ signedIn, children }: { signedIn: boolean; children: React.ReactNode }) {
+  return signedIn ? (
+    <label className="flex flex-1 cursor-pointer items-center gap-3 py-3 pl-4">{children}</label>
+  ) : (
+    <div className="flex flex-1 items-center gap-3 py-3 pl-4 pr-4">{children}</div>
+  );
+}
 
 /** Same bands as plate scores: liked above 7, fine above 4. */
 function bandOf(score: number): Sentiment {
@@ -412,16 +440,20 @@ function bandOf(score: number): Sentiment {
   return "disliked";
 }
 
-/** An item's average Slopkins rating, e.g. "8.2", with the plate count on hover. */
+/** An item's average Slopkins rating, e.g. "8.2" (or its rarity tier's name, per settings), with the plate count on hover. */
 function ScoreBubble({ score }: { score: DishScore }) {
   const plates = score.plates === 1 ? "1 plate" : `${score.plates} plates`;
+  const rarity = RARITIES[rarityOf(score.score)];
   return (
     <span
       title={`Avg Slopkins rating · ${plates}`}
-      aria-label={`Average Slopkins rating ${formatScore(score.score)}, from ${plates}`}
-      className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${SENTIMENT_STYLES[bandOf(score.score)].score}`}
+      className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
+        SENTIMENT_STYLES[bandOf(score.score)].score
+      } ${rarity.score}`}
     >
-      {formatScore(score.score)}
+      <span className="rarity:hidden">{formatScore(score.score)}</span>
+      <span className="hidden rarity:inline">{rarity.name}</span>
+      <span className="sr-only"> average rating, from {plates}</span>
     </span>
   );
 }
