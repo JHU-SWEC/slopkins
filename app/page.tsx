@@ -4,7 +4,7 @@ import { Logo } from "./(app)/logo";
 // Sign-in screen. Lucas and Amy own the real sign-in.
 export default function SignIn() {
   return (
-    <div className="flex min-h-screen items-center bg-white text-heritage-blue dark:text-white">
+    <div className="flex min-h-dvh items-center bg-white text-heritage-blue dark:text-white">
       <main className="mx-auto w-full max-w-sm px-4 py-12 text-center">
         {/* The big stacked logo: the first thing anyone sees. */}
         <h1>

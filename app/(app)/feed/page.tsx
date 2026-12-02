@@ -13,11 +13,14 @@ export const metadata: Metadata = { title: "Feed · Slopkins" };
 export default function FeedPage() {
   return (
     <>
-      {/* Phones: the home screen opens with the logo, like Instagram. Laptops
-          have the logo at the top of the sidebar, so the page is titled
-          "Your feed" instead (and the small label above the posts is hidden). */}
-      <h1>
-        <Logo className="h-14 md:hidden" />
+      {/* Phones: the home screen opens with the logo and then the posts, like
+          Instagram. The logo shares a row with the floating bell, ? and
+          settings buttons (top-3, 36px tall, centered 30px down): 40px tall
+          and pulled up from main's 32px top padding to start at 10px, so its
+          center lines up with theirs. Laptops have the logo at the top of the
+          sidebar, so the page is titled "Your feed" instead. */}
+      <h1 className="-mt-[22px] md:mt-0">
+        <Logo className="h-10 md:hidden" />
         <span className={`hidden md:block ${PAGE_TITLE}`}>
           Your feed
         </span>
@@ -56,13 +59,9 @@ async function Feed() {
     );
   }
 
-  // The label sits just above the newest post, apart from the title.
   return (
-    <section className="mt-6" aria-labelledby="feed-label">
-      <h2 id="feed-label" className="text-sm text-gray-500 md:hidden">
-        Your feed
-      </h2>
-      <ul className="mt-2 space-y-4 md:mt-0">
+    <section className="mt-4 md:mt-6" aria-label="Posts">
+      <ul className="space-y-4">
         {posts.map((post) => (
           <Post key={post.id} post={post} now={now} mine={post.person.id === user.id} viewer={viewer} />
         ))}
@@ -73,10 +72,9 @@ async function Feed() {
 
 function FeedSkeleton() {
   return (
-    // Same label and spacing as the loaded feed, so nothing jumps.
-    <div className="mt-6" aria-label="Loading feed">
-      <p className="text-sm text-gray-500 md:hidden">Your feed</p>
-      <div className="mt-2 animate-pulse space-y-4 md:mt-0">
+    // Same spacing as the loaded feed, so nothing jumps.
+    <div className="mt-4 md:mt-6" aria-label="Loading feed">
+      <div className="animate-pulse space-y-4">
         {[0, 1, 2].map((i) => (
           <div key={i} className="rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_4px_16px_rgb(0_0_0/0.06)] dark:ring-1 dark:ring-white/10">
             <div className="flex items-center gap-3">
