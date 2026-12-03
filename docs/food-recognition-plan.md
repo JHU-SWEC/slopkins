@@ -7,13 +7,15 @@ Let a user photograph their plate and have Slopkins suggest the dishes on it, fr
 The work is split in two:
 
 - **Phase 1 (build now):** from a photo, suggest likely dishes from that meal's menu as tap-to-add chips, **entirely on the phone**. Nothing is selected without a tap. No portion sizes or macros: users set quantities with the existing +/− serving controls in the cart.
+- **Phase 1.5 (next):** rank each build-your-own bar's items against the same photo, so a station chip opens its likely parts first, and save which chips and items the user taps.
 - **Phase 2 (deferred):** splitting the plate into regions (SAM), portion estimates in grams (plate detection, tilt gating, category curves), and a trained classifier.
 
 ### Why on-device
 
 - **No running cost.** Recognition runs in the user's browser, so there's no paid API and no server compute.
 - **Nothing to abuse.** There's no recognition endpoint for anyone to call in a loop. The only server pieces are static model files and a read-only list of dish embeddings, the same kind of read the menu page already makes.
-- **Photos stay on the phone** for recognition. The scan photo only uploads if the user taps **Use as meal photo**.
+- **Recognition runs on the phone.** **Use as meal photo** is checked by default. Uncheck it before taking or choosing a photo to skip the automatic upload after a successful scan.
+- **Phase 1.5 telemetry:** explain before scanning that suggestion and interaction records can be linked to the saved meal. Ask separately before uploading photo-derived vectors for model development.
 
 The trade-offs are a one-time download on the first scan (about 68–93 MB depending on the model file, then cached), a few seconds of processing on the phone, and lower accuracy than a large hosted model. Because of that, Phase 1 only **suggests** dishes; the user taps the right ones.
 
@@ -38,12 +40,13 @@ Real menus (12 menu-weeks, FFC and Nolan's, weeks of 2026-11-29 and 2026-12-06) 
 - Portion size, grams or macros.
 - Levering kitchens (they have no meal tabs).
 
-### Launch plan (updated Dec 2)
+### Phase 1 status and launch (Dec 3)
 
-The site isn't public yet; only the team has the link. So instead of gating the build on an offline photo test, the scanner ships to everyone signed in, and real use measures it:
-- **Off switch:** `NEXT_PUBLIC_PLATE_SCAN` (§0) stays as a kill switch, on in Production and Preview.
-- **Measurement:** each scan saves the chips it showed to `plate_scans` (§1), with no photo. Comparing them with the meal the user then logs gives the same recall@8 the offline test would, from real plates.
-- **The offline test below is kept, but optional:** `scripts/eval-plate-scan.ts` exists if labeled photos are ever collected.
+Phase 1 is merged into `main`. PRs #52–#54 added the shared modules and evaluator, the data and embedding job, and the scanner UI. PRs #56 and #57 added menu search in the suggestions panel and made the scan button and first-download notice more prominent. PR #58 added failure diagnostics and is merged into `origin/main`. Browser verification of those diagnostics is still pending in the worknote.
+
+- **Rollout:** enable `NEXT_PUBLIC_PLATE_SCAN=1` (§0) in Production and Preview for signed-in users. Verify the live setting and redeploy wherever it changes.
+- **Measurement:** successful scans attempt to save the chips shown to `plate_scans` (§1), without the photo. Comparing them with meals logged afterward can estimate recall@8 on real plates.
+- **Offline evaluation:** `scripts/eval-plate-scan.ts` remains available when labeled photos are collected. The thresholds below describe the original evaluation design and are optional for this rollout.
 
 ### Go/no-go (optional offline test)
 
@@ -84,10 +87,6 @@ That's the Mains section as it looks before launch: it sorts by community score 
 
 With about 25–35 decision photos clustered in about 6 meals, the standard error is about ±0.07, so a gain under 0.2 isn't convincing.
 
-**Deadline: Dec 3.** If it fails, or the photos aren't labeled by then, the scanner isn't built. The baseline can still ship as a no-photo "Popular" chip row if wanted.
-
-Photo taking starts **today (Dec 1)**.
-
 ### User flow (happy path)
 
 1. Signed in, on today's menu for a meal tab (e.g. FFC · Lunch), the user sees **Scan plate** above the search box. Only the button's small script has loaded; there's no model, worker or embeddings yet.
@@ -107,7 +106,8 @@ Photo taking starts **today (Dec 1)**.
      - Tapping it when not selected adds its first id at 1 serving, the same as ticking that box.
    - **Alternates:** a dish chip with lookalikes shows a small, non-tappable subtitle, e.g. "or Turkey Burger", so the user knows to look in the list.
    - **Station chip** (e.g. "Salad Bar"): a tap fills the menu's existing search box with the station name, so the list narrows to that station and the user ticks the parts. The search already matches station names (`menu-picker.tsx:162`).
-   - **Use as meal photo:** attaches the scan photo through the existing meal-photo upload. Nothing uploads unless they tap it.
+   - **Add from menu** searches the current meal from inside the suggestions panel so the user can add dishes the scan missed.
+   - **Use as meal photo:** if checked before the scan, a successful scan starts the existing meal-photo upload. If unchecked, the user can still attach the photo from the suggestions panel. Review meal lets users remove or replace it before posting.
 6. **Review meal → Log & rank** works exactly as today.
 
 **When the row goes away:**
@@ -121,10 +121,15 @@ Photo taking starts **today (Dec 1)**.
 - the day isn't today;
 - the menu failed to load;
 - the tab is a Levering kitchen, or has no dish candidates (e.g. Nolan's weekend breakfast, which is all build-your-own stations);
-- the on/off switch is off;
-- the browser lacks `WebAssembly`, `OffscreenCanvas` (iOS Safari 16.4+) or `createImageBitmap`.
+- the on/off switch is off.
 
 When tapped, the tab may turn out to have **no** stored embeddings. Then the scanner says "Scanning isn't ready for this menu yet". If only **some** dishes are missing (added since the last job run), the rest still work.
+
+### Photo compatibility and scan failures
+
+- **iPhone HEIC compatibility.** The reported iPhone scanner failure is the scanner case to investigate under the [HEIC entry in the TODO](todo.md#slopkins-to-do). Chrome, Edge, and Firefox can fail to decode iPhone HEIC photos. The meal-photo picker checks the file bytes, including files mislabeled as JPEG, and asks for JPEG or PNG when it cannot convert the file. Safari can convert HEIC. Cross-browser HEIC decoding remains deferred.
+- **Scanner path.** The scanner decodes the input with `createImageBitmap` before the meal-photo picker is involved. A decode failure prompts the user to try another photo or a JPEG or PNG. When a successful scan is used as the meal photo, the original file goes through the picker’s compatibility checks. The reported scanner failure has yet to be reproduced with the original photo and browser.
+- **Diagnostics (PR #58).** A failed scan shows a user-facing message and technical details when available. To verify the HEIC issue, scan a known HEIC photo and a JPEG copy in the same browser and capture the failed step and browser error. A failure at **Reading the photo** for the HEIC file would help isolate decoding. The scanner can also report a page reload during a scan, which can indicate memory pressure.
 
 ### Models
 
@@ -206,7 +211,7 @@ The job's report (§3) lists every kept and dropped name each run, so new misses
 | Nolan's Breakfast, weekdays | 10–12 + 6 |
 | Nolan's Breakfast, weekends | 0 + 3–4 (station chips only; Scan plate hidden) |
 
-**Known limit:** a build-your-own plate gets one station chip, not its parts. That's still one tap to the right station instead of scrolling.
+**Known limit:** a build-your-own plate gets one station chip, not its parts. That's still one tap to the right station instead of scrolling. Phase 1.5 ranks the station's parts.
 
 ### Scoring
 
@@ -242,6 +247,15 @@ The worker runs this, and the eval script runs the same shared code.
 
   The offline test reads these, so the go/no-go doesn't wait for the table.
 - **Read path:** on tap, the browser asks only for the tab's **dish candidates'** ids (30–40 measured; no cap, nothing slices the list), using the existing browser client: `.from("dish_embeddings").select("nutrislice_food_id, embedding, scale").in("nutrislice_food_id", ids).eq("model", MODEL).eq("prompt_version", PROMPT_VERSION)`. That's about 0.4 KB of URL and about 35 KB of data. There's no new route.
+
+### Reuse across recurring menus
+
+The menu observation is that **80% or more of dishes appear at least six days a week**. Before estimating savings, check this across recent FFC and Nolan's menus and count distinct service dates per dish. Track separately how often the Nutrislice ID changes for the same dish and how often the same embedding can be reused.
+
+- **Start with the embedding job.** Keep fetching current menus on the existing schedule. Cache vectors by the exact generated text prompts, pinned text model revision, and encoding version. Embed only missing keys and upsert an ID-to-vector row when an ID is new or its prompt changed. A recurring dish with a new Nutrislice ID can reuse the vector while keeping the current ID for selection. This saves text inference and unnecessary writes without changing the scanner's current read API.
+- **Cache repeated reads if they matter.** A bounded browser cache for versioned dish vectors could reuse common items across meal tabs and repeat visits, including Phase 1.5 station reads. Fetch misses in batches. Measure cache hit rate, bytes transferred, and suggestion latency before adding persistent cache infrastructure.
+- **Keep today's menu as the candidate list.** Reuse vectors across days, then rank only the current hall and meal's items with their current station and food IDs. Daily specials stay eligible, and an item that ran out or rotated off the menu stays out when the menu data reflects that change. Recurrence alone adds no ranking boost and saves no phone-side image inference.
+- **Collect evaluation plates across the menu mix.** Recurring dishes make it easier to collect independently labeled examples across different days. Track results for frequent dishes and specials separately so repeated items do not dominate the recall result.
 
 ### Technical implementation
 
@@ -383,7 +397,7 @@ Line numbers refer to `main` at `f3cec23`. Everything new lives under `features/
   - `menuTypeSlug`, `meal`, `dishes: MenuDish[]`;
   - `isPicked(ids)`, `onChip(ids)`, `onShowStation(station)`, `onUsePhoto(file)`;
   - **Cart cancels a scan:** opening Review meal calls `cancelActiveScan()` (`features/plate-scan/active-scan.ts`), which resets a scan that's downloading or processing. So the meal-photo camera in the cart never opens with the model in memory. (A tiny module rather than a prop, so no effect has to set state.)
-- **States:** `idle`, `choosing` (Take or Choose, plus the first-time note), `loading` (spinner, MB, Cancel), `processing`, `suggestions`, `error` ("Couldn't scan that photo. Try again or pick your dishes below.").
+- **States:** `idle`, `choosing` (Take or Choose, plus the first-time note), `loading` (spinner, MB, Cancel), `processing`, `suggestions`, `error` (reason and diagnostic details when available).
 - **Inputs:** two hidden inputs, the same as `meal-photo-picker.tsx:122-140`.
 - **Lifetime under `cacheComponents`:** a page you leave stays mounted but hidden. Effects clean up on hide and run again on show, and `useState` is kept.
   - **Worker:** the scanner lives in a ref. It's created on demand and set to `null` in the cleanup.
@@ -444,13 +458,13 @@ No changes to `meal-cart.tsx`, `features/ranking/*`, the tour or the feed.
   - the same split by hall and with station-only tabs separate;
   - the exploratory grid: `PRIOR_MAIN` ∈ {0, log 1.5, log 2}, `GROUP_COS` ∈ {0.86, 0.9, 0.93}, `q4` vs `q8`.
 
-#### 9. Schedule and PRs (Dec 11 deadline)
+#### 9. Original schedule and remaining verification (Dec 11 deadline)
 
 | Dates | Work | Exit |
 |---|---|---|
 | Dec 1–2 | **Done (PR #52):** `menu-parse.ts`, the shared modules, `print-menu.ts`, `embed-dishes.ts --out` and the optional eval script. `ONNXRUNTIME_NODE_INSTALL=skip` set in Vercel. | — |
-| Dec 2–3 | **PR 1:** the migration and types, `embed-dishes.ts` upload mode, the workflow. After merge, push the migration and run the workflow once by hand. | `dish_embeddings` filled; workflow green. |
-| Dec 3–8 | **PR 2:** worker, client, `ScanPlate`, the edits, `copy-ort`, the alias, scan logging. Set `NEXT_PUBLIC_PLATE_SCAN=1` in Production and Preview. | The manual checklist (below), on desktop and one phone. |
+| Dec 2–3 | **Merged (PR #53):** migration, types, `embed-dishes.ts` upload mode, and scheduled workflow. | The Dec 3 worknote records about 1,029 embedding rows. |
+| Dec 3–8 | **Merged (PR #54):** worker, client, `ScanPlate`, runtime assets, and scan logging. Verify `NEXT_PUBLIC_PLATE_SCAN=1` in Production and Preview. | Run the manual checklist below on desktop and one phone. |
 | Dec 9–10 | The team uses it on real meals; check `plate_scans` against logged meals, and phone speed on an iPhone 12/13 and an Android. | **First scan of a page visit**, model already cached, photo chosen to chips, at least 10 visits per device: p50 ≤ 5 s, p90 ≤ 10 s. The very first scan (download) is reported separately. No tab reload, including a second scan with **Take photo** and taking a meal photo right after a scan. The cache survives a Safari restart. A portrait photo is oriented correctly. |
 | Dec 10–11 | Fix what the team finds; turn the switch off if it's not helping. | — |
 
@@ -460,7 +474,7 @@ No changes to `meal-cart.tsx`, `features/ranking/*`, the tour or the feed.
 - A dish chip toggles its box.
 - A Hamburger chip doesn't show as selected when only Turkey Burger is ticked.
 - A station chip filters the menu.
-- **Use as meal photo** attaches the photo.
+- **Use as meal photo** starts checked. A successful scan starts the upload when it is checked. Unchecking it skips the automatic upload, and Review meal can remove an attached photo.
 - Switching tabs clears the row.
 - Leaving mid-scan and pressing Back shows no row and no error, and a new scan then works.
 - Cancel during download and during processing returns to idle with no error.
@@ -480,7 +494,7 @@ No changes to `meal-cart.tsx`, `features/ranking/*`, the tour or the feed.
 
 - **Ranking:** `/rank`, `logAndRankMealAction`, the feed and notifications are untouched.
 - **Menus:** the menu payload and behavior are unchanged. `lib/menus.ts` only moves its parsing into `lib/menu-parse.ts`.
-- **Photos:** only **Use as meal photo** uploads one, through the existing `useMealPhoto().pick()`.
+- **Photos:** the scanner uses the existing `useMealPhoto().pick()` when **Use as meal photo** is enabled.
 - **Vercel:** no new secrets. New variables: the off switch (`NEXT_PUBLIC_PLATE_SCAN`) and `ONNXRUNTIME_NODE_INSTALL=skip`.
 - **If Scan plate is hidden or fails,** logging works exactly as it does now.
 
@@ -488,23 +502,93 @@ No changes to `meal-cart.tsx`, `features/ranking/*`, the tour or the feed.
 
 If `plate_scans` shows side dishes being missed (a small scoop next to a big entrée), try 6 crops instead of 2: the whole photo, its center, and a 2×2 grid of tiles. Each dish keeps its **best** score from any one tile instead of the average across crops, so an item that fills one tile can win even if it's small on the whole plate. That's about 3× the image work per scan (roughly 3–4.5 s instead of 1–1.5 s on a phone; not measured yet), no extra download, and a change only in `crops.ts` and `score.ts`. Held for now (Dec 2) to keep scans fast.
 
-### Later (Phase 1.5)
-
-- **Save more per scan:** extend `plate_scans` (Phase 1 already saves the chips shown) with per-crop image vectors and the chips tapped. Key it by normalized name rather than food id, since ids rotate.
-- **Why:** labeled data for a linear-probe or kNN classifier in Phase 2.
-
 ### Decisions
 
 - **Scope:** suggestions only, dish chips plus station chips. Region splitting and tap-to-identify move to Phase 2.
-- **Launch:** on for everyone signed in, behind an off switch, since the site is team-only before launch. Accuracy is measured from `plate_scans` instead of an offline gate; the offline test stays optional.
+- **Launch:** signed-in team testing behind the feature flag. Use `plate_scans` to evaluate accuracy during rollout; the offline test stays optional.
 - **Model:** OpenAI CLIP ViT-B/32 (MIT), `q4` primary, on the plain single-threaded WASM build.
 - **Code supply:** Transformers.js is an exact-pinned npm dependency, bundled into the worker. The ORT WASM is self-hosted. Only the model weights come from a third party (Hugging Face, pinned sha).
-- **Photos:** a photo is never uploaded unless the user taps **Use as meal photo**. The model loads only after the photo is chosen.
+- **Photos:** the default is to attach the scan photo after a successful scan, with an opt-out before photo selection. The model loads only after the photo is chosen.
 - **Speed:** no device cutoff; "Processing…" covers the wait.
 
 ### Open questions
 
 - **Levering:** skip until Phase 2, or scan against the active kitchen?
+
+---
+
+## Phase 1.5: Bar items and tap data (planned)
+
+### Summary
+
+Phase 1 suggests a build-your-own bar as one chip ("Salad Bar"); tapping it filters the menu and the user finds the parts by hand. Phase 1.5 ranks that bar's items against the photo the scanner already embedded, so the likely parts come first. It records suggestion interactions and links scans to confirmed meals for accuracy measurement and Phase 2 labels.
+
+### Why not just add bar items as candidates
+
+Inference time isn't the limit: the photo is embedded once, and each extra candidate costs one dot product. The problems are accuracy and space:
+
+- **Detail:** CLIP turns the whole photo into one vector. It matches "a salad" well, but barely sees "cucumber slices" or "ham". Many parts are hidden (deli fillings inside bread, omelet fillings inside egg) or look alike (three cheeses, four breads).
+- **Crowding:** bars hold a lot of items (BYOB alone has 88–89). With 8 chips, lettuce or tomato scoring near a real main would push mains off the row.
+
+So bar items are ranked **only against each other**, in a second pass, and only for bars that already made the chip row.
+
+### Two-pass ranking
+
+1. **First pass (unchanged):** dish and station candidates, scored and cut to 8 chips as in Phase 1.
+2. **Second pass, per station chip shown:** the page reuses the crop vectors returned by the worker and applies softmax(100 · cos) over that station's items, averaged across crops. The model worker is already disposed.
+   - Use a station-specific filter for items such as dressings and sauces. Keep visible ingredients such as shredded lettuce, carrot sticks, pickled onions, and cheese that the top-level `isCondiment` rule can drop. Verify the filter against real salad and omelet bar menus. All items remain available through menu search.
+   - Merge same-name items, as for dishes.
+   - Keep the top 6 for the chip. There's no main prior: every bar item is a part.
+
+### UI
+
+- **Tapping a station chip** opens a row of that bar's top items under the chips, best first, as tap-to-add chips. **Nothing is selected without a tap**, as in Phase 1.
+- **"All Salad Bar items"** at the end of the row keeps Phase 1's behavior: fill the menu search with the station name.
+- A bar without item vectors yet (added since the last job run) falls back to the Phase 1 behavior.
+- Phase 1 eligibility still applies, including hiding the scanner on station-only tabs such as Nolan's weekend breakfast.
+
+### Data
+
+- **Embeddings:** `scripts/embed-dishes.ts` already embeds composite-station items. Reuse those rows and the existing prompt version. Return the first-pass chips with the small crop vectors and dispose of the model worker. Show those chips immediately, then fetch eligible items for the suggested stations in a separate best-effort read and score them on the page using the shared scorer. Keep the Phase 1 dish-embedding readiness check independent. While station data loads, let users open the full station search. Missing vectors limit ranking to available items, and a failed read or an empty result leaves the full station search available.
+- **Scan snapshot:** keep the existing bigint primary key and add a unique client-generated scan UUID for Phase 1.5 records. Write the selected hall, tab, and service date explicitly. Finalize once per UUID when the station read completes, fails, times out, or is cancelled after the first-pass chips were shown. Closing or replacing a visible result during the station read finalizes it with cancelled station data and flushes queued events once the insert succeeds. Ignore late results. A scan cancelled before any chips appear produces no snapshot. Keep top-level chips within the existing 8 KB cap and station lists in a separately bounded field, up to eight stations and six items each. Preserve ranked lists even if their rows are never opened. Use food ID, normalized name, and station where applicable.
+- **Interactions:** append station opens and chip adds and removes to `plate_scan_events`, keyed by the scan UUID. Queue events until the snapshot insert succeeds, then send them with a per-scan sequence that preserves order and deduplicates retries. Drop queued events if the snapshot insert fails. Use a scoped database function that checks scan ownership. Keep direct reads of scan snapshots and photo-derived vectors restricted. Dish text embeddings remain readable by signed-in users. Snapshot delivery is best effort if the browser process exits.
+- **Optional vectors:** disclose that opted-in scans upload photo-derived vectors that can be associated with the user's meal. Store them separately as bounded int8 crop vectors with scale, vision model revision and dtype, preprocessing and crop layout version, and codec version. Enable access for authorized project analysts only.
+- **Retention:** an hourly job expires scan snapshots after 90 days, including unlinked scans and existing Phase 1 rows. Foreign keys remove dependent events, links, labels, and vectors. Soft deletion purges linked telemetry in the meal update transaction. Link creation locks that same meal row. Account deletion purges all user telemetry. Vector withdrawal rotates the server-side consent token and deletes stored vectors in one transaction, blocking stale in-flight writes.
+
+### Meal attribution and save
+
+- Attribute a cart only when a scan starts from an empty cart and displays first-pass chips. That association survives a failed station read and opening the cart. Manual additions are allowed for the same plate. Starting another scan with a populated cart clears attribution for that draft, since the cart can combine different photos. A new scan from an empty cart can establish a new association. Clear it on cart discard or hall, date, or meal tab change.
+- Freeze attribution, hall, exact meal tab, and selected service date when the cart becomes a ranking draft. Carry station provenance through chip and menu selection when known. On save, the server verifies provenance against all authoritative Nutrislice rows for that exact hall, tab, and date before deduplication. Use a verified station or infer it only when the saved food resolves to one station. Record the station as unknown when multiple stations still fit or the source rows cannot be verified.
+- Keep the existing `log_meal` then `rank_plate` flow. Only after both succeed, attempt the telemetry link in a separate database transaction. A service-role-only function receives the exact tab and provenance from the save action. It checks ownership, rank and deletion state, hall, and the meal's persisted `eaten_on` against the scan and draft date. A rollover can therefore omit the link while preserving the meal save. Derive confirmed selections from persisted `meal_dishes`, including items added through search or browsing. Apply server-verified station provenance only to matching saved rows. Persist the link and labels together, at most once per scan and per meal. If the snapshot is unavailable when linking or the write fails, keep the meal. Leave abandoned and ambiguous drafts unlinked.
+
+### Measurement
+
+- **Recall@8:** for each linked, eligible meal, count distinct confirmed dishes, collapse build-your-own items to one unit per verified station, and apply the Phase 1 evaluator's skip-station rules. Search or browse additions count as misses if absent from the chips. Report ambiguous station entries separately and exclude them when station ambiguity changes the unit or its match. Exclude ineligible tabs and meals with zero countable units, and report the exclusion counts.
+- **Station item recall@6:** for each ranked station with confirmed items, count each normalized dish name once within that station. Divide the number of confirmed items represented in the top six by the number of confirmed items from that station, including items omitted by filters or missing vectors. Report coverage across all verified stations with confirmed items, including stations with no ranked list.
+- **Validation:** report opens, adds, and removes as engagement, along with the fraction of scans linked to meals. Linked-meal recall measures agreement with selections that suggestions may have influenced. Before claiming an accuracy gain, compare station recall with an equal-length menu-order list on plates labeled independently of the suggestions. Use the same eligibility, matching, and cutoff rules for both lists.
+
+### Changes
+
+| File | Change |
+|---|---|
+| `candidates.ts` | `stationItems(dishes, meal)`: station-filtered items merged by name |
+| `score.ts` | `rankStationItems(items, crops, top = 6)` |
+| `protocol.ts`, `worker.ts` | Return first-pass chips and crop vectors so the model worker can be disposed before station scoring |
+| `client.ts` | Fetch station item embeddings; insert scan snapshots and append interaction events |
+| `scan-plate.tsx` | Station chip opens its item row; "All … items" link |
+| Menu cart and meal save flow | Freeze draft attribution, preserve item provenance, and link after successful logging and ranking |
+| New migration | Bounded snapshot fields, event and link tables, optional vector storage, scoped write functions, retention and deletion, and regenerated types |
+
+### Expected accuracy
+
+- **Likely useful:** salad and omelet bars (visible toppings), waffle vs. bagel, fruit at the Nature Bar.
+- **Weak:** deli fillings and anything under a sauce.
+- There are no labeled bar photos for the offline test. Linked confirmed meals provide labels for measuring station item recall in use.
+
+### Open questions
+
+- Should bar items whose score is close to the top one be shown pre-highlighted (still not selected)?
+- 6 items per bar, or until the score falls far below the best?
 
 ---
 
@@ -553,7 +637,7 @@ Instead, put every dish in one of a few **shape categories** and fit one curve p
   - **Region count:** cap the number of regions.
   - **Close-ups:** fall back to the whole photo.
 - **Region editing:** draw to add a region, and split one that merged (two foods touching).
-- **Fine-tuned classifier:** once there are about 30–50 labeled photos per dish (from Phase 1.5's `plate_scans`), train a linear probe on CLIP image embeddings, or a small MobileNetV3 or EfficientNet-Lite. It still runs in the browser.
+- **Trained classifier:** evaluate a multilabel linear probe using opted-in, version-matched Phase 1.5 crop vectors and confirmed meal-level labels. Region classifiers require separately collected opt-in images with region labels. Training a pixel model such as MobileNetV3 or EfficientNet-Lite requires opt-in images and labels at the intended prediction level.
 - **Data model:**
   - per-dish `shape_category` and curve overrides, on a `dish_scan_profiles` table keyed by `dish_id`;
   - `plate_scans` extended with region coverage, estimated grams, tilt values and user corrections.

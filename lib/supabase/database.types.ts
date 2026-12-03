@@ -586,8 +586,60 @@ export type Database = {
           },
         ]
       }
+      plate_scan_events: {
+        Row: { action: string; item: Json; scan_uuid: string; sequence: number }
+        Insert: { action: string; item: Json; scan_uuid: string; sequence: number }
+        Update: { action?: string; item?: Json; scan_uuid?: string; sequence?: number }
+        Relationships: [
+          {
+            foreignKeyName: "plate_scan_events_scan_uuid_fkey"
+            columns: ["scan_uuid"]
+            isOneToOne: false
+            referencedRelation: "plate_scans"
+            referencedColumns: ["scan_uuid"]
+          },
+        ]
+      }
+      plate_scan_meals: {
+        Row: { meal_id: number; scan_uuid: string; selections: Json }
+        Insert: { meal_id: number; scan_uuid: string; selections: Json }
+        Update: { meal_id?: number; scan_uuid?: string; selections?: Json }
+        Relationships: [
+          {
+            foreignKeyName: "plate_scan_meals_meal_id_fkey"
+            columns: ["meal_id"]
+            isOneToOne: true
+            referencedRelation: "meals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "plate_scan_meals_scan_uuid_fkey"
+            columns: ["scan_uuid"]
+            isOneToOne: true
+            referencedRelation: "plate_scans"
+            referencedColumns: ["scan_uuid"]
+          },
+        ]
+      }
+      plate_scan_vectors: {
+        Row: { representation: Json; scan_uuid: string }
+        Insert: { representation: Json; scan_uuid: string }
+        Update: { representation?: Json; scan_uuid?: string }
+        Relationships: [
+          {
+            foreignKeyName: "plate_scan_vectors_scan_uuid_fkey"
+            columns: ["scan_uuid"]
+            isOneToOne: true
+            referencedRelation: "plate_scans"
+            referencedColumns: ["scan_uuid"]
+          },
+        ]
+      }
       plate_scans: {
         Row: {
+          menu_type_slug: string | null
+          scan_uuid: string | null
+          station_results: Json | null
           chips: Json
           created_at: string
           dining_hall_slug: string
@@ -599,6 +651,9 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          menu_type_slug?: string | null
+          scan_uuid?: string | null
+          station_results?: Json | null
           chips: Json
           created_at?: string
           dining_hall_slug: string
@@ -610,6 +665,9 @@ export type Database = {
           user_id?: string
         }
         Update: {
+          menu_type_slug?: string | null
+          scan_uuid?: string | null
+          station_results?: Json | null
           chips?: Json
           created_at?: string
           dining_hall_slug?: string
@@ -840,6 +898,22 @@ export type Database = {
       }
     }
     Functions: {
+      add_plate_scan_event: {
+        Args: { p_action: string; p_item: Json; p_scan: string; p_sequence: number }
+        Returns: undefined
+      }
+      link_plate_scan_meal: {
+        Args: { p_date: string; p_items: Json; p_meal_id: number; p_menu: string; p_scan: string; p_user: string }
+        Returns: undefined
+      }
+      save_plate_scan_vector: {
+        Args: { p_scan: string; p_token: string; p_vector: Json }
+        Returns: undefined
+      }
+      set_plate_scan_vector_consent: {
+        Args: { p_allow: boolean }
+        Returns: string | null
+      }
       log_meal: {
         Args: {
           p_caption?: string
