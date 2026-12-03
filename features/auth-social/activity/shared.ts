@@ -1,4 +1,4 @@
-/** Cookie holding when you last opened the Activity page. */
+/** Old cookie for when you last opened Activity, before activity_seen. Read only as a fallback. */
 export const ACTIVITY_SEEN_COOKIE = "activity_seen_at";
 
 /** "now", "5m", "3h", "2d", "1w", then a date like "Oct 3". */

@@ -14,6 +14,29 @@ export type Database = {
   }
   public: {
     Tables: {
+      activity_seen: {
+        Row: {
+          seen_at: string
+          user_id: string
+        }
+        Insert: {
+          seen_at?: string
+          user_id: string
+        }
+        Update: {
+          seen_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "activity_seen_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       comment_likes: {
         Row: {
           comment_id: number
@@ -836,11 +859,13 @@ export type Database = {
         Args: { p_limit?: number }
         Returns: Json
       }
+      get_post: { Args: { p_meal_id: number }; Returns: Json }
       get_posts: {
-        Args: { p_author_ids: string[]; p_limit?: number }
+        Args: { p_author_ids: string[]; p_limit?: number; p_meal_ids?: number[] }
         Returns: Json
       }
       get_want_to_try: { Args: { p_user_id: string }; Returns: Json }
+      mark_activity_seen: { Args: Record<PropertyKey, never>; Returns: string }
       meal_save_counts: {
         Args: { p_meal_ids: number[] }
         Returns: {

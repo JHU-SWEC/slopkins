@@ -29,7 +29,18 @@ export function FollowButton({
   size?: "regular" | "compact";
   className?: string;
 }) {
-  const [shown, setShown] = useOptimistic(following);
+  // What the server last confirmed. Kept here rather than read straight from
+  // `following`, because some parents never re-render after the write (the
+  // notifications panel loads with fetch, so refresh() doesn't reach it), and
+  // the optimistic value would snap back to the stale prop.
+  const [confirmed, setConfirmed] = useState(following);
+  // A new prop from the server (e.g. after refresh()) still wins.
+  const [prevFollowing, setPrevFollowing] = useState(following);
+  if (following !== prevFollowing) {
+    setPrevFollowing(following);
+    setConfirmed(following);
+  }
+  const [shown, setShown] = useOptimistic(confirmed);
   const [, startTransition] = useTransition();
   const [error, setError] = useState("");
 
@@ -59,7 +70,10 @@ export function FollowButton({
     startTransition(async () => {
       setShown(next);
       const result = await setFollowing(targetId, next);
-      if (result.error) setError(result.error);
+      startTransition(() => {
+        if (result.error) setError(result.error);
+        else setConfirmed(next);
+      });
     });
   }
 
