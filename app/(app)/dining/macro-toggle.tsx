@@ -20,8 +20,8 @@ export function MacroToggle() {
       onClick={() => setShowMacros(!show)}
       aria-pressed={show}
       aria-label={label}
-      className={`group fixed right-[144px] top-3 z-50 md:right-3 grid h-9 w-9 place-items-center rounded-full border shadow-sm transition hover:bg-gray-100 ${
-        show ? "border-gray-200 bg-white text-gray-600" : "border-gray-200 bg-gray-100 text-gray-400"
+      className={`group fixed right-[144px] top-3 z-50 md:right-3 grid h-9 w-9 place-items-center rounded-full bg-background transition hover:bg-gray-100 ${
+        show ? "text-gray-700" : "text-gray-400"
       }`}
     >
       {/* Bar chart; struck through while macros are hidden. */}

@@ -8,4 +8,4 @@ Nutrislice ingest, menus by meal for Levering/Nolan's/FFC, macros, top-ranked di
 
 ## Serving now
 
-Each hall card on `/dining` shows the meal being served now (or next) and its top two liked-band mains by community score (`serving-now.tsx`). Levering, which has no meals, uses all of today's kitchens. The line is left out when nothing qualifies or the hall is done for the day.
+The laptop feed's "Serving now" column shows, for each hall, the meal being served now (or next) and its top two liked-band mains by community score (`serving-now.tsx`). Levering, which has no meals, uses all of today's kitchens. The line is left out when nothing qualifies or the hall is done for the day.

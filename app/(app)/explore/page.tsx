@@ -14,12 +14,12 @@ export const metadata: Metadata = { title: "Explore · Slopkins" };
 export default function ExplorePage({ searchParams }: PageProps<"/explore">) {
   const query = searchParams.then(({ q }) => (typeof q === "string" ? q : ""));
   return (
-    <div className="text-heritage-blue dark:text-white">
+    <div>
       <h1 className={PAGE_TITLE}>Explore</h1>
 
       {/* Section 1: Find friends (search, then suggested people). Section 2: Slop of
           the Week, before you type. */}
-      <h2 className="mb-3 mt-6 text-lg font-bold tracking-tight">Find friends</h2>
+      <h2 className="mb-3 mt-8 font-serif text-[1.41rem] leading-none">Find friends</h2>
       <Suspense fallback={<SearchBox initialQuery="" />}>
         {query.then((q) => (
           <SearchBox initialQuery={q} />
@@ -59,7 +59,7 @@ async function Results({ query }: { query: string }) {
     if (active.length === 0) return null;
     return (
       <section className="mt-5">
-        <h3 className="text-sm font-semibold uppercase tracking-wider text-gray-400">Suggested for you</h3>
+        <h3 className="text-[13px] text-gray-500">Suggested for you</h3>
         <div className="mt-1">
           <PeopleList people={active} viewerId={viewerId} empty="" />
         </div>

@@ -11,3 +11,9 @@ export function mealTitle(meal: { hall_slug: HallSlug | null; meal: MealType | n
 export function mealDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
 }
+
+/** "Butter Chicken, Garlic Naan & Rice": a plate's dishes as its name. */
+export function plateName(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? "A plate";
+  return `${names.slice(0, -1).join(", ")} & ${names.at(-1)}`;
+}

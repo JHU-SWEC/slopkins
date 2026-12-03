@@ -16,14 +16,14 @@ const COMMON_STEPS: TourStep[] = [
     route: "/feed",
     target: "tabs",
     title: "Welcome to Slopkins",
-    body: "Rank the food at JHU's dining halls and see what your friends are eating. The house is your Feed, the magnifying glass finds people, the plus is Log (pick your hall and log a meal), and the person is you. The bell shows your notifications.",
+    body: "Rank the food at JHU's dining halls and see what your friends are eating. The house is your Feed, the magnifying glass finds people, the plus is Log (today's menu, where you log a meal), and the person is you. The bell shows your notifications.",
   },
   {
     // Ranking happens here, right after logging, so it's explained here too.
     route: `/dining/${halls[0].slug}`,
     target: "menu-list",
     title: "Log and rank what you ate",
-    body: "Tap Log, pick your hall, and check off your dishes. Tap Review meal, then Log & rank: say if you liked your plate and answer a few “which plate was better?” questions.",
+    body: "The best-rated dishes are at the top. Tap what you had (or tap the camera to scan your plate), then the arrow: say how it was and answer a few “which plate was better?” questions.",
   },
 ];
 
@@ -32,7 +32,7 @@ const FAVORITE_STEP: TourStep = {
   route: `/dining/${halls[0].slug}`,
   target: "favorite-dish",
   title: "Favorite your go-tos",
-  body: "Tap the heart next to a dish to favorite it. When it's on a hall's menu, you'll get a notification under the bell that day.",
+  body: "Tap ••• next to a dish to favorite it or save it to try. When a favorite is on a hall's menu, you'll get a notification under the bell that day.",
 };
 
 // The laptop sidebar and the phone's top corner both have the ? button.

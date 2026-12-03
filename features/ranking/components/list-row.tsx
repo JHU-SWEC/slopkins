@@ -2,13 +2,13 @@ import Image from "next/image";
 import { mealPhotoSrc } from "../photo";
 
 // Building blocks shared by the profile's list tabs (Rankings, Want to Try), so
-// both look the same: one bordered box, rows split by thin lines.
+// both look the same: rows on the page, split by hairlines.
 
 /** The box around a list's rows. */
-export const LIST_BOX = "divide-y divide-gray-100 overflow-hidden rounded-2xl border border-gray-200";
+export const LIST_BOX = "divide-y divide-gray-200 border-y border-gray-200";
 
 /** One row: something on the left, two lines of text, something on the right. */
-export const LIST_ROW = "flex items-center gap-3 px-4 py-3.5 transition hover:bg-gray-50";
+export const LIST_ROW = "flex items-center gap-3 py-3.5";
 
 /** The quiet count above a list, e.g. "12 plates". */
 export function ListCount({ count, one, many }: { count: number; one: string; many: string }) {
