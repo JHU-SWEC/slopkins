@@ -2,7 +2,7 @@
 // only: on phones it would sit on top of the tab bar.
 export function BuiltBy() {
   return (
-    <div className="fixed bottom-4 right-5 z-40 hidden items-center gap-1 text-sm font-semibold text-gray-400 lg:flex dark:text-gray-500">
+    <div className="fixed bottom-4 right-5 z-40 hidden items-center gap-1 text-sm font-semibold text-gray-400 xl:flex dark:text-gray-500">
       <span>built by</span>
       <a
         href="https://www.hopbuilds.org/"

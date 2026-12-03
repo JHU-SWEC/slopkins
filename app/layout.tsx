@@ -4,6 +4,7 @@ import "./globals.css";
 import { BuiltBy } from "./built-by";
 import { ThemeToggle } from "./theme-toggle";
 
+// One font everywhere: Geist (and Geist Mono for code-like bits).
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],

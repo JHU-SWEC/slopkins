@@ -2,20 +2,20 @@
 import type { Sentiment } from "../types";
 
 export const SENTIMENT_LABELS: Record<Sentiment, { heading: string; prompt: string }> = {
-  liked: { heading: "Liked", prompt: "Liked it" },
+  liked: { heading: "Liked", prompt: "Loved it" },
   fine: { heading: "Fine", prompt: "It was fine" },
-  disliked: { heading: "Didn't like", prompt: "Didn't like it" },
+  disliked: { heading: "Didn't like", prompt: "Not for me" },
 };
 
 /**
- * Score colors. `score`: a filled badge (menus, ranked lists). `number`: just
- * the number's color, for the gray-ringed circle on feed posts.
+ * Score colors. `score`: a filled badge. `number`: just the number's color,
+ * for scores shown as text (`SerifScore`).
  */
 export const SENTIMENT_STYLES: Record<Sentiment, { score: string; number: string }> = {
-  liked: { score: "bg-emerald-500 text-white", number: "text-emerald-600" },
-  fine: { score: "bg-amber-400 text-white", number: "text-amber-600" },
-  disliked: { score: "bg-rose-500 text-white", number: "text-rose-600" },
+  liked: { score: "bg-liked text-background", number: "text-liked" },
+  fine: { score: "bg-fine text-background", number: "text-fine" },
+  disliked: { score: "bg-disliked text-background", number: "text-disliked" },
 };
 
-/** A bordered list, like the menu and hall lists. */
-export const listBox = "divide-y divide-gray-100 rounded-2xl border border-gray-200";
+/** A list of rows on the page, split by hairlines (no box), like the menu. */
+export const listBox = "divide-y divide-gray-200 border-y border-gray-200";

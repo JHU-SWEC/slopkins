@@ -58,3 +58,13 @@ export type HallSlug = Hall["slug"];
 export function getHall(slug: string): Hall | undefined {
   return halls.find((hall) => hall.slug === slug);
 }
+
+/**
+ * A station's name as shown. Nutrislice keeps some breakfast station names all
+ * day: the Omelet Bar serves lo mein or pasta bowls at lunch and dinner. Display
+ * only; everything else (scan, plate titles, saved sources) keeps Nutrislice's name.
+ */
+export function stationLabel(station: string, meal: MealType | null): string {
+  if (station === "Omelet Bar" && (meal === "lunch" || meal === "dinner")) return "Made to Order";
+  return station;
+}

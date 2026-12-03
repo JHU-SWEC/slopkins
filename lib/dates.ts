@@ -1,8 +1,9 @@
 // Menu days as YYYY-MM-DD strings in Baltimore time, whatever the server's
 // or browser's timezone.
 
-/** How many days ahead you can look at menus, today included. */
-export const MENU_DAYS = 7;
+/** How many days back and ahead of today you can look at menus. */
+export const MENU_DAYS_BACK = 7;
+export const MENU_DAYS_AHEAD = 7;
 
 /** Today's date as YYYY-MM-DD in Baltimore. */
 export function todayISO() {
@@ -33,9 +34,9 @@ export function weekStart(date: string) {
   return addDays(date, -new Date(`${date}T00:00:00Z`).getUTCDay());
 }
 
-/** Today and the following days you can browse menus for. */
+/** The days you can browse menus for: the past week, today and the coming week, in order. */
 export function menuDays(today = todayISO()) {
-  return Array.from({ length: MENU_DAYS }, (_, i) => addDays(today, i));
+  return Array.from({ length: MENU_DAYS_BACK + 1 + MENU_DAYS_AHEAD }, (_, i) => addDays(today, i - MENU_DAYS_BACK));
 }
 
 /** The requested date if it's one of the browsable days, otherwise today. */

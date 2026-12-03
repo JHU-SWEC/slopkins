@@ -1,77 +1,141 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { addDays, formatDay, weekStart } from "@/lib/dates";
 
 export type MenuDay = {
   date: string; // YYYY-MM-DD
   href: string;
-  top: string; // "Today" or a weekday, e.g. "Fri"
-  number: string; // day of the month, e.g. "27"
+  /** "Today", "Yesterday", "Tomorrow", or e.g. "Saturday, Dec 6". */
+  label: string;
+  isToday: boolean;
 };
 
-// The day row above a hall's menu, plus the menu itself (children). Picking a
-// day runs the navigation in a transition, so until the new menu arrives the
-// picked day pulses and the menu says it's loading, instead of the old one
-// sitting there as if the tap did nothing.
-export function DaySwitcher({
-  days,
-  date,
-  children,
-}: {
-  days: MenuDay[];
-  date: string;
-  children: React.ReactNode;
-}) {
+const WEEKDAYS = ["S", "M", "T", "W", "T", "F", "S"];
+
+/**
+ * The day you're looking at, as one quiet word in the menu's status line
+ * ("Today ▾"). Tapping it opens a small calendar of the days you can browse
+ * (Sunday-to-Saturday rows, like Nutrislice's weeks). Picking a day navigates
+ * in a transition, so the control says it's loading until the new menu
+ * arrives; `onLeave` lets the menu dim meanwhile.
+ */
+export function DayMenu({ days, date, onLeave }: { days: MenuDay[]; date: string; onLeave?: () => void }) {
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const [open, setOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
   const [picked, setPicked] = useState<MenuDay | null>(null);
-  const loading = isPending && picked !== null && picked.date !== date ? picked : null;
+  const box = useRef<HTMLDivElement>(null);
+  const today = days.find((day) => day.isToday) ?? days[0];
+  const current = days.find((day) => day.date === date) ?? today;
+
+  // Close on a tap outside or Escape.
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: PointerEvent) => {
+      if (!box.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+
+  function go(day: MenuDay) {
+    setOpen(false);
+    if (day.date === date) return;
+    setPicked(day);
+    onLeave?.();
+    startTransition(() => router.push(day.href, { scroll: false }));
+  }
+
+  // Whole weeks from the Sunday before the first day to the Saturday after the
+  // last; days outside the range show as faint numbers.
+  const byDate = new Map(days.map((day) => [day.date, day]));
+  const first = weekStart(days[0].date);
+  const last = addDays(weekStart(days[days.length - 1].date), 6);
+  const cells: string[] = [];
+  for (let d = first; d <= last; d = addDays(d, 1)) cells.push(d);
 
   return (
-    <>
-      <nav aria-label="Day" className="-mx-4 mt-4 overflow-x-auto px-4">
-        <ul className="flex gap-2">
-          {days.map((day) => {
-            const active = loading ? day.date === loading.date : day.date === date;
-            return (
-              <li key={day.date}>
-                <Link
-                  href={day.href}
-                  scroll={false}
-                  aria-current={day.date === date ? "date" : undefined}
-                  // Only for in-app navigation: a cmd/ctrl-click still opens a new tab.
-                  onNavigate={(event) => {
-                    if (day.date === date) return;
-                    event.preventDefault();
-                    setPicked(day);
-                    startTransition(() => router.push(day.href, { scroll: false }));
-                  }}
-                  className={`flex w-14 flex-col items-center rounded-xl py-1.5 text-center transition ${
-                    loading && active
-                      ? "animate-pulse bg-gray-200 text-gray-700"
-                      : active
-                        ? "bg-brand text-on-brand"
+    <div ref={box} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        className={`flex items-center gap-1 text-sm transition hover:text-foreground ${
+          pending ? "animate-pulse text-foreground" : current.isToday ? "text-gray-500" : "text-foreground"
+        }`}
+      >
+        {pending && picked ? `Loading ${picked.label}…` : current.label}
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-3.5">
+          <path d="m4 6 4 4 4-4" />
+        </svg>
+      </button>
+      {open && (
+        <div
+          role="dialog"
+          aria-label="Pick a day"
+          className="absolute left-0 top-full z-40 mt-2 w-[17rem] rounded-xl border border-gray-200 bg-background p-3 shadow-[0_8px_24px_rgb(0_0_0/0.08)]"
+        >
+          <div className="flex items-baseline justify-between px-1">
+            <p className="font-serif text-[15px]">{monthSpan(days[0].date, days[days.length - 1].date)}</p>
+            {!current.isToday && (
+              <button type="button" onClick={() => go(today)} className="text-[13px] text-gray-500 hover:text-foreground">
+                Today
+              </button>
+            )}
+          </div>
+          <div className="mt-2 grid grid-cols-7 text-center text-[11px] text-gray-400" aria-hidden="true">
+            {WEEKDAYS.map((w, i) => (
+              <span key={i}>{w}</span>
+            ))}
+          </div>
+          <div className="mt-1 grid grid-cols-7 gap-y-0.5">
+            {cells.map((d) => {
+              const day = byDate.get(d);
+              const num = Number(d.slice(8));
+              if (!day) {
+                return (
+                  <span key={d} className="grid h-9 place-items-center text-[14px] text-gray-300" aria-hidden="true">
+                    {num}
+                  </span>
+                );
+              }
+              const selected = d === date;
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => go(day)}
+                  aria-pressed={selected}
+                  aria-label={day.isToday ? `Today, ${formatDay(d, { weekday: "long" })}` : formatDay(d, { weekday: "long" })}
+                  className={`mx-auto grid size-9 place-items-center rounded-full text-[14px] tabular-nums transition ${
+                    selected
+                      ? "bg-foreground text-background"
+                      : day.isToday
+                        ? "font-semibold text-foreground ring-1 ring-gray-300 hover:bg-gray-100"
                         : "text-gray-600 hover:bg-gray-100"
                   }`}
                 >
-                  <span className="text-xs font-medium">{day.top}</span>
-                  <span className="text-lg font-semibold leading-tight">{day.number}</span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
-
-      {loading && (
-        <p role="status" className="mt-6 animate-pulse text-gray-500">
-          Loading {loading.top === "Today" ? "today's" : `${loading.top}'s`} menu…
-        </p>
+                  {num}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       )}
-      {/* Hidden, not removed, so a half-picked meal survives if the load is cut short. */}
-      <div hidden={loading !== null}>{children}</div>
-    </>
+    </div>
   );
+}
+
+/** "December" or "Nov – Dec" for the months the browsable days cover. */
+function monthSpan(from: string, to: string) {
+  const month = (d: string, style: "long" | "short") => formatDay(d, { weekday: undefined, day: undefined, month: style });
+  return from.slice(0, 7) === to.slice(0, 7) ? month(from, "long") : `${month(from, "short")} – ${month(to, "short")}`;
 }

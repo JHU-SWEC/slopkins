@@ -1,35 +1,37 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { getHall, halls } from "@/lib/halls";
-import { formatDay, menuDays, pickMenuDate, todayISO } from "@/lib/dates";
+import { addDays, formatDay, menuDays, pickMenuDate, todayISO } from "@/lib/dates";
 import { getMenus, listMenus, servingNowIndex, type MenuTab } from "@/lib/menus";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
-import { getDishScoresByFoodId, getFavoriteFoodIds, getWantToTryFoodIds } from "@/features/ranking/queries";
-import { DaySwitcher, type MenuDay } from "./day-switcher";
+import { PendingMealsList } from "@/features/ranking/components/PendingMeals";
+import {
+  getDishScoresByFoodId,
+  getFavoriteFoodIds,
+  getMealsWithPendingDishes,
+  getWantToTryFoodIds,
+} from "@/features/ranking/queries";
+import { DayMenu, type MenuDay } from "./day-switcher";
+import { HallTabs } from "./hall-tabs";
 import { MenuPicker } from "./menu-picker";
+import { RememberHall } from "./remember-hall";
 import { plateScanEnabled } from "@/features/plate-scan/flag";
-import { PAGE_TITLE } from "@/lib/ui";
 
 // Cache Components needs at least one param to prerender.
 export function generateStaticParams() {
   return halls.map((hall) => ({ slug: hall.slug }));
 }
 
-// A day's menu for this hall (today unless ?date= picks a day in the coming
-// week), from Nutrislice through the weekly cache in lib/menus.ts.
+// The Log page: one hall's menu for a day (today unless ?date= picks a day in
+// the past or coming week), from Nutrislice through the weekly cache in lib/menus.ts.
+// /dining sends you here, to the hall you last opened (see proxy.ts).
 export default function HallMenuPage({ params, searchParams }: PageProps<"/dining/[slug]">) {
   return (
-    <div className="text-heritage-blue dark:text-white">
-      <Link href="/dining" className="text-sm text-gray-500 hover:text-gray-700">
-        ‹ Dining halls
-      </Link>
-      {/* params is URL data, so it streams in behind Suspense for instant navigation. */}
-      <Suspense fallback={<MenuFallback />}>
-        <HallMenu params={params} searchParams={searchParams} />
-      </Suspense>
-    </div>
+    // params is URL data, so it streams in behind Suspense for instant navigation.
+    <Suspense fallback={<MenuFallback />}>
+      <HallMenu params={params} searchParams={searchParams} />
+    </Suspense>
   );
 }
 
@@ -51,70 +53,79 @@ async function HallMenu({
   const date = pickMenuDate((await searchParams).date, today);
   const isToday = date === today;
 
-  // Anyone can read the menu. Signed-in people can also log and rank, see
-  // macros, bookmark Want to try and favorite dishes (both already filled in
-  // for their dishes).
+  // Everything here runs at once: the menu (cached) and the sign-in check
+  // (local, no network) start together; the user's own reads start the moment
+  // the user is known, and the scores the moment the menu is.
+  const menusPromise = getMenus(hall, date).then(
+    (tabs) => ({ tabs, error: null }),
+    (error: Error) => ({ tabs: null, error }),
+  );
   const supabase = await createClient();
   const user = await getSignedInUser(supabase)
     .then(({ data }) => data.user)
     .catch(() => null);
-  const savedFoodIds = user ? getWantToTryFoodIds(supabase, user.id).catch(() => null) : null;
-  const favoriteFoodIds = user ? getFavoriteFoodIds(supabase, user.id).catch(() => null) : null;
 
-  let tabs;
-  try {
-    tabs = await getMenus(hall, date);
-  } catch (error) {
-    console.warn("[dining]", (error as Error).message);
+  const [menus, scores, savedFoodIds, favoriteFoodIds, pending] = await Promise.all([
+    menusPromise,
+    // Every item's score from everyone's ranked plates; missing ones just don't show.
+    menusPromise.then(({ tabs }) =>
+      tabs
+        ? getDishScoresByFoodId(supabase, tabs.flatMap((t) => t.dishes.map((dish) => dish.id))).catch(() => ({}))
+        : {},
+    ),
+    user ? getWantToTryFoodIds(supabase, user.id).catch(() => null) : null,
+    user ? getFavoriteFoodIds(supabase, user.id).catch(() => null) : null,
+    // Plates saved before ranking was required, still waiting (usually none).
+    user && isToday ? getMealsWithPendingDishes(supabase, user.id).catch(() => []) : [],
+  ]);
+
+  const header = (
+    <>
+      <RememberHall slug={hall.slug} />
+      <HallTabs date={isToday ? null : date} />
+    </>
+  );
+
+  if (!menus.tabs) {
+    console.warn("[dining]", menus.error?.message);
     return (
       <>
-        <h1 className={`mt-2 ${PAGE_TITLE}`}>{hall.name}</h1>
-        <DaySwitcher days={dayLinks(hall.slug, today)} date={date}>
-          <p className="mt-6 text-gray-500">
-            Couldn&apos;t load {isToday ? "today's" : `${formatDay(date)}'s`} menu. Try again in a bit.
-          </p>
-        </DaySwitcher>
+        {header}
+        <div className="mt-6">
+          <DayMenu days={dayLinks(hall.slug, today)} date={date} />
+        </div>
+        <p className="mt-10 font-serif text-xl text-gray-500">
+          Couldn&apos;t load {isToday ? "today's" : `${formatDay(date)}'s`} menu. Try again in a bit.
+        </p>
       </>
     );
   }
-
-  // Each item's score from everyone's ranked plates. Missing scores just don't show.
-  const scores = await getDishScoresByFoodId(
-    supabase,
-    tabs.flatMap((t) => t.dishes.map((dish) => dish.id)),
-  ).catch(() => ({}));
+  const tabs = menus.tabs;
 
   // Today opens on the meal being served now (or the next one that has food);
-  // other days start on the first tab. Halls without meals (Levering) start on
-  // their first kitchen.
+  // other days start on the first tab. Levering starts on its first kitchen.
   const firstTab = isToday ? Math.max(servingNowIndex(tabs), 0) : 0;
 
   return (
     <>
-      <h1 className={`mt-2 ${PAGE_TITLE}`}>{hall.name}</h1>
-      <p className="mt-1 text-gray-500">
-        {!user
-          ? "Log in to see macros and to log and rank what you ate."
-          : isToday
-          ? "Select everything you ate."
-          : `Plan ahead for ${formatDay(date, { weekday: "long" })}. You can log it that day.`}
-      </p>
-      <DaySwitcher days={dayLinks(hall.slug, today)} date={date}>
-        {/* Keyed by date so picking another day starts a fresh meal. */}
-        <MenuPicker
-          key={date}
-          hallSlug={hall.slug}
-          tabs={user ? listMenus(tabs) : withoutMacros(listMenus(tabs))}
-          firstTab={firstTab}
-          signedIn={!!user}
-          canLog={isToday}
-          date={date}
-          savedFoodIds={await savedFoodIds}
-          favoriteFoodIds={await favoriteFoodIds}
-          scores={scores}
-          canScan={plateScanEnabled && isToday && !!user}
-        />
-      </DaySwitcher>
+      {header}
+      <PendingMealsList meals={pending} />
+      {/* Keyed by date so picking another day starts fresh. */}
+      <MenuPicker
+        key={date}
+        days={dayLinks(hall.slug, today)}
+        hallSlug={hall.slug}
+        hallName={hall.name}
+        tabs={user ? listMenus(tabs) : withoutMacros(listMenus(tabs))}
+        firstTab={firstTab}
+        signedIn={!!user}
+        canLog={isToday}
+        date={date}
+        savedFoodIds={savedFoodIds}
+        favoriteFoodIds={favoriteFoodIds}
+        scores={scores}
+        canScan={plateScanEnabled && isToday && !!user}
+      />
     </>
   );
 }
@@ -134,22 +145,32 @@ function withoutMacros(tabs: MenuTab[]): MenuTab[] {
   }));
 }
 
-// Today and the next few days. Future days can be browsed and planned, not logged.
+// The past week, today and the coming week. Only today can be logged; other
+// days are for looking.
 function dayLinks(slug: string, today: string): MenuDay[] {
-  return menuDays(today).map((day, i) => ({
+  const relative: Record<string, string> = { [addDays(today, -1)]: "Yesterday", [today]: "Today", [addDays(today, 1)]: "Tomorrow" };
+  return menuDays(today).map((day) => ({
     date: day,
     href: day === today ? `/dining/${slug}` : `/dining/${slug}?date=${day}`,
-    top: i === 0 ? "Today" : formatDay(day, { month: undefined, day: undefined }),
-    number: formatDay(day, { weekday: undefined, month: undefined }),
+    label: relative[day] ?? formatDay(day, { weekday: "long" }),
+    isToday: day === today,
   }));
 }
 
 function MenuFallback() {
   return (
-    <div className="mt-2 animate-pulse">
-      <div className="h-8 w-32 rounded bg-gray-200" />
-      <div className="mt-6 h-9 w-full rounded-full bg-gray-100" />
-      <div className="mt-6 h-40 w-full rounded-2xl bg-gray-100" />
-    </div>
+    <>
+      {/* Outside the pulse, so the hall names hold still while the menu loads. */}
+      <HallTabs date={null} />
+      <div className="animate-pulse">
+        <div className="mt-6 h-9 w-72 rounded-full bg-gray-100" />
+        <div className="mt-3 h-4 w-40 rounded-full bg-gray-100" />
+        <div className="mt-12 space-y-5">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-8 w-4/5 rounded-full bg-gray-100" />
+          ))}
+        </div>
+      </div>
+    </>
   );
 }

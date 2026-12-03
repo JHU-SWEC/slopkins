@@ -1,5 +1,4 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getFavorites, type FavoriteDish } from "@/features/ranking/favorites";
 import {
   BASIC_PROFILE_COLUMNS,
   DETAIL_PROFILE_COLUMNS,
@@ -46,7 +45,7 @@ export async function getProfileDetails(supabase: SupabaseClient, id: string) {
 export async function getProfileData(
   supabase: SupabaseClient,
   by: { username: string } | { id: string },
-): Promise<Omit<ProfileData, "rank"> | null> {
+): Promise<Omit<ProfileData, "plates"> | null> {
   // follows: follower_id follows followee_id. Counting the rows that point at
   // this profile through each foreign key gives followers and following.
   const query = supabase
@@ -69,15 +68,13 @@ export async function getProfileData(
   };
 }
 
-/** Their "#3" on the leaderboard, or null until they've ranked a plate. */
-export async function getProfileRank(supabase: SupabaseClient, id: string): Promise<ProfileData["rank"]> {
-  const { data } = await supabase.rpc("profile_rank", { target: id }).maybeSingle<{
-    dishes_ranked: number;
-    rank: number;
-    total_users: number;
-  }>();
-  // No rank until you've ranked a plate (otherwise everyone ties for #1 at 0).
-  return data && data.dishes_ranked > 0 ? { position: data.rank } : null;
+/** How many plates they've ranked (not counting deleted posts). */
+export async function getPlateCount(supabase: SupabaseClient, id: string): Promise<number> {
+  // profile_rank's dishes_ranked counts plates since ranking became per plate.
+  const { data } = await supabase
+    .rpc("profile_rank", { target: id })
+    .maybeSingle<{ dishes_ranked: number }>();
+  return data?.dishes_ranked ?? 0;
 }
 
 export type ProfileTabsData = {
@@ -88,27 +85,17 @@ export type ProfileTabsData = {
   /** Dishes they bookmarked on menus, and plates saved from posts (Want to Try tab). */
   wantToTry: WantToTryItem[];
   savedPlates: SavedPlate[];
-  /** Your favorite dishes (Favorites tab); null on someone else's profile, since favorites are private. */
-  favorites: FavoriteDish[] | null;
 };
 
 /** Everything under the profile header. Only needs the id, so it can start right away. */
 export async function getProfileTabsData(
   supabase: SupabaseClient,
   id: string,
-  { isOwner = false }: { isOwner?: boolean } = {},
 ): Promise<ProfileTabsData> {
-  const [posts, rankedPlates, { wantToTry, savedPlates }, favorites] = await Promise.all([
+  const [posts, rankedPlates, { wantToTry, savedPlates }] = await Promise.all([
     getUserPosts(supabase, id),
     getRankedPlates(supabase, id),
     getWantToTryTab(supabase, id),
-    // A failed favorites load shows an empty tab rather than breaking the profile.
-    isOwner
-      ? getFavorites(supabase, id).catch((error) => {
-          console.error("[profile] favorites", (error as Error).message);
-          return [];
-        })
-      : null,
   ]);
-  return { posts, rankedPlates, wantToTry, savedPlates, favorites };
+  return { posts, rankedPlates, wantToTry, savedPlates };
 }

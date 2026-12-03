@@ -2,13 +2,14 @@ import { shownName } from "@/features/auth-social/profile/shared";
 import { getHall } from "@/lib/halls";
 import type { SavedPlate, WantToTryItem } from "../types";
 import { EmptyState } from "@/lib/ui";
-import { LIST_BOX, LIST_ROW, ListCount, PlateThumb, RowText } from "./list-row";
+import { LIST_BOX, ListCount, ListRow, PlateThumb, RowText, plateNameFrom } from "./list-row";
 import { RemoveSavedPlate, RemoveWantToTry } from "./want-to-try-buttons";
 
 /**
  * Someone's saved plates and dishes, newest first, in the same rows as the
  * Rankings tab: plates (whole meals saved from friends' posts) with their
- * photo, then dishes (bookmarked on a menu). Public on every profile;
+ * photo and name as the post showed them, opening that post; then dishes
+ * (bookmarked on a menu). Public on every profile;
  * `isOwner` adds the remove buttons and changes the empty state.
  */
 export default function WantToTry({
@@ -39,17 +40,14 @@ export default function WantToTry({
           </div>
           <ul className={LIST_BOX}>
             {plates.map((plate) => (
-              <li key={plate.id} className={LIST_ROW}>
-                <PlateThumb photoPath={plate.photo_path} />
-                <RowText
-                  title={plateTitle(plate)}
-                  detail={[
-                    plate.from && `from ${shownName(plate.from)}`,
-                    plate.dishes.map((dish) => dish.name).join(", "),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                />
+              <li key={plate.id} className="flex items-center">
+                <ListRow href={plate.meal_id ? `/post/${plate.meal_id}` : undefined} trailingButton={isOwner}>
+                  <PlateThumb photoPath={plate.photo_path} />
+                  <RowText
+                    title={plateNameFrom(plate.dishes, plate.meal)}
+                    detail={[mealTitle(plate), plate.from && `from ${shownName(plate.from)}`].filter(Boolean).join(" · ")}
+                  />
+                </ListRow>
                 {isOwner && <RemoveSavedPlate plateId={plate.id} />}
               </li>
             ))}
@@ -64,11 +62,13 @@ export default function WantToTry({
           </div>
           <ul className={LIST_BOX}>
             {items.map(({ dish }) => (
-              <li key={dish.id} className={LIST_ROW}>
-                <RowText
-                  title={dish.name}
-                  detail={[dish.hall_slug && getHall(dish.hall_slug)?.name, dish.station].filter(Boolean).join(" · ")}
-                />
+              <li key={dish.id} className="flex items-center">
+                <ListRow>
+                  <RowText
+                    title={dish.name}
+                    detail={[dish.hall_slug && getHall(dish.hall_slug)?.name, dish.station].filter(Boolean).join(" · ")}
+                  />
+                </ListRow>
                 {isOwner && <RemoveWantToTry dishId={dish.id} name={dish.name} />}
               </li>
             ))}
@@ -79,8 +79,8 @@ export default function WantToTry({
   );
 }
 
-/** "FFC · Lunch", like a ranked plate's title. */
-function plateTitle(plate: SavedPlate): string {
+/** "FFC · Lunch", like a ranked plate's detail line. */
+function mealTitle(plate: SavedPlate): string {
   const hall = plate.hall?.name ?? "A dining hall";
   return plate.meal ? `${hall} · ${plate.meal[0].toUpperCase()}${plate.meal.slice(1)}` : hall;
 }

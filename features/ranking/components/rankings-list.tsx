@@ -4,8 +4,8 @@ import { useState } from "react";
 import { mealDate, mealTitle } from "../format";
 import type { RankedPlate } from "../types";
 import { EmptyState } from "@/lib/ui";
-import { LIST_BOX, LIST_ROW, ListCount, PlateThumb, RowText } from "./list-row";
-import { ScoreCircle } from "./score-circle";
+import { LIST_BOX, ListCount, ListRow, PlateThumb, RowText, plateNameFrom } from "./list-row";
+import { SerifScore } from "./serif-score";
 
 type Order = "best" | "worst";
 
@@ -44,7 +44,7 @@ export function RankingsList({ plates, isOwner }: { plates: RankedPlate[]; isOwn
             className="-mr-1 flex items-center gap-1.5 rounded-md px-1 py-1 text-sm text-gray-500 transition hover:text-gray-800"
           >
             <span>
-              <span className="font-semibold text-gray-700">{order === "best" ? "Best" : "Worst"}</span> first
+              <span className="text-gray-700">{order === "best" ? "Best" : "Worst"}</span> first
             </span>
             {/* Up/down arrows; the one pointing the current way is darker. */}
             <svg viewBox="0 0 16 16" aria-hidden="true" className="size-4" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round">
@@ -54,29 +54,25 @@ export function RankingsList({ plates, isOwner }: { plates: RankedPlate[]; isOwn
           </button>
         )}
       </div>
-      {/* One joined box: it's a single list, unlike Activity's separate posts. */}
+      {/* One list; each row opens the plate's post, like a Notifications row. */}
       <ol className={LIST_BOX}>
         {shown.map((plate) => (
           <li
             key={plate.meal_id}
             // The guided tour points at your #1 plate.
             data-tour={isOwner && plate.rank === 1 ? "my-list" : undefined}
-            className={LIST_ROW}
+            className="flex"
           >
-            {/* Plain numbers (a circle here would compete with the score's); top 3 in brand blue. */}
-            <span
-              className={`w-7 shrink-0 text-center text-lg font-bold tabular-nums ${
-                plate.rank <= 3 ? "text-brand" : "text-gray-400"
-              }`}
-            >
-              {plate.rank}
-            </span>
-            <PlateThumb photoPath={plate.photo_path} />
-            <RowText
-              title={mealTitle(plate)}
-              detail={[mealDate(plate.created_at), plate.dish_names.join(", ")].filter(Boolean).join(" · ")}
-            />
-            <ScoreCircle score={plate.score} sentiment={plate.sentiment} size="sm" look="ring" />
+            <ListRow href={`/post/${plate.meal_id}`}>
+              {/* A quiet number; the plate's name and score carry the row. */}
+              <span className="w-5 shrink-0 text-[13px] tabular-nums text-gray-400">{plate.rank}</span>
+              <PlateThumb photoPath={plate.photo_path} />
+              <RowText
+                title={plateNameFrom(plate.dish_names.map((name) => ({ name })), plate.meal)}
+                detail={`${mealTitle(plate)} · ${mealDate(plate.created_at)}`}
+              />
+              <SerifScore score={plate.score} sentiment={plate.sentiment} className="text-[1.06rem]" />
+            </ListRow>
           </li>
         ))}
       </ol>
