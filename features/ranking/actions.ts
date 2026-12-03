@@ -334,3 +334,66 @@ export async function removeWantToTryAction(dishId: number): Promise<ActionResul
   refresh();
   return {};
 }
+
+/**
+ * Heart (or un-heart) a dish on a menu. You get a notification on days a
+ * favorite is on the menu.
+ */
+export async function setFavoriteAction(input: {
+  hallSlug: string;
+  menuTypeSlug: string;
+  /** The menu's day, YYYY-MM-DD; anything outside the browsable week means today. */
+  date: string;
+  foodId: number;
+  favorite: boolean;
+}): Promise<ActionResult> {
+  const { supabase, user } = await signedIn();
+  if (!user) return { error: "Log in to favorite dishes." };
+
+  const hall = getHall(input.hallSlug);
+  const menu = hall?.menus.find((m) => m.menuTypeSlug === input.menuTypeSlug);
+  if (!hall || !menu || !isId(input.foodId)) return { error: "That dish couldn't be found." };
+
+  if (!input.favorite) {
+    const { data: dish } = await supabase
+      .from("dishes")
+      .select("id")
+      .eq("nutrislice_food_id", input.foodId)
+      .maybeSingle();
+    if (dish) {
+      const { error } = await supabase
+        .from("dish_favorites")
+        .delete()
+        .eq("user_id", user.id)
+        .eq("dish_id", dish.id);
+      if (error) return { error: "Couldn't remove that. Please try again." };
+    }
+    return {};
+  }
+
+  const recorded = await recordDishes(hall, menu.menuTypeSlug, pickMenuDate(input.date), [input.foodId]);
+  if ("error" in recorded) return recorded;
+
+  const { error } = await supabase
+    .from("dish_favorites")
+    .insert({ user_id: user.id, dish_id: recorded.dishIds.get(input.foodId)! });
+  // 23505 = already a favorite, which is what we wanted.
+  if (error && error.code !== "23505") {
+    console.error("[ranking] saving favorite failed", error);
+    return { error: "Couldn't save that. Please try again." };
+  }
+  return {};
+}
+
+/** Take a dish off your favorites (from the profile). */
+export async function removeFavoriteAction(dishId: number): Promise<ActionResult> {
+  const { supabase, user } = await signedIn();
+  if (!user) return { error: "Log in to change your favorites." };
+  if (!isId(dishId)) return { error: "Couldn't remove that." };
+
+  const { error } = await supabase.from("dish_favorites").delete().eq("user_id", user.id).eq("dish_id", dishId);
+  if (error) return { error: "Couldn't remove that. Please try again." };
+
+  refresh();
+  return {};
+}

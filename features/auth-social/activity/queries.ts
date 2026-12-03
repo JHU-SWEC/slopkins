@@ -1,4 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { startOfDay, todayISO } from "@/lib/dates";
+import { getFavorites, type MenuPlace } from "@/features/ranking/favorites";
 import type { Profile } from "../profile/shared";
 import { getRelationships } from "../social/queries";
 
@@ -41,7 +43,18 @@ export type ActivityItem =
       /** Which of your meals they liked. */
       hall: { slug: string; name: string } | null;
       meal: string | null;
-    };
+    }
+  | FavoriteOnMenuItem;
+
+/** One of your favorite dishes is on today's menu. Not from a person. */
+export type FavoriteOnMenuItem = {
+  kind: "favorite";
+  key: string;
+  at: string;
+  dishName: string;
+  /** Where it's served today: each hall, with its meals or kitchens. */
+  places: MenuPlace[];
+};
 
 const PERSON = "id, username, display_name, avatar_url";
 const DAYS_BACK = 30;
@@ -57,9 +70,11 @@ function one<T>(value: unknown): T | null {
  * Everything for the Activity page, newest first, plus the time it was loaded:
  * - people who started following you
  * - people who liked, commented on, or saved (Want to Try) your meals
+ * - your favorite dishes that are on today's menu
  * Only things done to you: what people you follow log or rank isn't here
  * (that's the feed). Built from existing tables (follows, meal_likes,
- * meal_comments, saved_plates), so no extra "notifications" table is needed.
+ * meal_comments, saved_plates, dish_favorites) and today's menus, so no
+ * extra "notifications" table is needed.
  */
 export async function getActivity(
   supabase: SupabaseClient,
@@ -69,7 +84,7 @@ export async function getActivity(
   const now = Date.now();
   const since = new Date(now - DAYS_BACK * 24 * 60 * 60 * 1000).toISOString();
 
-  const [newFollowers, likesOnMine, commentsOnMine, savesOfMine] = await Promise.all([
+  const [newFollowers, likesOnMine, commentsOnMine, savesOfMine, favorites] = await Promise.all([
     supabase
       .from("follows")
       .select(`created_at, person:profiles!follows_follower_id_fkey(${PERSON})`)
@@ -110,6 +125,11 @@ export async function getActivity(
       .gte("created_at", since)
       .order("created_at", { ascending: false })
       .limit(MAX_ITEMS),
+    // A menu that won't load shouldn't take the rest of the notifications with it.
+    favoritesOnTodaysMenu(supabase, viewerId).catch((error) => {
+      console.warn("[activity] favorites on the menu", (error as Error).message);
+      return [];
+    }),
   ]);
 
   const items: ActivityItem[] = [];
@@ -170,7 +190,28 @@ export async function getActivity(
     });
   }
 
+  items.push(...favorites);
+
   return { items: items.sort((a, b) => b.at.localeCompare(a.at)).slice(0, MAX_ITEMS), now };
+}
+
+/**
+ * Your favorite dishes on today's menu at any hall, one item per dish. Each is
+ * dated when today started in Baltimore, or when you favorited it if that was
+ * later, so it counts as new once a day (and right away for a new favorite).
+ */
+async function favoritesOnTodaysMenu(supabase: SupabaseClient, viewerId: string): Promise<FavoriteOnMenuItem[]> {
+  const today = todayISO();
+  const dayStart = startOfDay(today);
+  return (await getFavorites(supabase, viewerId))
+    .filter((favorite) => favorite.today.length > 0)
+    .map((favorite) => ({
+      kind: "favorite",
+      key: `favorite-${favorite.foodId}-${today}`,
+      at: favorite.since > dayStart ? favorite.since : dayStart,
+      dishName: favorite.name,
+      places: favorite.today,
+    }));
 }
 
 /**
@@ -188,7 +229,9 @@ export async function countNewActivity(
   const count = { count: "exact", head: true } as const;
   const onMyMeals = "meal_id, meal:meals!inner(user_id)";
 
-  const results = await Promise.all([
+  const [favorites, ...results] = await Promise.all([
+    // Never fails: the badge shouldn't break over one menu.
+    favoritesOnTodaysMenu(supabase, viewerId).catch(() => []),
     supabase.from("follows").select("followee_id", count).eq("followee_id", viewerId).gt("created_at", after),
     supabase
       .from("meal_likes")
@@ -211,5 +254,6 @@ export async function countNewActivity(
   ]);
   const failed = results.find((result) => result.error);
   if (failed) throw failed.error;
-  return results.reduce((total, result) => total + (result.count ?? 0), 0);
+  const newFavorites = favorites.filter((item) => item.at > after).length;
+  return results.reduce((total, result) => total + (result.count ?? 0), newFavorites);
 }

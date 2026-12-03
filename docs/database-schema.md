@@ -82,10 +82,23 @@ One row per dish served on a Nutrislice menu on a date.
 
 - PK: `(user_id, dish_id)`.
 
+### `dish_favorites`
+
+Dishes you heart on a menu. On a day one of them is served, you get a notification, built from that day's menus when notifications load (no notifications table).
+
+| column     | type        | notes         |
+| ---------- | ----------- | ------------- |
+| user_id    | uuid        | FK `profiles` |
+| dish_id    | bigint      | FK `dishes`   |
+| created_at | timestamptz |               |
+
+- PK: `(user_id, dish_id)`.
+
 ### RLS
 
 - `dining_halls`, `nutrislice_menus`, `dishes`, `menu_items`: readable by everyone. Only the ingest job writes to them, using the service role key on the server, never the client.
 - `dish_alerts`: readable by everyone (Want to Try is public on profiles). A user can insert and delete only their own rows.
+- `dish_favorites`: private. A user can read, insert and delete only their own rows.
 
 ## Add + Rank (owner: Jonny)
 

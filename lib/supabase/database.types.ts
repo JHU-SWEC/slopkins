@@ -174,6 +174,39 @@ export type Database = {
         }
         Relationships: []
       }
+      dish_favorites: {
+        Row: {
+          created_at: string
+          dish_id: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          dish_id: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          dish_id?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dish_favorites_dish_id_fkey"
+            columns: ["dish_id"]
+            isOneToOne: false
+            referencedRelation: "dishes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dish_favorites_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dishes: {
         Row: {
           calories: number | null

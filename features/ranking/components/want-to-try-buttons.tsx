@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { removeSavedPlate } from "@/features/feed/actions";
-import { removeWantToTryAction, setWantToTryAction } from "../actions";
+import { removeFavoriteAction, removeWantToTryAction, setWantToTryAction } from "../actions";
 
 /** Bookmark outline, filled when saved. */
 function BookmarkIcon({ filled }: { filled: boolean }) {
@@ -89,6 +89,23 @@ export function RemoveWantToTry({ dishId, name }: { dishId: number; name: string
       disabled={pending}
       onClick={() => startTransition(async () => void (await removeWantToTryAction(dishId)))}
       aria-label={`Remove ${name} from want to try`}
+      title="Remove"
+      className={REMOVE_BUTTON}
+    >
+      <CloseIcon />
+    </button>
+  );
+}
+
+/** "Remove" (×) on the profile's Favorites list. */
+export function RemoveFavorite({ dishId, name }: { dishId: number; name: string }) {
+  const [pending, startTransition] = useTransition();
+  return (
+    <button
+      type="button"
+      disabled={pending}
+      onClick={() => startTransition(async () => void (await removeFavoriteAction(dishId)))}
+      aria-label={`Remove ${name} from favorites`}
       title="Remove"
       className={REMOVE_BUTTON}
     >

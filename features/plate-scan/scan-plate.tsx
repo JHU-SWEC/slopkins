@@ -2,7 +2,8 @@
 
 // "Scan plate" on today's menu: take or choose a photo of your plate, and get
 // up to 8 suggestion chips from this tab's menu. Nothing is selected without
-// a tap. Loaded with next/dynamic, so the menu page doesn't carry this code
+// a tap. Anything the scan missed can be searched and added from the same
+// menu right in the panel. Loaded with next/dynamic, so the menu page doesn't carry this code
 // (or the station vectors) until the button mounts; the model and worker load
 // only after a photo is chosen.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -57,6 +58,10 @@ export default function ScanPlate({
   const [result, setResult] = useState<Result | null>(null);
   const [usedPhoto, setUsedPhoto] = useState(false);
   const [again, setAgain] = useState(false);
+  // Dishes added by hand from the menu, shown as chips after the suggestions.
+  const [added, setAdded] = useState<number[]>([]);
+  const [adding, setAdding] = useState(false);
+  const [query, setQuery] = useState("");
   // Whether the model is already downloaded, for the button's size note.
   const [cached, setCached] = useState<boolean | null>(null);
 
@@ -76,6 +81,9 @@ export default function ScanPlate({
     thumb.current = null;
     setResult(null);
     setUsedPhoto(false);
+    setAdded([]);
+    setAdding(false);
+    setQuery("");
   }, []);
 
   /** Back to the Scan plate button: stops any scan, frees the model and the thumbnail. */
@@ -158,6 +166,22 @@ export default function ScanPlate({
       if (!(caught instanceof ScanError)) console.warn("[plate-scan]", caught);
       setStatus("error");
     }
+  }
+
+  // Every dish on this tab once (a dish can be listed at several stations).
+  const menuDishes = [...new Map(dishes.map((dish) => [dish.id, dish])).values()];
+  // Already a chip: suggested or added, so search doesn't offer it twice.
+  const shown = new Set([...(result?.chips.flatMap((chip) => chip.ids) ?? []), ...added]);
+  const search = query.trim().toLowerCase();
+  const matches = search
+    ? menuDishes.filter((dish) => !shown.has(dish.id) && dish.name.toLowerCase().includes(search)).slice(0, 6)
+    : [];
+  const addedDishes = added.flatMap((id) => menuDishes.filter((dish) => dish.id === id));
+
+  function addFromMenu(id: number) {
+    setAdded((prev) => [...prev, id]);
+    if (!isPicked([id])) onChip([id]);
+    setQuery("");
   }
 
   const photoButtons = (
@@ -269,7 +293,9 @@ export default function ScanPlate({
             <div className="min-w-0 flex-1">
               <p className="text-sm font-medium">Suggested from your photo</p>
               <p className="text-xs text-gray-500">
-                {result.chips.length ? "Tap what's on your plate." : "No suggestions. Pick your dishes below."}
+                {result.chips.length
+                  ? "Tap what's on your plate. Missing something? Add it from the menu."
+                  : "No suggestions. Add your dishes from the menu."}
               </p>
             </div>
           </div>
@@ -305,9 +331,64 @@ export default function ScanPlate({
                 </button>
               ),
             )}
+            {/* Added by hand: same chips, tap again to take it off your plate. */}
+            {addedDishes.map((dish) => (
+              <button
+                key={`added:${dish.id}`}
+                type="button"
+                aria-pressed={isPicked([dish.id])}
+                onClick={() => onChip([dish.id])}
+                className={`rounded-full px-3 py-1.5 text-left text-sm font-medium transition ${
+                  isPicked([dish.id])
+                    ? "bg-brand text-on-brand"
+                    : "border border-gray-200 text-gray-700 hover:bg-gray-50"
+                }`}
+              >
+                {isPicked([dish.id]) ? "✓ " : ""}
+                {dish.name}
+              </button>
+            ))}
           </div>
 
+          {(adding || result.chips.length === 0) && (
+            <div className="mt-3">
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search this menu"
+                aria-label="Search this menu for a dish to add"
+                autoFocus={adding}
+                className="w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm placeholder:text-gray-400 focus:border-brand focus:outline-none"
+              />
+              {search && (
+                <ul className="mt-2 flex flex-wrap gap-2">
+                  {matches.length === 0 ? (
+                    <li className="text-xs text-gray-500">No dishes on this menu match &ldquo;{query.trim()}&rdquo;.</li>
+                  ) : (
+                    matches.map((dish) => (
+                      <li key={dish.id}>
+                        <button
+                          type="button"
+                          onClick={() => addFromMenu(dish.id)}
+                          className="rounded-full border border-dashed border-gray-300 px-3 py-1.5 text-left text-sm font-medium text-gray-700 hover:bg-gray-50"
+                        >
+                          + {dish.name}
+                        </button>
+                      </li>
+                    ))
+                  )}
+                </ul>
+              )}
+            </div>
+          )}
+
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+            {!adding && result.chips.length > 0 && (
+              <button type="button" onClick={() => setAdding(true)} className="font-semibold text-brand">
+                Add from menu
+              </button>
+            )}
             <button
               type="button"
               disabled={usedPhoto}

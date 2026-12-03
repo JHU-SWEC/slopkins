@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Eatmap } from "@/features/ranking/components/eatmap";
 import { RankingsList } from "@/features/ranking/components/rankings-list";
+import Favorites from "@/features/ranking/components/Favorites";
 import WantToTry from "@/features/ranking/components/WantToTry";
 import { todayISO } from "@/lib/dates";
 import { ProfileTabs } from "./profile-tabs";
@@ -102,7 +103,8 @@ export function ProfileView({
               <h1 className="line-clamp-2 break-words text-xl font-bold leading-tight tracking-tight text-gray-900">{name}</h1>
               <p className="flex flex-wrap items-center gap-2 text-sm text-gray-500">
                 {profile.display_name && <span className="truncate">@{profile.username}</span>}
-                {!isOwner && viewer.followsMe && (
+                {/* Only once you follow back: until then the button says "Follow back". */}
+                {!isOwner && viewer.followsMe && viewer.iFollow && (
                   <span className="rounded-md bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-600">
                     Follows you
                   </span>
@@ -136,7 +138,7 @@ export function ProfileView({
 
       </section>
 
-      {/* ---------- 2. Tabs: Activity (posts by date), Rankings (your list, best first), Want to Try ---------- */}
+      {/* ---------- 2. Tabs: Activity (posts by date), Rankings (your list, best first), Want to Try, Favorites (yours only) ---------- */}
       <Suspense fallback={<TabsSkeleton />}>
         <ProfileTabsSection tabs={tabs} isOwner={isOwner} signedIn={isOwner || viewer.signedIn} />
       </Suspense>
@@ -153,7 +155,7 @@ async function ProfileTabsSection({
   isOwner: boolean;
   signedIn: boolean;
 }) {
-  const { posts, rankedPlates, wantToTry, savedPlates } = await tabs;
+  const { posts, rankedPlates, wantToTry, savedPlates, favorites } = await tabs;
   return (
     <ProfileTabs
       tabs={[
@@ -179,6 +181,10 @@ async function ProfileTabsSection({
           label: "Want to Try",
           panel: <WantToTry items={wantToTry} plates={savedPlates} isOwner={isOwner} />,
         },
+        // Private: only on your own profile.
+        ...(isOwner && favorites
+          ? [{ id: "favorites", label: "Favorites", panel: <Favorites favorites={favorites} /> }]
+          : []),
       ]}
     />
   );

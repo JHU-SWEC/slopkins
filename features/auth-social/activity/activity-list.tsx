@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Avatar } from "../profile/avatar";
 import { avatarSrc, shownName } from "../profile/shared";
 import { FollowButton } from "../social/follow-button";
-import type { ActivityItem } from "./queries";
+import type { ActivityItem, FavoriteOnMenuItem } from "./queries";
 import { timeAgo } from "./shared";
 
 // Two groups: New (since your last visit) and Earlier (everything else).
@@ -40,16 +40,16 @@ export function ActivityList({
   );
 }
 
+const ROW = "-mx-3 flex items-start gap-3 rounded-2xl px-3 py-3";
+const HIGHLIGHT = "bg-spirit-blue/15 dark:bg-spirit-blue/10";
+
 function Row({ item, highlighted, now }: { item: ActivityItem; highlighted: boolean; now: number }) {
+  if (item.kind === "favorite") return <FavoriteRow item={item} highlighted={highlighted} now={now} />;
   const name = shownName(item.person);
   const profileHref = `/u/${item.person.username}`;
 
   return (
-    <li
-      className={`-mx-3 flex items-start gap-3 rounded-2xl px-3 py-3 ${
-        highlighted ? "bg-spirit-blue/15 dark:bg-spirit-blue/10" : ""
-      }`}
-    >
+    <li className={`${ROW} ${highlighted ? HIGHLIGHT : ""}`}>
       <Link href={profileHref} className="shrink-0">
         <Avatar src={avatarSrc(item.person.avatar_url)} name={name} size={44} />
       </Link>
@@ -80,7 +80,39 @@ function Row({ item, highlighted, now }: { item: ActivityItem; highlighted: bool
   );
 }
 
-function Sentence({ item }: { item: ActivityItem }) {
+/** "Chicken Tenders, one of your favorites, is on today's menu at FFC (Lunch, Dinner)." */
+function FavoriteRow({ item, highlighted, now }: { item: FavoriteOnMenuItem; highlighted: boolean; now: number }) {
+  return (
+    <li className={`${ROW} ${highlighted ? HIGHLIGHT : ""}`}>
+      {/* A heart where the avatar would be: this one isn't from a person. */}
+      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-rose-50 text-rose-500 dark:bg-rose-500/15">
+        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5" fill="currentColor">
+          <path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.6 3.9 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.3 0 5.6 3.1 4.4 6.6-1.7 4.8-9.2 9.4-9.2 9.4z" />
+        </svg>
+      </span>
+      <div className="min-w-0 flex-1 text-sm leading-snug">
+        <p>
+          <span className="font-semibold">{item.dishName}</span>, one of your favorites, is on today&apos;s menu at{" "}
+          {item.places.map((place, i) => (
+            <span key={place.hall.slug}>
+              {i > 0 && (i === item.places.length - 1 ? " and " : ", ")}
+              <Link href={`/dining/${place.hall.slug}`} className="font-semibold hover:underline">
+                {place.hall.name}
+              </Link>{" "}
+              ({place.labels.join(", ")})
+            </span>
+          ))}
+          .{" "}
+          <time dateTime={item.at} className="whitespace-nowrap text-gray-400">
+            {timeAgo(item.at, now)}
+          </time>
+        </p>
+      </div>
+    </li>
+  );
+}
+
+function Sentence({ item }: { item: Exclude<ActivityItem, FavoriteOnMenuItem> }) {
   switch (item.kind) {
     case "follow":
       return <>started following you.</>;
