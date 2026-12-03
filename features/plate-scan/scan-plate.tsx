@@ -12,16 +12,19 @@ import { stationLabel } from "@/lib/halls";
 import type { MenuDish } from "@/lib/menu-parse";
 import { button } from "@/lib/ui";
 import { registerActiveScan } from "./active-scan";
-import { buildCandidates, dishCandidates } from "./candidates";
+import { buildCandidates, dishCandidates, unambiguousDishes } from "./candidates";
 import { createScanner, fetchEmbeddings, FIRST_DOWNLOAD_MB, isModelCached, rankStations, recordScan, requestPersist, setVectorConsent, type Scanner, type StationResults } from "./client";
 import { scaledSize } from "./crops";
+import { MODEL, TEXT_DTYPE, TEXT_VECTOR_CODEC } from "./model";
+import { PROMPT_VERSION } from "./prompts";
 import type { Meal } from "./names";
 import { DEFAULT_PRIOR_MAIN, type Chip } from "./score";
 import stationsFile from "./stations.json";
 
-const STATIONS = Object.fromEntries(
-  Object.entries(stationsFile.stations).map(([name, vector]) => [name, Float32Array.from(vector)]),
-);
+const STATIONS = stationsFile.model === MODEL && stationsFile.promptVersion === PROMPT_VERSION &&
+  stationsFile.textDtype === TEXT_DTYPE && stationsFile.vectorCodec === TEXT_VECTOR_CODEC
+  ? Object.fromEntries(Object.entries(stationsFile.stations).map(([name, vector]) => [name, Float32Array.from(vector)]))
+  : {};
 
 type Status = "idle" | "choosing" | "loading" | "processing" | "suggestions" | "error";
 
@@ -121,6 +124,7 @@ export default function ScanPlate({
   onScanStart,
   onScanReady,
   dishes,
+  ambiguousFoodIds,
   isPicked,
   onChip,
   onShowStation,
@@ -136,6 +140,7 @@ export default function ScanPlate({
   onScanStart: (id: string) => void;
   onScanReady: (id: string) => void;
   dishes: MenuDish[];
+  ambiguousFoodIds: number[];
   /** Whether any of these dishes is in the cart. */
   isPicked: (ids: number[]) => boolean;
   /** A dish chip was tapped: remove its dishes if picked, otherwise add the first. */
@@ -286,9 +291,11 @@ export default function ScanPlate({
         if (current()) setProgress({ loaded, total });
       });
       scanner.current = worker;
-      const ids = dishCandidates(dishes, meal).flatMap((candidate) => candidate.ids);
+      const eligible = unambiguousDishes(dishes, ambiguousFoodIds);
+      const ids = new Set(dishCandidates(eligible, meal).flatMap((candidate) => candidate.ids));
+      const expected = new Map(eligible.filter((dish) => ids.has(dish.id)).map((dish) => [dish.id, dish.name]));
       const [embeddings, bitmap] = await Promise.all([
-        step(STEPS.dishes, fetchEmbeddings(ids)),
+        step(STEPS.dishes, fetchEmbeddings(expected)),
         step(STEPS.photo, photoBitmap(file)),
         step(STEPS.model, worker.load()),
       ]);
@@ -301,7 +308,7 @@ export default function ScanPlate({
         );
       }
       setStatus("processing");
-      const groups = buildCandidates(dishes, meal, embeddings, STATIONS);
+      const groups = buildCandidates(eligible, meal, embeddings, STATIONS);
       const { chips, crops, timings } = await step(STEPS.analyze, worker.suggest(bitmap, groups, DEFAULT_PRIOR_MAIN));
       if (!current()) return;
       console.info("[plate-scan] timings (ms)", timings);
@@ -330,7 +337,7 @@ export default function ScanPlate({
         };
         const timeout = window.setTimeout(() => finish({ status: "timeout", items: {} }), 5000);
         cancelStations.current = () => finish({ status: "cancelled", items: {} });
-        void rankStations(dishes, chips, crops, embeddings, controller.signal).then((results) => {
+        void rankStations(eligible, chips, crops, controller.signal).then((results) => {
           if (!controller.signal.aborted) finish(results);
         }).catch(() => {
           if (!controller.signal.aborted) finish({ status: "failed", items: {} });

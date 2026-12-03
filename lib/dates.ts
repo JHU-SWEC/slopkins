@@ -39,6 +39,17 @@ export function menuDays(today = todayISO()) {
   return Array.from({ length: MENU_DAYS_BACK + 1 + MENU_DAYS_AHEAD }, (_, i) => addDays(today, i - MENU_DAYS_BACK));
 }
 
+/** The details route also allows the day that just fell out of the browse window. */
+export function menuDetailDays(today = todayISO()) {
+  const days = menuDays(today);
+  return [addDays(days[0], -1), ...days];
+}
+
+/** Include tomorrow's newest date before the Eastern midnight rollover. */
+export function menuSnapshotDays(today = todayISO()) {
+  return [...new Set([...menuDetailDays(today), ...menuDetailDays(addDays(today, 1))])];
+}
+
 /** The requested date if it's one of the browsable days, otherwise today. */
 export function pickMenuDate(requested: unknown, today = todayISO()) {
   return typeof requested === "string" && menuDays(today).includes(requested) ? requested : today;

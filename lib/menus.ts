@@ -1,11 +1,12 @@
-// A day's menu for a hall, from Nutrislice. Each menu's week is fetched once
-// and cached (see getWeek), since menus rarely change and Nutrislice is slow.
+// Read cached daily snapshots, with cached live Nutrislice weeks as fallback.
 // Server-only: Nutrislice doesn't allow browser requests (no CORS).
 import "server-only";
 import { cacheLife } from "next/cache";
-import { currentMeal, weekStart } from "@/lib/dates";
-import type { Hall, HallMenu } from "@/lib/halls";
+import { currentMeal, todayISO, weekStart } from "@/lib/dates";
+import { getHall, type Hall, type HallMenu } from "@/lib/halls";
 import { parseWeek, weekUrl, type DishDetails, type FullDish, type MenuDish, type NutrisliceWeek } from "@/lib/menu-parse";
+import { ambiguousIds, isSnapshotTabs, makeSnapshotTab, MENU_PAYLOAD_VERSION, readMenuWeek, staplesOf } from "@/lib/menu-snapshot";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export type { DishDetails, FullDish, MenuDish, Nutrition } from "@/lib/menu-parse";
 
@@ -20,6 +21,7 @@ export type MenuTab<Dish extends MenuDish = MenuDish> = {
    * stand out. Empty when nearly all of it never changes (Levering's kitchens).
    */
   staples: number[];
+  ambiguousFoodIds?: number[];
 };
 
 /**
@@ -27,35 +29,53 @@ export type MenuTab<Dish extends MenuDish = MenuDish> = {
  * Dishes include their label details; use listMenus for what the browser gets.
  */
 export async function getMenus(hall: Hall, date: string): Promise<MenuTab<FullDish>[]> {
-  return Promise.all(
-    hall.menus.map(async (menu) => {
-      // The whole week is one cached fetch, so finding staples costs nothing extra.
-      const week = await getWeek(hall.schoolSlug, menu.menuTypeSlug, weekStart(date));
-      const dishes = week[date] ?? [];
-      return {
-        label: menu.label,
-        meal: menu.meal,
-        menuTypeSlug: menu.menuTypeSlug,
-        dishes,
-        staples: staplesOf(week, dishes),
-      };
-    }),
-  );
+  if (process.env.MENU_SNAPSHOTS_ENABLED !== "1") return getLiveMenus(hall, date, false);
+
+  const snapshot = await getSnapshot(hall.slug, date, MENU_PAYLOAD_VERSION).catch((error: Error) => {
+    console.warn("[menus] snapshot unavailable", hall.slug, date, error.message);
+    return null;
+  });
+  if (!snapshot) return getLiveMenus(hall, date);
+  if (date !== todayISO() || Date.now() - snapshot.fetchedAt < 24 * 60 * 60_000) return snapshot.tabs;
+  return getLiveMenus(hall, date).catch((error: Error) => {
+    console.warn("[menus] retaining stale snapshot", hall.slug, date, error.message);
+    return snapshot.tabs;
+  });
 }
 
-/** Fewest days with food in a week before "every day" means anything. */
-const STAPLE_MIN_DAYS = 3;
-/** With fewer dishes than this left over, the staples are the menu itself (Levering's kitchens). */
-const MIN_DAILY_DISHES = 3;
+async function getSnapshot(hallSlug: Hall["slug"], date: string, version: number) {
+  "use cache";
+  cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
+  const { data, error } = await createAdminClient()
+    .from("menu_snapshots")
+    .select("tabs, fetched_at")
+    .eq("hall_slug", hallSlug)
+    .eq("service_date", date)
+    .eq("payload_version", version)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  const hall = getHall(hallSlug);
+  if (!data || !hall || !isSnapshotTabs(data.tabs, hall.menus)) throw new Error("No compatible daily menu");
+  const fetchedAt = Date.parse(data.fetched_at);
+  if (!Number.isFinite(fetchedAt)) throw new Error("Invalid snapshot timestamp");
+  if (date === todayISO() && Date.now() - fetchedAt > 6 * 60 * 60_000) {
+    console.warn("[menus] snapshot older than six hours", hallSlug, date, data.fetched_at);
+  }
+  return { tabs: data.tabs, fetchedAt };
+}
 
-/** The day's dishes that are served on every day of the week that has food. */
-function staplesOf(week: Record<string, MenuDish[]>, dishes: MenuDish[]): number[] {
-  const days = Object.values(week).filter((day) => day.length > 0);
-  if (days.length < STAPLE_MIN_DAYS || dishes.length === 0) return [];
-  const daySets = days.map((day) => new Set(day.map((dish) => dish.id)));
-  const ids = [...new Set(dishes.map((dish) => dish.id))];
-  const staples = ids.filter((id) => daySets.every((set) => set.has(id)));
-  return ids.length - staples.length < MIN_DAILY_DISHES ? [] : staples;
+async function getLiveMenus(hall: Hall, date: string, requireValid = true): Promise<MenuTab<FullDish>[]> {
+  const weeks = await Promise.all(hall.menus.map((menu) => getWeek(hall.schoolSlug, menu.menuTypeSlug, weekStart(date))));
+  const conflicts = ambiguousIds(weeks.flatMap((week) => week.observations?.[date] ?? []));
+  return hall.menus.map((menu, index) => {
+    const week = weeks[index];
+    if (week.observations && Object.hasOwn(week.observations, date)) {
+      return { ...makeSnapshotTab(menu, { dishes: week.dishes, observations: week.observations }, date), ambiguousFoodIds: conflicts };
+    }
+    if (requireValid) throw new Error(`Missing valid ${menu.menuTypeSlug} for ${date}`);
+    const dishes = week.dishes[date] ?? [];
+    return { label: menu.label, meal: menu.meal, menuTypeSlug: menu.menuTypeSlug, dishes, staples: staplesOf(week.dishes, dishes) };
+  });
 }
 
 /**
@@ -100,12 +120,17 @@ async function getWeek(
   schoolSlug: string,
   menuTypeSlug: string,
   sunday: string,
-): Promise<Record<string, FullDish[]>> {
+) {
   "use cache";
   // Refreshed in the background after an hour, in case the hall edits it.
   cacheLife("hours");
-  const res = await fetch(weekUrl(schoolSlug, menuTypeSlug, sunday));
+  const res = await fetch(weekUrl(schoolSlug, menuTypeSlug, sunday), { signal: AbortSignal.timeout(15_000) });
   if (!res.ok) throw new Error(`Nutrislice returned ${res.status} for ${menuTypeSlug}`);
-  const week = (await res.json()) as NutrisliceWeek;
-  return parseWeek(week);
+  const raw: unknown = await res.json();
+  try {
+    return readMenuWeek(raw, sunday, []);
+  } catch {
+    // Retain the pre-import reader for rollback. Strict fallback rejects this result.
+    return { dishes: parseWeek(raw as NutrisliceWeek), observations: null };
+  }
 }

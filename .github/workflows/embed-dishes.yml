@@ -1,21 +1,40 @@
-# Keeps dish_embeddings current for the plate scanner: embeds every FFC and
-# Nolan's dish on this week's and next week's menus (scripts/embed-dishes.ts).
-name: Embed dishes
+# Import menus independently of the text encoder, then fill missing vectors.
+name: Sync menus and embed dishes
 
 on:
   schedule:
     - cron: "15 */3 * * *" # every 3 hours
   workflow_dispatch:
 
-concurrency:
-  group: embed-dishes
-  cancel-in-progress: false
-
 permissions:
   contents: read
 
 jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    concurrency:
+      group: import-menu-snapshots
+      cancel-in-progress: false
+    env:
+      ONNXRUNTIME_NODE_INSTALL: skip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx tsx scripts/sync-menus.ts
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
   embed:
+    needs: import
+    if: ${{ !cancelled() }}
+    concurrency:
+      group: embed-dishes
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:

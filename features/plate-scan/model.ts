@@ -9,6 +9,10 @@ export const CLIP_REVISION = "6b7c523703ae26e39be4b03774966f8571c7f523";
 /** Stored with each embedding (dish_embeddings.model). */
 export const MODEL = `clip-vit-b32@${CLIP_REVISION.slice(0, 8)}`;
 
+/** Changing these incompatibly also requires a new prompt lookup version. */
+export const TEXT_DTYPE = "fp32";
+export const TEXT_VECTOR_CODEC = "int8-scale-base64-v1";
+
 /** Image encoder weights on the phone: "q4" (63.6 MB) or "q8" (89.1 MB). */
 export type VisionDtype = "q4" | "q8";
 export const VISION_DTYPE: VisionDtype = "q4";

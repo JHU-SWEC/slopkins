@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { dishCandidates } from "@/features/plate-scan/candidates";
+import { dishCandidates, unambiguousDishes } from "@/features/plate-scan/candidates";
 import type { ScanSummary } from "@/features/plate-scan/scan-plate";
 import { useMealPhoto } from "@/features/ranking/components/meal-photo-picker";
 import { saveDraft, type MealDishSource } from "@/features/ranking/draft";
@@ -198,8 +198,9 @@ export function MenuPicker({
   // stations (Nolan's weekend breakfast) has none.
   const scanMeal = canScan ? tab.meal : null;
   const scannable = useMemo(
-    () => scanMeal !== null && dishCandidates(tab.dishes, scanMeal).length > 0,
-    [scanMeal, tab.dishes],
+    () => scanMeal !== null && tab.ambiguousFoodIds !== undefined &&
+      dishCandidates(unambiguousDishes(tab.dishes, tab.ambiguousFoodIds), scanMeal).length > 0,
+    [scanMeal, tab.dishes, tab.ambiguousFoodIds],
   );
 
   const picks = [...plate.values()];
@@ -576,6 +577,7 @@ export function MenuPicker({
               if (attributableScan.current === id) confirmedScan.current = id;
             }}
             dishes={tab.dishes}
+            ambiguousFoodIds={tab.ambiguousFoodIds ?? []}
             isPicked={(ids) => ids.some((id) => plate.has(id))}
             onChip={toggleChip}
             onShowStation={(station) => {
