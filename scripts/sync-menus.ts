@@ -1,4 +1,5 @@
 import { appendFile } from "node:fs/promises";
+import { setTimeout as delay } from "node:timers/promises";
 import { addDays, menuSnapshotDays, todayISO, weekStart } from "@/lib/dates";
 import { halls, type Hall } from "@/lib/halls";
 import { weekUrl } from "@/lib/menu-parse";
@@ -16,6 +17,9 @@ async function main() {
   const notes: string[] = [];
   let requests = 0;
   let bytes = 0;
+  // The database serializes publication under a shared lock. Queue writes
+  // here so a second HTTP request doesn't spend its timeout waiting on us.
+  let publicationQueue: Promise<void> = Promise.resolve();
 
   async function publish(hall: Hall, sunday: string) {
     const fetchedAt = new Date().toISOString();
@@ -42,10 +46,20 @@ async function main() {
         })) : []),
       };
     });
-    const { error } = await client.rpc("publish_menu_week", {
+    const args = {
       p_hall: hall.slug, p_sunday: sunday, p_fetched_at: fetchedAt, p_version: MENU_PAYLOAD_VERSION, p_days: days,
+    };
+    const publication = publicationQueue.then(async () => {
+      let { error } = await client.rpc("publish_menu_week", args);
+      if (error?.code === "57014" || error?.code === "55P03") {
+        console.warn(`Retrying publication for ${hall.slug} week of ${sunday}: ${error.message}`);
+        await delay(1000);
+        ({ error } = await client.rpc("publish_menu_week", args));
+      }
+      if (error) throw new Error(error.message);
     });
-    if (error) throw new Error(error.message);
+    publicationQueue = publication.catch(() => {});
+    await publication;
   }
 
   await Promise.all(Array.from({ length: 2 }, async () => {
