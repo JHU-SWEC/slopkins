@@ -6,7 +6,7 @@
 // menu right in the panel. Loaded with next/dynamic, so the menu page doesn't carry this code
 // (or the station vectors) until the button mounts; the model and worker load
 // only after a photo is chosen.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { stationLabel } from "@/lib/halls";
 import type { MenuDish } from "@/lib/menu-parse";
 import { button } from "@/lib/ui";
@@ -145,6 +145,9 @@ export default function ScanPlate({
   const [vectorMessage, setVectorMessage] = useState("");
   const [stationResults, setStationResults] = useState<StationResults>({ status: "none", items: {} });
   const [openStation, setOpenStation] = useState<string | null>(null);
+  const stationPanelId = useId();
+  const stationPanel = useRef<HTMLElement>(null);
+  const stationItems = openStation ? stationResults.items[openStation] ?? [] : [];
   const recording = useRef<ReturnType<typeof recordScan> | null>(null);
   const cancelStations = useRef<(() => void) | null>(null);
   const [usedPhoto, setUsedPhoto] = useState(false);
@@ -373,13 +376,14 @@ export default function ScanPlate({
 
   function showStation(chip: Chip) {
     if (!chip.station) return;
-    recording.current?.event("open", chip);
-    if (stationResults.status === "loading" || stationResults.items[chip.station]?.length) {
-      setOpenStation(chip.station);
-    } else {
-      onShowStation(chip.station);
-    }
+    const opening = chip.station !== openStation;
+    if (opening) recording.current?.event("open", chip);
+    setOpenStation(opening ? chip.station : null);
   }
+
+  useEffect(() => {
+    if (openStation) stationPanel.current?.scrollIntoView({ block: "nearest" });
+  }, [openStation]);
 
   async function removeVectors() {
     setShareVectors(false);
@@ -491,7 +495,7 @@ export default function ScanPlate({
             <div className="min-w-0 flex-1">
               <p className="font-serif text-[1.09rem] leading-tight">From your photo</p>
               <p className="mt-0.5 text-[13px] text-gray-500">
-                {result.chips.length ? "Tap what's on your plate." : "No suggestions. Pick your dishes from the menu."}
+                {result.chips.length ? "Tap a dish to add it, or open a station to see its items." : "No suggestions. Pick your dishes from the menu."}
               </p>
             </div>
           </div>
@@ -503,11 +507,45 @@ export default function ScanPlate({
                   <button
                     type="button"
                     aria-expanded={openStation === chip.station}
+                    aria-controls={openStation === chip.station ? stationPanelId : undefined}
                     onClick={() => showStation(chip)}
-                    className={`${ROW} justify-between text-gray-500`}
+                    className={`${ROW} justify-between rounded-lg transition-colors ${openStation === chip.station ? "bg-brand/10 text-brand" : "text-gray-500 hover:bg-brand/5"}`}
                   >
-                    Something from {stationLabel(chip.label, meal)} <span aria-hidden="true">›</span>
+                    Something from {stationLabel(chip.label, meal)}
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.75"
+                      className={`size-4 shrink-0 motion-safe:transition-transform ${openStation === chip.station ? "rotate-180" : ""}`}
+                    >
+                      <path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
                   </button>
+                  {openStation && openStation === chip.station && (
+                    <section ref={stationPanel} id={stationPanelId} aria-labelledby={`${stationPanelId}-heading`} className="mt-3 rounded-xl border border-brand/25 bg-brand/5 p-3">
+                      <h3 id={`${stationPanelId}-heading`} className="text-sm font-semibold">{stationLabel(openStation, meal)}</h3>
+                      <p role="status" className="mt-1 text-sm text-gray-600 dark:text-gray-300">
+                        {stationResults.status === "loading" ? "Finding items from your photo…" : stationItems.length ? "Tap an item to add or remove it." : "No suggestions for this station. Browse its full menu below."}
+                      </p>
+                      {stationItems.length > 0 && (
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {stationItems.map((item) => {
+                            const picked = isPicked(item.ids);
+                            return (
+                              <button key={item.ids[0]} type="button" aria-pressed={picked} className={`${button(picked ? "primary" : "secondary", { size: "sm" })} min-h-10`} onClick={() => toggleSuggestion(item, openStation)}>
+                                <span aria-hidden="true">{picked ? "✓ " : "+ "}</span>{item.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                      <button type="button" className="mt-2 min-h-10 text-left text-sm font-semibold text-brand underline underline-offset-2" onClick={() => onShowStation(openStation)}>
+                        Browse all {stationLabel(openStation, meal)} items
+                      </button>
+                    </section>
+                  )}
                 </li>
               ) : (
                 <li key={`dish:${chip.ids[0]}`}>
@@ -533,26 +571,6 @@ export default function ScanPlate({
               </li>
             ))}
           </ul>
-
-          {openStation && (
-            <div className="mt-3 flex flex-wrap gap-2" aria-label={openStation}>
-              {stationResults.status === "loading" && <p role="status" className="text-sm">Finding likely items…</p>}
-              {stationResults.items[openStation]?.map((item) => (
-                <button
-                  key={item.ids[0]}
-                  type="button"
-                  aria-pressed={isPicked(item.ids)}
-                  className={button(isPicked(item.ids) ? "primary" : "secondary", { size: "sm" })}
-                  onClick={() => toggleSuggestion(item, openStation)}
-                >
-                  {item.label}
-                </button>
-              ))}
-              <button type="button" className="text-sm font-semibold text-brand" onClick={() => onShowStation(openStation)}>
-                All {openStation} items
-              </button>
-            </div>
-          )}
 
           {(adding || result.chips.length === 0) && (
             <div className="mt-3">

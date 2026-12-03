@@ -100,7 +100,14 @@ export function MenuPicker({
   const confirmedScan = useRef<string | null>(null);
   const [scanOpen, setScanOpen] = useState(false);
   const [showStaples, setShowStaples] = useState(false);
-  const [query, setQuery] = useState("");
+  const [query, setSearchQuery] = useState("");
+  const [stationFilter, setStationFilter] = useState<string | null>(null);
+  const menuResults = useRef<HTMLDivElement>(null);
+
+  function setQuery(value: string) {
+    setStationFilter(null);
+    setSearchQuery(value);
+  }
   const [searching, setSearching] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>("menu");
   const [basis, setBasis] = useState<Basis>("serving");
@@ -197,8 +204,8 @@ export function MenuPicker({
   }
 
   const sections = useMemo(
-    () => buildSections(tab, scores, query, activeSort, basis, dayWord),
-    [tab, scores, query, activeSort, basis, dayWord],
+    () => buildSections(tab, scores, query, activeSort, basis, dayWord, stationFilter),
+    [tab, scores, query, activeSort, basis, dayWord, stationFilter],
   );
   const sort = SORTS.find((s) => s.key === activeSort)!;
   const staples = useMemo(() => new Set(tab.staples), [tab.staples]);
@@ -438,8 +445,10 @@ export function MenuPicker({
             isPicked={(ids) => ids.some((id) => plate.has(id))}
             onChip={toggleChip}
             onShowStation={(station) => {
-              setQuery(station);
+              setStationFilter(station);
+              setSearchQuery(stationLabel(station, tab.meal));
               setSearching(true);
+              requestAnimationFrame(() => menuResults.current?.scrollIntoView({ block: "start" }));
             }}
             onUsePhoto={photo.pick}
             onClose={() => setScanOpen(false)}
@@ -447,6 +456,7 @@ export function MenuPicker({
         </div>
       )}
 
+      <div ref={menuResults} className="scroll-mt-24" />
       {tab.dishes.length === 0 && (
         <p className="mt-10 font-serif text-xl text-gray-400">
           Nothing posted for {tab.label.toLowerCase()} {canLog ? "today" : `on ${dayWord}`}.
@@ -655,11 +665,14 @@ function buildSections(
   basis: Basis,
   /** "today", or the weekday being browsed. */
   dayWord: string,
+  stationFilter: string | null,
 ): Sections {
   const search = query.trim().toLowerCase();
   const staples = new Set(tab.staples);
-  const unique = [...new Map(tab.dishes.map((dish) => [dish.id, dish])).values()].filter(
+  const candidates = stationFilter ? tab.dishes.filter((dish) => dish.station === stationFilter) : tab.dishes;
+  const unique = [...new Map(candidates.map((dish) => [dish.id, dish])).values()].filter(
     (dish) =>
+      stationFilter !== null ||
       !search ||
       dish.name.toLowerCase().includes(search) ||
       dish.station.toLowerCase().includes(search) ||
