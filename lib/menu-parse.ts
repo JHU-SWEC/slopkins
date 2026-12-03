@@ -84,7 +84,7 @@ export function parseWeek(week: NutrisliceWeek): Record<string, FullDish[]> {
 }
 
 function isHeader(item: NutrisliceItem) {
-  return Boolean(item.is_station_header || item.is_section_title || (!item.food && item.text));
+  return !item.food && Boolean(item.is_station_header || item.is_section_title || item.text);
 }
 
 function toDishes(items: NutrisliceItem[]) {

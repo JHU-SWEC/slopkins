@@ -169,6 +169,7 @@ export type Database = {
       }
       dish_embeddings: {
         Row: {
+          vector_key: string | null
           embedding: string
           model: string
           name: string
@@ -178,6 +179,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          vector_key?: string | null
           embedding: string
           model: string
           name: string
@@ -187,6 +189,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          vector_key?: string | null
           embedding?: string
           model?: string
           name?: string
@@ -196,6 +199,26 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      dish_embedding_vectors: {
+        Row: { vector_key: string; embedding: string; scale: number; created_at: string }
+        Insert: { vector_key: string; embedding: string; scale: number; created_at?: string }
+        Update: { vector_key?: string; embedding?: string; scale?: number; created_at?: string }
+        Relationships: []
+      }
+      menu_snapshots: {
+        Row: { hall_slug: string; service_date: string; payload_version: number; source_week: string; fetched_at: string; tabs: Json }
+        Insert: { hall_slug: string; service_date: string; payload_version: number; source_week: string; fetched_at: string; tabs: Json }
+        Update: { hall_slug?: string; service_date?: string; payload_version?: number; source_week?: string; fetched_at?: string; tabs?: Json }
+        Relationships: [
+          {
+            foreignKeyName: "menu_snapshots_hall_slug_fkey"
+            columns: ["hall_slug"]
+            isOneToOne: false
+            referencedRelation: "dining_halls"
+            referencedColumns: ["slug"]
+          },
+        ]
       }
       dish_favorites: {
         Row: {
@@ -901,6 +924,22 @@ export type Database = {
       }
     }
     Functions: {
+      publish_menu_week: {
+        Args: { p_hall: string; p_sunday: string; p_fetched_at: string; p_version: number; p_days: Json }
+        Returns: undefined
+      }
+      reconcile_menu_snapshots: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      menu_embedding_targets: {
+        Args: { p_model: string; p_prompt_version: number }
+        Returns: { food_id: number; name: string; vector_key: string }[]
+      }
+      write_menu_embeddings: {
+        Args: { p_vectors: Json; p_lookups: Json }
+        Returns: number
+      }
       add_plate_scan_event: {
         Args: { p_action: string; p_item: Json; p_scan: string; p_sequence: number }
         Returns: undefined

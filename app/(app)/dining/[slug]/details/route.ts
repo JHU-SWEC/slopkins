@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { addDays, menuDays, todayISO } from "@/lib/dates";
+import { menuDetailDays } from "@/lib/dates";
 import { getHall } from "@/lib/halls";
 import { getDishDetails } from "@/lib/menus";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
@@ -18,8 +18,7 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/dinin
   // Only days a menu page can show (plus the day that just fell off the start,
   // for a page left open past midnight), so nobody can make the server fetch
   // arbitrary weeks.
-  const today = todayISO();
-  const days = [addDays(menuDays(today)[0], -1), ...menuDays(today)];
+  const days = menuDetailDays();
   if (!hall || !days.includes(date) || !Number.isInteger(foodId)) {
     return NextResponse.json({ error: "Bad request" }, { status: 400 });
   }

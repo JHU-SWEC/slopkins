@@ -28,6 +28,18 @@ export type Member = Candidate & { vector: Float32Array };
 /** Lookalike candidates; a station is always a group of one. */
 export type Group = Member[];
 
+/** Filter before grouping, since looking up an ID alone loses conflicting names. */
+export function unambiguousDishes(dishes: MenuDish[], observedConflicts: readonly number[]) {
+  const blocked = new Set(observedConflicts);
+  const names = new Map<number, string>();
+  for (const dish of dishes) {
+    const previous = names.get(dish.id);
+    if (previous !== undefined && previous !== dish.name) blocked.add(dish.id);
+    names.set(dish.id, dish.name);
+  }
+  return dishes.filter((dish) => !blocked.has(dish.id));
+}
+
 /** Dish candidates only (no stations, no vectors). Empty means Scan plate is hidden. */
 export function dishCandidates(dishes: MenuDish[], meal: Meal): DishCandidate[] {
   const byKey = new Map<string, DishCandidate>();

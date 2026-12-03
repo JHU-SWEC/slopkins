@@ -47,7 +47,7 @@ async function HallMenu({
   if (!hall) notFound();
 
   // Render per request so "today" is always current. The menu itself comes
-  // from the weekly cache, so this stays fast.
+  // from the shared menu cache, so this stays fast.
   await connection();
   const today = todayISO();
   const date = pickMenuDate((await searchParams).date, today);
