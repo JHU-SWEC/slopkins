@@ -1,9 +1,10 @@
 "use client";
 
-// "Scan plate" on today's menu: take or choose a photo of your plate, and get
-// up to 8 suggestion chips from this tab's menu. Nothing is selected without
-// a tap. Anything the scan missed can be searched and added from the same
-// menu right in the panel. Loaded with next/dynamic, so the menu page doesn't carry this code
+// "Scan your plate" on today's menu: take or choose a photo of your plate, and
+// get up to 8 suggestions from this tab's menu. Nothing is selected without a
+// tap. Anything the scan missed can be searched and added from the same menu
+// right here. The menu page shows this in a sheet that can be minimized
+// (see ScanSummary) so the menu stays usable alongside a scan. Loaded with next/dynamic, so the menu page doesn't carry this code
 // (or the station vectors) until the button mounts; the model and worker load
 // only after a photo is chosen.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
@@ -23,6 +24,18 @@ const STATIONS = Object.fromEntries(
 );
 
 type Status = "idle" | "choosing" | "loading" | "processing" | "suggestions" | "error";
+
+/**
+ * What the menu page needs to show a minimized scan. keep: there's a running
+ * scan or suggestions worth coming back to, so dismissing minimizes instead
+ * of ending the scan.
+ */
+export type ScanSummary = {
+  keep: boolean;
+  status: Status;
+  thumb: string | null;
+  count: number;
+};
 type Result = { chips: Chip[]; photo: File; thumb: string };
 
 // A failed scan: what to tell the user, plus the exact cause (which step,
@@ -90,7 +103,7 @@ function explain(label: string, raw: string) {
   if (label === STEPS.photo) return "Couldn't open that photo. Try another photo, or a JPEG or PNG.";
   if (label === STEPS.dishes) return "Couldn't load this menu's dish data. Check your connection and try again.";
   if (label === STEPS.model) return "Couldn't load the scanner. Check your connection (it's a big download the first time) and try again.";
-  return "Couldn't scan that photo. Try again or pick your dishes below.";
+  return "Couldn't scan that photo. Try again or pick your dishes from the menu.";
 }
 
 const STEPS = {
@@ -112,7 +125,9 @@ export default function ScanPlate({
   onChip,
   onShowStation,
   onUsePhoto,
+  onDismiss,
   onClose,
+  onSummary,
 }: {
   hallSlug: string;
   meal: Meal;
@@ -125,12 +140,16 @@ export default function ScanPlate({
   isPicked: (ids: number[]) => boolean;
   /** A dish chip was tapped: remove its dishes if picked, otherwise add the first. */
   onChip: (ids: number[], station?: string) => void;
-  /** A build-your-own station chip was tapped: filter the menu to it. */
+  /** "Browse all … items" was tapped: show the station in the menu. */
   onShowStation: (station: string) => void;
   /** Use the scanned photo as the meal photo (uploads it). */
   onUsePhoto: (file: File) => void;
-  /** The panel's × was tapped: the menu hides the scanner. */
+  /** The × or minimize button: the menu page minimizes or ends the scan (see ScanSummary.keep). */
+  onDismiss: () => void;
+  /** Cancel or Clear scan: the scan is over and the menu page removes the scanner. */
   onClose: () => void;
+  /** Called whenever the summary changes. */
+  onSummary: (summary: ScanSummary) => void;
 }) {
   // Starts on the reload message if the last scan was cut off (see RUNNING_KEY).
   const [failure, setFailure] = useState<Failure | null>(reloadedMidScan);
@@ -158,6 +177,13 @@ export default function ScanPlate({
   const [query, setQuery] = useState("");
   // Whether the model is already downloaded, for the button's size note.
   const [cached, setCached] = useState<boolean | null>(null);
+
+  const keep = status === "loading" || status === "processing" || status === "suggestions";
+  const thumbUrl = result?.thumb ?? null;
+  const count = result?.chips.length ?? 0;
+  useEffect(() => {
+    onSummary({ keep, status, thumb: thumbUrl, count });
+  }, [keep, status, thumbUrl, count, onSummary]);
 
   useEffect(() => {
     isModelCached().then(setCached);
@@ -202,7 +228,7 @@ export default function ScanPlate({
     setStatus("idle");
   }, [dropResult]);
 
-  /** The ×: stops any scan and hides the scanner. */
+  /** Cancel or Clear scan: stops any scan and removes the scanner. */
   function close() {
     reset();
     onClose();
@@ -270,7 +296,7 @@ export default function ScanPlate({
       if (embeddings.size === 0) {
         bitmap.close();
         throw new ScanError(
-          "Scanning isn't ready for this menu yet. Pick your dishes below.",
+          "Scanning isn't ready for this menu yet. Pick your dishes from the menu.",
           "No dish data stored for this menu yet",
         );
       }
@@ -424,7 +450,7 @@ export default function ScanPlate({
   );
 
   return (
-    <div className="mt-4">
+    <div>
       {/* Always mounted, so a tap on a button reaches them as a user gesture. */}
       <input ref={library} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden onChange={onFile} />
       <input
@@ -440,7 +466,7 @@ export default function ScanPlate({
 
       {/* The camera button opens straight to the photo choice. */}
       {(status === "idle" || status === "choosing") && (
-        <Panel onClose={close}>
+        <Panel onClose={onDismiss}>
           <p className="font-serif text-[1.18rem] leading-tight">Scan your plate</p>
           <p className="mt-1.5 text-[13px] leading-relaxed text-gray-500">
             We&apos;ll suggest dishes from this menu. Nothing is added until you tap it.
@@ -453,7 +479,7 @@ export default function ScanPlate({
       )}
 
       {(status === "loading" || status === "processing") && (
-        <Panel onClose={close} closeLabel="Cancel scan">
+        <Panel onClose={onDismiss} minimize closeLabel="Minimize (the scan keeps going)">
           <div className="flex items-center gap-3">
             <span className="size-5 shrink-0 animate-spin rounded-full border-2 border-gray-300 border-t-foreground" />
             <div>
@@ -474,8 +500,8 @@ export default function ScanPlate({
       )}
 
       {status === "error" && (
-        <Panel onClose={close}>
-          <p className="text-[15px] text-gray-700">{failure?.message ?? "Couldn't scan that photo. Try again or pick your dishes below."}</p>
+        <Panel onClose={onDismiss}>
+          <p className="text-[15px] text-gray-700">{failure?.message ?? "Couldn't scan that photo. Try again or pick your dishes from the menu."}</p>
           {failure?.detail && (
             // The exact cause, for bug reports: selectable, small and quiet.
             <p className="mt-1 select-all break-words font-mono text-[11px] text-gray-400">{failure.detail}</p>
@@ -487,7 +513,7 @@ export default function ScanPlate({
       )}
 
       {status === "suggestions" && result && (
-        <Panel onClose={close} closeLabel="Close suggestions">
+        <Panel onClose={onDismiss} minimize closeLabel="Minimize suggestions">
           <div className="flex items-center gap-3">
             {/* A local blob: URL, so a plain img rather than next/image. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -511,7 +537,10 @@ export default function ScanPlate({
                     onClick={() => showStation(chip)}
                     className={`${ROW} justify-between rounded-lg transition-colors ${openStation === chip.station ? "bg-brand/10 text-brand" : "text-gray-500 hover:bg-brand/5"}`}
                   >
-                    Something from {stationLabel(chip.label, meal)}
+                    <span className="min-w-0 flex-1">Something from {stationLabel(chip.label, meal)}</span>
+                    <span aria-hidden="true" className="hidden shrink-0 text-sm font-medium md:inline">
+                      {openStation === chip.station ? "Hide items" : "Show items"}
+                    </span>
                     <svg
                       aria-hidden="true"
                       viewBox="0 0 16 16"
@@ -527,7 +556,7 @@ export default function ScanPlate({
                     <section ref={stationPanel} id={stationPanelId} aria-labelledby={`${stationPanelId}-heading`} className="mt-3 rounded-xl border border-brand/25 bg-brand/5 p-3">
                       <h3 id={`${stationPanelId}-heading`} className="text-sm font-semibold">{stationLabel(openStation, meal)}</h3>
                       <p role="status" className="mt-1 text-sm text-gray-600 dark:text-gray-300">
-                        {stationResults.status === "loading" ? "Finding items from your photo…" : stationItems.length ? "Tap an item to add or remove it." : "No suggestions for this station. Browse its full menu below."}
+                        {stationResults.status === "loading" ? "Finding items from your photo…" : stationItems.length ? "Tap an item to add or remove it." : "No suggestions for this station. Browse all its items instead."}
                       </p>
                       {stationItems.length > 0 && (
                         <div className="mt-2 flex flex-wrap gap-2">
@@ -627,6 +656,9 @@ export default function ScanPlate({
                 Scan again
               </button>
             )}
+            <button type="button" onClick={close} className={LINK}>
+              Clear scan
+            </button>
           </div>
           {again && (
             <>
@@ -641,25 +673,31 @@ export default function ScanPlate({
   );
 }
 
+/**
+ * One state of the scanner, with its top-right button: a chevron when
+ * dismissing only minimizes (the scan is kept), an × when it ends it.
+ */
 function Panel({
   children,
   onClose,
-  closeLabel = "Close",
+  minimize = false,
+  closeLabel = minimize ? "Minimize" : "Close",
 }: {
   children: React.ReactNode;
   onClose: () => void;
+  minimize?: boolean;
   closeLabel?: string;
 }) {
   return (
-    <div className="relative rounded-[18px] bg-panel p-[18px] pr-12">
+    <div className="relative pr-10">
       <button
         type="button"
         onClick={onClose}
         aria-label={closeLabel}
-        className="absolute right-1.5 top-1.5 grid size-10 place-items-center text-gray-500 hover:text-foreground"
+        className="absolute -right-2 -top-2 grid size-10 place-items-center rounded-full text-gray-500 hover:bg-gray-100 hover:text-foreground"
       >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" aria-hidden="true" className="size-4">
-          <path d="M6 6l12 12M18 6 6 18" />
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
+          {minimize ? <path d="m6 9 6 6 6-6" /> : <path d="M6 6l12 12M18 6 6 18" />}
         </svg>
       </button>
       {children}
