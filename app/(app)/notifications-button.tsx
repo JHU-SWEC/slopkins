@@ -26,7 +26,7 @@ export function NotificationsLink({ active = false }: { active?: boolean }) {
       data-tour="tab-activity"
       aria-label={notificationsLabel(count)}
       aria-current={active ? "page" : undefined}
-      className={`group fixed right-[100px] top-3 z-50 grid h-9 w-9 place-items-center rounded-full bg-background transition hover:bg-gray-100 md:hidden ${
+      className={`group fixed right-[100px] top-3 z-50 grid h-9 w-9 place-items-center rounded-full border border-gray-200 bg-white shadow-sm transition hover:bg-gray-100 md:hidden ${
         active ? "text-heritage-blue dark:text-white" : "text-gray-600"
       }`}
     >

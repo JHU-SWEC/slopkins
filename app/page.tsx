@@ -2,22 +2,26 @@ import Link from "next/link";
 import { GoogleSignInButton } from "@/features/auth-social/google-sign-in-button";
 import { Logo } from "./(app)/logo";
 
-// The front door (and /login): the logo, one line, sign in. Nothing else.
+// Sign-in screen. Lucas and Amy own the real sign-in.
 export default function SignIn() {
   return (
-    <div className="flex min-h-dvh items-center bg-background text-foreground">
-      <main className="mx-auto w-full max-w-xs px-6 py-12 text-center">
+    <div className="flex min-h-dvh items-center bg-white text-heritage-blue dark:text-white">
+      <main className="mx-auto w-full max-w-sm px-4 py-12 text-center">
+        {/* The big stacked logo: the first thing anyone sees. */}
         <h1>
-          <Logo className="mx-auto h-24" />
-          <span className="sr-only">Slopkins</span>
+          <Logo className="mx-auto h-36" />
         </h1>
-        <p className="mt-5 text-[15px] text-gray-500">Rank the food at Hopkins dining halls.</p>
+        <p className="mt-6 text-gray-500">Rank the slop. Find the good stuff.</p>
 
         <div className="mt-10">
           <GoogleSignInButton />
         </div>
-        <Link href="/dining" className="mt-5 inline-block text-[15px] text-gray-500 transition hover:text-foreground">
-          Just browse the menus
+        {/* Same shape as the Google button, but quieter: sign-in stays the main action. */}
+        <Link
+          href="/dining"
+          className="mt-3 flex w-full items-center justify-center rounded-xl bg-gray-100 py-3 font-semibold text-gray-600 transition hover:bg-gray-200 dark:bg-gray-50 dark:hover:bg-gray-100"
+        >
+          Browse today&apos;s menus
         </Link>
       </main>
     </div>

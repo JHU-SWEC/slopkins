@@ -81,10 +81,8 @@ export function BottomNav() {
 }
 
 // Shared look for every sidebar row (tabs and the two buttons at the bottom).
-const ROW =
-  "flex h-full items-center justify-center transition md:h-12 md:w-full md:justify-start md:gap-4 md:rounded-xl md:px-3 md:hover:bg-gray-100";
-const LABEL =
-  "hidden whitespace-nowrap text-[15px] opacity-0 transition-opacity duration-200 md:inline md:group-hover/nav:opacity-100 md:group-has-[:focus-visible]/nav:opacity-100";
+const ROW = "flex h-full items-center justify-center transition md:h-12 md:w-full md:justify-start md:gap-4 md:rounded-xl md:px-3 md:hover:bg-gray-100";
+const LABEL = "hidden whitespace-nowrap opacity-0 transition-opacity duration-200 md:inline md:group-hover/nav:opacity-100 md:group-has-[:focus-visible]/nav:opacity-100";
 
 function Icon({ children }: { children: React.ReactNode }) {
   return (
@@ -92,7 +90,7 @@ function Icon({ children }: { children: React.ReactNode }) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.5}
+      strokeWidth={2}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -103,17 +101,15 @@ function Icon({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** The current tab: a small ink dot under its icon (the icon itself turns ink too). */
-function ActiveDot() {
-  return <span aria-hidden="true" className="absolute -bottom-2 left-1/2 size-1 -translate-x-1/2 rounded-full bg-current" />;
-}
-
 // Rendered without an active tab while the pathname is unknown.
 // Phones: a bar of icons along the bottom (the bell, tutorial, and settings
-// buttons float in the top right). Laptops (md and up): a slim column of
-// icons down the left edge that widens on hover to show each name. It slides
-// over the page rather than pushing it, and only the button groups catch the
-// pointer, so it closes as soon as you move off. Keyboard focus holds it open.
+// buttons float in the top right). Laptops (md and up): everything is in a
+// slim column down the left edge with no bar behind it, that widens on hover
+// to show each name, like Instagram. It slides over the page rather than
+// pushing it. Only the button groups (tabs, logo, tutorial and settings)
+// catch the pointer, not the empty column between them, so the sidebar opens
+// when you reach a button and closes as soon as you move off. Mouse clicks
+// don't hold it open; keyboard focus does.
 export function NavLinks({ pathname }: { pathname?: string }) {
   // Laptops: the bell opens a slide-out panel instead of the /activity page.
   // Remembering the page it opened on closes it when you go somewhere else.
@@ -129,7 +125,7 @@ export function NavLinks({ pathname }: { pathname?: string }) {
       data-tour="tabs"
       // The notifications panel replaces the sidebar while it's open (laptops only;
       // phones never open it). Closing the panel brings the sidebar back.
-      className={`group/nav fixed inset-x-0 bottom-0 z-40 h-16 border-t border-gray-200 bg-background md:pointer-events-none md:inset-x-auto md:inset-y-0 md:left-0 md:flex md:h-auto md:w-[72px] md:flex-col md:justify-center md:overflow-hidden md:border-t-0 md:bg-transparent! md:transition-[width] md:duration-200 md:hover:w-52 md:has-[:focus-visible]:w-52 ${
+      className={`group/nav fixed inset-x-0 bottom-0 z-40 h-16 border-t border-gray-200 bg-white md:pointer-events-none md:inset-x-auto md:inset-y-0 md:left-0 md:flex md:h-auto md:w-[72px] md:flex-col md:justify-center md:overflow-hidden md:border-t-0 md:bg-transparent! md:transition-[width] md:duration-200 md:hover:w-52 md:has-[:focus-visible]:w-52 ${
         panelOpen ? "md:hidden" : ""
       }`}
     >
@@ -147,15 +143,14 @@ export function NavLinks({ pathname }: { pathname?: string }) {
                   aria-label={notificationsLabel(newCount)}
                   aria-expanded={panelOpen}
                   className={`${ROW} cursor-pointer ${
-                    active ? "text-foreground" : "text-gray-400 hover:text-gray-600 md:hover:text-gray-700"
+                    active ? "text-heritage-blue dark:text-white" : "text-gray-400 hover:text-gray-600 md:text-gray-600 md:hover:text-gray-900"
                   }`}
                 >
                   <span className="relative">
                     <Icon>{tab.icon}</Icon>
                     <NewActivityBadge count={newCount} className="-right-2 -top-1.5" />
-                    {active && <ActiveDot />}
                   </span>
-                  <span aria-hidden="true" className={`${LABEL} ${active ? "font-medium" : ""}`}>
+                  <span aria-hidden="true" className={`${LABEL} ${active ? "font-semibold" : ""}`}>
                     {tab.label}
                   </span>
                 </button>
@@ -170,15 +165,12 @@ export function NavLinks({ pathname }: { pathname?: string }) {
                 aria-label={tab.label}
                 aria-current={active ? "page" : undefined}
                 className={`${ROW} ${
-                  active ? "text-foreground" : "text-gray-400 hover:text-gray-600 md:hover:text-gray-700"
+                  active ? "text-heritage-blue dark:text-white" : "text-gray-400 hover:text-gray-600 md:text-gray-600 md:hover:text-gray-900"
                 }`}
               >
-                <span className="relative">
-                  <Icon>{tab.icon}</Icon>
-                  {active && <ActiveDot />}
-                </span>
+                <Icon>{tab.icon}</Icon>
                 {/* Laptop only: fades in as the sidebar widens. */}
-                <span aria-hidden="true" className={`${LABEL} ${active ? "font-medium" : ""}`}>
+                <span aria-hidden="true" className={`${LABEL} ${active ? "font-semibold" : ""}`}>
                   {tab.label}
                 </span>
               </Link>
@@ -199,7 +191,7 @@ export function NavLinks({ pathname }: { pathname?: string }) {
 
       {/* Laptop only: tutorial and settings, at the bottom like Instagram's "More". */}
       <div className="pointer-events-auto absolute inset-x-3 bottom-6 hidden flex-col gap-1 md:flex">
-        <button type="button" onClick={startTour} aria-label="How Slopkins works" className={`${ROW} cursor-pointer text-gray-400 hover:text-gray-700`}>
+        <button type="button" onClick={startTour} aria-label="How Slopkins works" className={`${ROW} cursor-pointer text-gray-600 hover:text-gray-900`}>
           <Icon>
             {/* Question mark in a circle. */}
             <circle cx="12" cy="12" r="9" />
