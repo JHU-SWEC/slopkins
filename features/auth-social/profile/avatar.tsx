@@ -32,7 +32,7 @@ export function Avatar({
     <div
       role="img"
       aria-label={`${name} has no profile picture`}
-      className="flex items-center justify-center rounded-full bg-panel font-serif uppercase text-gray-600"
+      className="flex items-center justify-center rounded-full bg-spirit-blue font-bold uppercase text-heritage-blue"
       style={{ width: size, height: size, fontSize: size * 0.4 }}
     >
       {initial}

@@ -12,17 +12,14 @@ export function GoogleSignInButton() {
       <button
         type="submit"
         disabled={pending}
-        className="flex h-12 w-full items-center justify-center gap-3 rounded-full bg-foreground px-6 text-[15px] font-medium text-background transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-60"
+        className="flex w-full items-center justify-center gap-3 rounded-xl border border-gray-300 bg-white py-3 font-semibold text-gray-700 shadow-sm transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {/* On a dark button the G sits on white, as Google's guidelines ask. */}
-        <span className="grid size-7 place-items-center rounded-full bg-white">
-          <GoogleLogo />
-        </span>
+        <GoogleLogo />
         {pending ? "Opening Google…" : "Continue with Google"}
       </button>
       <div aria-live="polite">
         {state.error && (
-          <p className="mt-3 text-sm text-disliked">{state.error}</p>
+          <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950/50 dark:text-red-300">{state.error}</p>
         )}
       </div>
     </form>
@@ -32,7 +29,7 @@ export function GoogleSignInButton() {
 // Google's standard "G" mark (their sign-in button guidelines ask for it).
 function GoogleLogo() {
   return (
-    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 48 48">
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 48 48">
       <path
         fill="#EA4335"
         d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"

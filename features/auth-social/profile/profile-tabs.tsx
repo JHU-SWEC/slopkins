@@ -41,7 +41,7 @@ export function ProfileTabs({ tabs }: { tabs: ProfileTab[] }) {
 
   return (
     <>
-      <div data-tour="profile-tabs" className="sticky top-0 z-10 -mx-4 mt-6 border-b border-gray-200 bg-background px-4">
+      <div data-tour="profile-tabs" className="sticky top-0 z-10 -mx-4 mt-6 border-b border-gray-200 bg-white/90 px-4 backdrop-blur dark:bg-background/90">
         <div role="tablist" aria-label="Profile" className="flex text-sm font-semibold">
           {tabs.map((tab) => {
             const selected = tab.id === active.id;

@@ -14,9 +14,14 @@ const MAX_CELL = 14;
 const GAP = 3;
 const MONTH_GAP = 8;
 
-// Squares get deeper the more plates were ranked that day (0, 1, 2, 3+), in
-// the "liked" green (which has its own dark-mode shade).
-const LEVELS = ["bg-gray-100", "bg-liked/30", "bg-liked/65", "bg-liked"];
+// Squares get darker the more plates were ranked that day (0, 1, 2, 3+).
+// Dark mode uses Spirit Blue, since navy disappears on black.
+const LEVELS = [
+  "bg-gray-100",
+  "bg-spirit-blue/35 dark:bg-spirit-blue/25",
+  "bg-spirit-blue dark:bg-spirit-blue/60",
+  "bg-heritage-blue dark:bg-spirit-blue",
+];
 
 /**
  * A GitHub-style map of the last six months: one square per day, darker the

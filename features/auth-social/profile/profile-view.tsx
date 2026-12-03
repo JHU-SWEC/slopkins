@@ -100,7 +100,7 @@ export function ProfileView({
             {/* pr keeps a long name from running under the buttons on the right. */}
             <div className={isOwner ? "pr-20" : "pr-36"}>
               {/* Long names wrap to a second line instead of cutting off. */}
-              <h1 className="line-clamp-2 break-words font-serif text-[1.76rem] font-normal leading-none text-foreground">{name}</h1>
+              <h1 className="line-clamp-2 break-words text-xl font-bold leading-tight tracking-tight text-gray-900">{name}</h1>
               <p className="flex flex-wrap items-center gap-2 text-sm text-gray-500">
                 {profile.display_name && <span className="truncate">@{profile.username}</span>}
                 {/* Only once you follow back: until then the button says "Follow back". */}

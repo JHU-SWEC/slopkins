@@ -23,7 +23,7 @@ export function ThemeToggle() {
       type="button"
       onClick={toggleTheme}
       aria-label="Toggle dark mode"
-      className="group fixed right-3 top-3 z-50 grid h-9 w-9 place-items-center rounded-full bg-background text-gray-700 transition hover:bg-gray-100 [body:has([data-app])_&]:hidden"
+      className="group fixed right-3 top-3 z-50 grid h-9 w-9 place-items-center rounded-full border border-gray-200 bg-white text-gray-600 shadow-sm transition hover:bg-gray-100 [body:has([data-app])_&]:hidden"
     >
       {/* Moon in light mode, sun in dark mode. */}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 dark:hidden" aria-hidden>
