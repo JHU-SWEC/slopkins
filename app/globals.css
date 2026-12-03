@@ -185,64 +185,11 @@ body {
   }
 }
 
-@media (width < 48rem) {
-  .mobile-scan-glow {
-    --scan-blue-highlight: #c7e8ff;
-    --scan-blue-light: #68ace5;
-    --scan-blue-deep: #347bcc;
-    --scan-blue-edge: #8fc7ff;
-    position: relative;
-    border-color: transparent;
-    background: var(--background);
-    box-shadow: 0 0 6px rgb(82 154 232 / 24%);
-  }
-
-  .mobile-scan-glow::before {
-    position: absolute;
-    inset: -1px;
-    border-radius: inherit;
-    padding: 1px;
-    background: conic-gradient(from 35deg, var(--scan-blue-light), var(--scan-blue-deep) 34%, var(--scan-blue-edge) 76%, var(--scan-blue-highlight) 89%, var(--scan-blue-light));
-    mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-    mask-composite: exclude;
-    content: "";
-    pointer-events: none;
-  }
-
-  .mobile-scan-glow svg {
-    stroke-width: 1.35;
-    filter: drop-shadow(0 0 2px rgb(82 154 232 / 30%));
-  }
-}
-
-@media (width >= 48rem) {
-  .mobile-scan-glow svg {
-    stroke: currentColor;
-  }
-}
-
-@media (width < 48rem) and (prefers-reduced-motion: no-preference) {
-  .mobile-scan-glow {
-    animation: scan-glow 2.8s ease-in-out infinite;
-  }
-
-  .mobile-scan-glow::before {
-    animation: scan-outline-rotate 7s linear infinite;
-  }
-}
-
-@keyframes scan-outline-rotate {
-  to {
-    transform: rotate(1turn);
-  }
-}
-
-@keyframes scan-glow {
-  0%, 100% {
-    box-shadow: 0 0 5px rgb(82 154 232 / 20%);
-  }
-  50% {
-    box-shadow: 0 0 10px rgb(82 154 232 / 38%), 0 0 3px rgb(174 219 255 / 36%);
+/* The scan sheet rising from the plate bar (motion-safe only, see ScanSheet). */
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
   }
 }
 
