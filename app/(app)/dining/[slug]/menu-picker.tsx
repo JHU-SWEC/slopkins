@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { cancelActiveScan } from "@/features/plate-scan/active-scan";
 import { dishCandidates } from "@/features/plate-scan/candidates";
 import { useMealPhoto } from "@/features/ranking/components/meal-photo-picker";
@@ -91,6 +91,8 @@ export function MenuPicker({
   const [tabIndex, setTabIndex] = useState(firstTab);
   // Selected dishes and how much of each, in the order they were picked.
   const [cart, setCart] = useState<Map<number, CartItem>>(new Map());
+  const attributableScan = useRef<string | null>(null);
+  const confirmedScan = useRef<string | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>("menu");
   const [direction, setDirection] = useState<SortDirection>("asc");
@@ -128,6 +130,8 @@ export function MenuPicker({
   const sort = SORTS.find((s) => s.key === activeSort)!;
 
   function switchTab(index: number) {
+    attributableScan.current = null;
+    confirmedScan.current = null;
     setTabIndex(index);
     if (!keepSelection) setCart(new Map());
   }
@@ -138,6 +142,7 @@ export function MenuPicker({
   }
 
   function toggle(dish: MenuDish) {
+    if (cart.size === 1 && cart.has(dish.id)) confirmedScan.current = null;
     setCart((prev) => {
       const next = new Map(prev);
       if (next.has(dish.id)) next.delete(dish.id);
@@ -147,10 +152,12 @@ export function MenuPicker({
   }
 
   // A scan chip may stand for several ids (the same dish listed more than once).
-  function toggleChip(ids: number[]) {
-    if (ids.some((id) => cart.has(id))) ids.forEach(removeItem);
-    else {
-      const dish = tab.dishes.find((d) => d.id === ids[0]);
+  function toggleChip(ids: number[], station?: string) {
+    if (ids.some((id) => cart.has(id))) {
+      if ([...cart.keys()].every((id) => ids.includes(id))) confirmedScan.current = null;
+      ids.forEach(removeItem);
+    } else {
+      const dish = tab.dishes.find((d) => d.id === ids[0] && (station === undefined || d.station === station));
       if (dish) toggle(dish);
     }
   }
@@ -168,6 +175,7 @@ export function MenuPicker({
   }
 
   function removeItem(dishId: number) {
+    if (cart.size === 1 && cart.has(dishId)) confirmedScan.current = null;
     setCart((prev) => {
       const next = new Map(prev);
       next.delete(dishId);
@@ -193,6 +201,10 @@ export function MenuPicker({
       foodIds: cartItems.map(({ dish }) => dish.id),
       dishNames: cartItems.map(({ dish }) => dish.name),
       photoPath: photo.path,
+      scan: confirmedScan.current ? {
+        id: confirmedScan.current, date,
+        stations: Object.fromEntries(cartItems.map(({ dish }) => [dish.id, dish.station])),
+      } : undefined,
       caption,
       createdAt: new Date().toISOString(),
     });
@@ -272,6 +284,15 @@ export function MenuPicker({
           key={tab.menuTypeSlug}
           hallSlug={hallSlug}
           meal={scanMeal}
+          date={date}
+          menuTypeSlug={tab.menuTypeSlug}
+          onScanStart={(id) => {
+            attributableScan.current = cart.size === 0 ? id : null;
+            confirmedScan.current = null;
+          }}
+          onScanReady={(id) => {
+            if (attributableScan.current === id) confirmedScan.current = id;
+          }}
           dishes={tab.dishes}
           isPicked={(ids) => ids.some((id) => cart.has(id))}
           onChip={toggleChip}

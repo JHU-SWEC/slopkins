@@ -18,5 +18,5 @@ export type ScanRequest =
 export type ScanResponse =
   | { type: "progress"; loaded: number; total: number }
   | { type: "loaded"; id: number }
-  | { type: "suggestions"; id: number; chips: Chip[]; timings: Timings }
+  | { type: "suggestions"; id: number; chips: Chip[]; crops: Float32Array[]; timings: Timings }
   | { type: "error"; id: number; message: string };

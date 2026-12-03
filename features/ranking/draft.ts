@@ -5,6 +5,8 @@
 import type { HallSlug } from "@/lib/halls";
 import type { MealType, MealWithDishes } from "./types";
 
+export type MealScanAttribution = { id: string; date: string; stations: Record<number, string> };
+
 export type MealDraft = {
   hallSlug: HallSlug;
   menuTypeSlug: string;
@@ -14,6 +16,7 @@ export type MealDraft = {
   /** Dish names for showing the plate while ranking; the server re-reads the real ones. */
   dishNames: string[];
   photoPath: string | null;
+  scan?: MealScanAttribution;
   caption: string;
   /** ISO timestamp of when it was picked. */
   createdAt: string;

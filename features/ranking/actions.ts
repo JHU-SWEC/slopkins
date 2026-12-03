@@ -9,6 +9,8 @@ import { getHall } from "@/lib/halls";
 import { getMenus, type FullDish } from "@/lib/menus";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
+import { normalizeName } from "@/features/plate-scan/names";
+import type { MealScanAttribution } from "./draft";
 import { SENTIMENT_ORDER } from "./insertion";
 import { MEAL_PHOTO_PATH } from "./photo";
 import { getRankedPlates } from "./queries";
@@ -43,7 +45,7 @@ async function recordDishes(
   menuTypeSlug: string,
   date: string,
   foodIds: number[],
-): Promise<{ dishIds: Map<number, number>; hallId: number } | { error: string }> {
+): Promise<{ dishIds: Map<number, number>; hallId: number; exactMenu: FullDish[] } | { error: string }> {
   let tabs;
   try {
     tabs = await getMenus(hall, date);
@@ -129,7 +131,7 @@ async function recordDishes(
     if (served.error) console.warn("[ranking] saving menu items failed", served.error);
   });
 
-  return { dishIds, hallId };
+  return { dishIds, hallId, exactMenu: tabs.find((tab) => tab.menuTypeSlug === menuTypeSlug)?.dishes ?? [] };
 }
 
 /**
@@ -146,6 +148,7 @@ export async function logAndRankMealAction(input: {
   foodIds: number[];
   /** Optional photo, already uploaded to the meal-photos bucket by the browser. */
   photoPath?: string | null;
+  scan?: MealScanAttribution;
   /** Optional caption for the post. */
   caption?: string | null;
   sentiment: Sentiment;
@@ -173,7 +176,8 @@ export async function logAndRankMealAction(input: {
   }
 
   // Meals are logged on the day they're eaten.
-  const recorded = await recordDishes(hall, current.menuTypeSlug, todayISO(), foodIds);
+  const date = todayISO();
+  const recorded = await recordDishes(hall, current.menuTypeSlug, date, foodIds);
   if ("error" in recorded) return recorded;
   const { dishIds, hallId } = recorded;
 
@@ -202,6 +206,25 @@ export async function logAndRankMealAction(input: {
     console.error("[ranking] rank_plate failed", ranked.error);
     await supabase.rpc("soft_delete_meal", { p_meal_id: mealId });
     return { error: "Couldn't save your ranking. Please try again." };
+  }
+
+  const scan = input.scan;
+  if (scan?.date === date && current.meal && /^[0-9a-f-]{36}$/i.test(scan.id)) {
+    const verifiedItems = Object.fromEntries(foodIds.flatMap((id) => {
+      const sameFood = recorded.exactMenu.filter((dish) => dish.id === id);
+      const selected = sameFood.find((dish) => dish.station === scan.stations?.[id]);
+      const stations = new Set(sameFood.map((dish) => dish.station));
+      const verified = selected ?? (stations.size === 1 ? sameFood[0] : undefined);
+      const name = (verified ?? sameFood[0])?.name;
+      return name ? [[id, { name: normalizeName(name), station: verified?.station ?? null }]] : [];
+    }));
+    after(async () => {
+      const { error: linkError } = await createAdminClient().rpc("link_plate_scan_meal", {
+        p_scan: scan.id, p_meal_id: mealId, p_user: user.id,
+        p_menu: current.menuTypeSlug, p_date: date, p_items: verifiedItems,
+      });
+      if (linkError) console.warn("[ranking] couldn't link scan", linkError.message);
+    });
   }
 
   // You've tried these dishes now, so they come off Want to try. Not shown on

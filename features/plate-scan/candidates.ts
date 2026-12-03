@@ -65,6 +65,32 @@ export function stationCandidates(dishes: MenuDish[], meal: Meal): StationCandid
   return [...byStation.values()];
 }
 
+/** Keep visible station ingredients that the top-level condiment rule excludes. */
+export function isStationItem(name: string) {
+  return !/\b(dressing|sauce|syrup|ketchup|mayonnaise|mustard)\b/i.test(name);
+}
+
+export function stationItems(dishes: MenuDish[], station: string, embeddings: ReadonlyMap<number, Float32Array>): Group[] {
+  const candidates = new Map<string, DishCandidate>();
+  for (const dish of dishes) {
+    if (dish.station !== station || !isStationItem(dish.name)) continue;
+    const key = normalizeName(dish.name);
+    const existing = candidates.get(key);
+    if (!existing) {
+      candidates.set(key, { kind: "dish", key, label: dish.name, ids: [dish.id], isMain: false });
+    } else if (!existing.ids.includes(dish.id)) {
+      existing.ids.push(dish.id);
+    }
+  }
+
+  const groups: Group[] = [];
+  for (const candidate of candidates.values()) {
+    const id = candidate.ids.find((id) => embeddings.has(id));
+    if (id !== undefined) groups.push([{ ...candidate, vector: embeddings.get(id)! }]);
+  }
+  return groups;
+}
+
 export type BuildOptions = { groupCos: number };
 export const DEFAULT_GROUP_COS = 0.9;
 
