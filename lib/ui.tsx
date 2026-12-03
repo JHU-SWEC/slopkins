@@ -4,7 +4,7 @@ import Link from "next/link";
 // instead of writing the classes again, so every screen matches.
 
 /** A page's main heading (h1): the display serif, same size on every page. */
-export const PAGE_TITLE = "font-serif text-[2.42rem] font-normal leading-none text-foreground";
+export const PAGE_TITLE = "font-serif text-[2.06rem] font-normal leading-none text-foreground";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 type ButtonSize = "lg" | "sm";
@@ -65,7 +65,7 @@ export function EmptyState({
     <div
       className={`border-y border-gray-200 px-6 py-10 text-center ${className}`}
     >
-      <p className="font-serif text-2xl leading-tight text-gray-500">{children}</p>
+      <p className="font-serif text-xl leading-tight text-gray-500">{children}</p>
       {action && (
         <Link
           href={action.href}
@@ -76,4 +76,14 @@ export function EmptyState({
       )}
     </div>
   );
+}
+
+/**
+ * Puts a page's own content in the layout's right-hand column (Menus' "Your
+ * plate"), for content that lives inside the page's client state. The page's
+ * root needs `relative`, and PageRail must leave that route's column empty.
+ * Wide screens (xl) only; its content can be sticky.
+ */
+export function SideColumn({ children }: { children: React.ReactNode }) {
+  return <div className="absolute inset-y-0 left-[calc(100%+3rem)] hidden w-[17rem] xl:block">{children}</div>;
 }

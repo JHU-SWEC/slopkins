@@ -5,6 +5,7 @@ import { useEffect, useOptimistic, useRef, useState, useTransition } from "react
 import { timeAgo } from "@/features/auth-social/activity/shared";
 import { shownName } from "@/features/auth-social/profile/shared";
 import { addComment, deleteComment, setCommentLiked } from "./actions";
+import { ActionSlot } from "./action-count";
 import type { FeedComment } from "./queries";
 
 const SHOWN = 2;
@@ -114,35 +115,36 @@ export function PostComments({
 
   return (
     <div className="mt-2">
-      <div className="flex items-center">
+      <div className="flex items-center gap-6">
         {like}
-        {/* No count here: the comments show right below, with "View all" when there are more. */}
-        <button
-          ref={toggleRef}
-          type="button"
-          onClick={() => setOpen((was) => !was)}
-          aria-expanded={open}
-          aria-controls={formId}
-          aria-label={open ? "Close comment box" : "Add a comment"}
-          className={`-ml-3 grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-gray-100 ${
-            open ? "text-brand" : "text-gray-400 hover:text-gray-600"
-          }`}
-        >
-          {/* Speech bubble. */}
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.75}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-            className="size-5"
+        <ActionSlot count={list.length}>
+          <button
+            ref={toggleRef}
+            type="button"
+            onClick={() => setOpen((was) => !was)}
+            aria-expanded={open}
+            aria-controls={formId}
+            aria-label={(open ? "Close comment box" : "Add a comment") + commentCount(list.length)}
+            className={`grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-gray-100 ${
+              open ? "text-brand" : "text-gray-500 hover:text-gray-700"
+            }`}
           >
-            <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
-          </svg>
-        </button>
-        {menu}
+            {/* Rounded speech bubble, tail at the bottom left (Substack style). */}
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.5}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+              className="size-6"
+            >
+              <path d="M8 4h8a5 5 0 0 1 5 5v3a5 5 0 0 1-5 5h-5.5L6 20.5V17a5 5 0 0 1-3-4.6V9a5 5 0 0 1 5-5Z" />
+            </svg>
+          </button>
+        </ActionSlot>
+        {menu && <div className="-mx-3">{menu}</div>}
         {save}
       </div>
 
@@ -314,4 +316,9 @@ function CommentLike({ commentId, liked, likes }: { commentId: number; liked: bo
       )}
     </div>
   );
+}
+
+// " (3 comments)", for screen readers: the number beside the icon is hidden from them.
+function commentCount(count: number) {
+  return count > 0 ? ` (${count} ${count === 1 ? "comment" : "comments"})` : "";
 }

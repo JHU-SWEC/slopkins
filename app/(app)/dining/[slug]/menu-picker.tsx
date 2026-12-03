@@ -10,16 +10,17 @@ import { saveDraft, type MealDishSource } from "@/features/ranking/draft";
 import { SENTIMENT_STYLES } from "@/features/ranking/components/styles";
 import { FavoriteToggle } from "@/features/ranking/components/favorite-toggle";
 import { WantToTryToggle } from "@/features/ranking/components/want-to-try-buttons";
+import { SideColumn } from "@/lib/ui";
 import type { DishScore } from "@/features/ranking/queries";
 import { RARITIES, rarityOf } from "@/features/ranking/rarity";
-import { bandOf, formatScore } from "@/features/ranking/score";
+import { bandOf, formatScore, SCORE_RANGES } from "@/features/ranking/score";
 import { currentMeal, formatDay } from "@/lib/dates";
-import type { HallSlug } from "@/lib/halls";
+import { stationLabel, type HallSlug } from "@/lib/halls";
 import type { MenuDish, MenuTab, Nutrition } from "@/lib/menus";
 import { mealTotals, nutritionFor, type Basis } from "@/lib/nutrition";
 import { DayMenu, type MenuDay } from "./day-switcher";
 import { NutritionFacts } from "./nutrition-facts";
-import { useShowMacros } from "../use-macros";
+import { setShowMacros, useShowMacros } from "../use-macros";
 
 // The plate scanner's UI, loaded only once the camera button is tapped.
 const ScanPlate = dynamic(() => import("@/features/plate-scan/scan-plate"), { ssr: false });
@@ -40,12 +41,14 @@ const SORTS: { key: SortKey; label: string; unit: string; desc: boolean }[] = [
 
 /** How many picks the sentence names before "and 2 more". */
 const SENTENCE_NAMES = 3;
+// "Best today": at most this many of the day's mains, all scored in the liked band.
+const BEST_COUNT = 5;
 
 /**
- * The Log page's menu. It reads as one list: the day's best mains up top (by
- * everyone's scores), the rest of the menu, then the stations that never
- * change ("Always here"). Signed in, tapping a dish puts it on your plate, and
- * the bar at the bottom says it back as a sentence ("I had …"); its arrow
+ * The Log page's menu. It reads as one list: "Best today" (up to five of the
+ * day's mains people liked, by everyone's scores), the other mains, the rest
+ * of the menu, then the stations that never change ("Always here"). Signed in, tapping a dish puts it on your plate, and
+ * the bar at the bottom lists them back ("Butter Chicken & Naan"); its arrow
  * goes to /rank. Nothing is saved until the plate is ranked there.
  * canLog is false for future days, which are browse-only: no picking, just
  * the menu, its scores and each dish's sheet.
@@ -202,7 +205,7 @@ export function MenuPicker({
 
   function metaFor(dish: MenuDish, withStation: boolean) {
     const parts: string[] = [];
-    if (withStation) parts.push(dish.station);
+    if (withStation) parts.push(stationLabel(dish.station, tab.meal));
     if (staples.has(dish.id)) parts.push("every day");
     if (favorites?.has(dish.id)) parts.push("your favorite");
     const score = scores[dish.id];
@@ -226,8 +229,45 @@ export function MenuPicker({
       : { onClick: () => setSheetDish(dish) };
   }
 
+  /** Stations with their dishes flowing in a line: "Also on the menu" and "Always here". */
+  function stationList(groups: [string, MenuDish[]][]) {
+    return (
+      <div className="mt-2 space-y-5">
+        {groups.map(([station, dishes]) => (
+          <div key={station}>
+            <h3 className="font-serif text-[1.05rem] leading-tight">{stationLabel(station, tab.meal)}</h3>
+            <ul className="mt-1.5 flex flex-wrap gap-x-[18px]">
+              {dishes.map((dish) => {
+                const on = plate.has(dish.id);
+                return (
+                  <li key={dish.id} {...tourTarget(dish)}>
+                    <button
+                      type="button"
+                      {...rowProps(dish, true)}
+                      className={`py-1.5 text-left text-[15px] transition ${
+                        on ? "text-foreground underline decoration-foreground underline-offset-4" : "text-gray-500 hover:text-foreground"
+                      }`}
+                    >
+                      {on && <span aria-hidden="true">✓ </span>}
+                      {dish.name}
+                      {scores[dish.id] && (
+                        <span className={`ml-1.5 text-[12.5px] font-medium tabular-nums ${SENTIMENT_STYLES[bandOf(scores[dish.id].score)].number}`}>
+                          {formatScore(scores[dish.id].score)}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   // The guided tour points at the first dish on the menu.
-  const firstId = (sections.top.dishes[0] ?? sections.rest[0])?.id;
+  const firstId = (sections.headline[0]?.dishes[0] ?? sections.rest[0]?.[1][0])?.id;
   function tourTarget(dish: MenuDish) {
     return dish.id === firstId ? { "data-tour": "menu-list" } : {};
   }
@@ -255,28 +295,28 @@ export function MenuPicker({
 
   return (
     // Wide screens: the menu, with your plate in a column beside it.
-    <div data-rail className="pb-40 xl:grid xl:grid-cols-[minmax(0,1fr)_17rem] xl:gap-12 xl:pb-8">
+    <div className="relative pb-40 xl:pb-8">
       <div className="min-w-0">
-      {/* Meals (or Levering's kitchens): big serif words, the current one in ink. */}
-      <div className="mt-6 flex items-end gap-4">
-        <div className="-mx-4 flex min-w-0 flex-1 gap-4 overflow-x-auto px-4 [scrollbar-width:none]">
-          {tabs.map((t, index) => (
-            <button
-              key={t.label}
-              type="button"
-              onClick={() => switchTab(index)}
-              aria-pressed={index === tabIndex}
-              className={`shrink-0 whitespace-nowrap font-serif leading-none transition ${
-                tabs.length > 3 ? "text-[1.75rem]" : "text-[2.2rem]"
-              } ${index === tabIndex ? "text-foreground" : "text-gray-300 hover:text-gray-500"}`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+      {/* Meals (or Levering's kitchens): plain words under the hall, the current one in ink. */}
+      <div className="-mx-4 mt-3 flex gap-5 overflow-x-auto px-4 [scrollbar-width:none]">
+        {tabs.map((t, index) => (
+          <button
+            key={t.label}
+            type="button"
+            onClick={() => switchTab(index)}
+            aria-pressed={index === tabIndex}
+            className={`shrink-0 whitespace-nowrap py-1.5 text-[15px] transition ${
+              index === tabIndex
+                ? "text-foreground underline decoration-[1.5px] underline-offset-[7px]"
+                : "text-gray-400 hover:text-gray-600"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
 
-      <div className="mt-2.5 flex min-h-9 items-center gap-3 text-sm text-gray-500">
+      <div className="mt-1 flex min-h-9 items-center gap-3 text-sm text-gray-500">
         <div className="flex min-w-0 flex-1 items-center gap-1.5">
           {status && (
             <>
@@ -299,6 +339,20 @@ export function MenuPicker({
               </option>
             ))}
           </select>
+        )}
+        {/* Macros on or off: calories on each dish, and the sort menu, which opens to its left
+            so the button itself never moves. */}
+        {signedIn && tab.dishes.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowMacros(!showMacros)}
+            aria-pressed={showMacros}
+            className={`shrink-0 text-sm transition ${
+              showMacros ? "text-foreground underline decoration-[1.5px] underline-offset-4" : "text-gray-500 hover:text-foreground"
+            }`}
+          >
+            Macros
+          </button>
         )}
         {tab.dishes.length > 0 && (
           <button
@@ -337,6 +391,13 @@ export function MenuPicker({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             onBlur={() => !query && setSearching(false)}
+            onKeyDown={(event) => {
+              if (event.key !== "Escape") return;
+              event.preventDefault();
+              setQuery("");
+              setSearching(false);
+              event.currentTarget.blur();
+            }}
             placeholder={`Search ${tab.label.toLowerCase()}`}
             aria-label="Search dishes"
             className="w-full rounded-full border border-gray-300 bg-background px-4 py-2.5 pr-10 text-[15px] placeholder:text-gray-400 focus:border-foreground focus:outline-none [&::-webkit-search-cancel-button]:hidden"
@@ -387,27 +448,27 @@ export function MenuPicker({
       )}
 
       {tab.dishes.length === 0 && (
-        <p className="mt-10 font-serif text-2xl text-gray-400">
-          Nothing posted for {tab.label.toLowerCase()} {canLog ? "today" : "yet"}.
+        <p className="mt-10 font-serif text-xl text-gray-400">
+          Nothing posted for {tab.label.toLowerCase()} {canLog ? "today" : `on ${dayWord}`}.
         </p>
       )}
       {tab.dishes.length > 0 && sections.empty && (
-        <p className="mt-10 font-serif text-2xl text-gray-400">No dishes match &ldquo;{query.trim()}&rdquo;.</p>
+        <p className="mt-10 font-serif text-xl text-gray-400">No dishes match &ldquo;{query.trim()}&rdquo;.</p>
       )}
 
-      {/* The headline list: big serif names with their scores. */}
-      {sections.top.dishes.length > 0 && (
-        <section className="mt-9">
-          <h2 className="mb-1 text-[13px] text-gray-500">{sections.top.title}</h2>
+      {/* The headline lists ("Best today", then the other mains): big serif names with their scores. */}
+      {sections.headline.map((section, sectionIndex) => (
+        <section key={section.title} className="mt-9">
+          <h2 className="mb-1 text-[13px] text-gray-500">{section.title}</h2>
           <ul>
-            {sections.top.dishes.map((dish, index) => {
+            {section.dishes.map((dish, index) => {
               const on = plate.has(dish.id);
-              const isFirst = index === 0;
+              const isFirst = sectionIndex === 0 && index === 0;
               return (
                 <li key={dish.id} {...tourTarget(dish)} className="flex items-center gap-2 border-b border-gray-200/80 transition-colors hover:bg-gray-50 md:-mx-3 md:px-3 md:rounded-none">
                   <button type="button" {...rowProps(dish)} className="flex min-w-0 flex-1 items-center gap-3.5 py-3.5 text-left">
                     <span className="min-w-0 flex-1">
-                      <span className="block font-serif text-[1.32rem] leading-[1.1]">{dish.name}</span>
+                      <span className="block font-serif text-[1.12rem] leading-[1.1]">{dish.name}</span>
                       <span className="mt-1 block truncate text-[13px] text-gray-500">{metaFor(dish, true)}</span>
                     </span>
                     {scores[dish.id] && <Score score={scores[dish.id]} />}
@@ -419,26 +480,13 @@ export function MenuPicker({
             })}
           </ul>
         </section>
-      )}
+      ))}
 
-      {/* Sides, desserts, drinks: quieter rows with the station beside the name. */}
+      {/* Sides, desserts, drinks: grouped by station, the way you walk the hall. */}
       {sections.rest.length > 0 && (
         <section className="mt-9">
-          <h2 className="mb-1 text-[13px] text-gray-500">Also on the menu</h2>
-          <ul>
-            {sections.rest.map((dish) => (
-              <li key={dish.id} {...tourTarget(dish)} className="flex items-center gap-2 border-b border-gray-200/80 transition-colors hover:bg-gray-50 md:-mx-3 md:px-3 md:rounded-none">
-                <button type="button" {...rowProps(dish)} className="flex min-w-0 flex-1 items-center gap-3.5 py-3 text-left">
-                  <span className="min-w-0 flex-1 text-[17px] leading-snug">
-                    {dish.name} <span className="text-sm text-gray-400">{metaFor(dish, true)}</span>
-                  </span>
-                  {scores[dish.id] && <Score score={scores[dish.id]} small />}
-                  {canPick && <PickMark on={plate.has(dish.id)} />}
-                </button>
-                {moreButton(dish, false)}
-              </li>
-            ))}
-          </ul>
+          <h2 className="text-[13px] text-gray-500">Also on the menu</h2>
+          {stationList(sections.rest)}
         </section>
       )}
 
@@ -460,43 +508,13 @@ export function MenuPicker({
           </div>
           {!showStaples && !query ? (
             <p className="mt-1 text-[15px] leading-relaxed text-gray-500">
-              {sections.staples.map(([station]) => station).join(", ")}.
+              {sections.staples.map(([station]) => stationLabel(station, tab.meal)).join(", ")}.
               {picksIn(sections.staples, plate) > 0 && (
                 <span className="text-foreground"> {picksIn(sections.staples, plate)} on your plate.</span>
               )}
             </p>
           ) : (
-            <div className="mt-2 space-y-5">
-              {sections.staples.map(([station, dishes]) => (
-                <div key={station}>
-                  <h3 className="font-serif text-[1.14rem] leading-tight">{station}</h3>
-                  <ul className="mt-1.5 flex flex-wrap gap-x-[18px]">
-                    {dishes.map((dish) => {
-                      const on = plate.has(dish.id);
-                      return (
-                        <li key={dish.id}>
-                          <button
-                            type="button"
-                            {...rowProps(dish, true)}
-                            className={`py-1.5 text-left text-[15px] transition ${
-                              on ? "text-foreground underline decoration-foreground underline-offset-4" : "text-gray-500 hover:text-foreground"
-                            }`}
-                          >
-                            {on && <span aria-hidden="true">✓ </span>}
-                            {dish.name}
-                            {scores[dish.id] && (
-                              <span className={`ml-1.5 text-[13px] tabular-nums ${SENTIMENT_STYLES[bandOf(scores[dish.id].score)].number}`}>
-                                {formatScore(scores[dish.id].score)}
-                              </span>
-                            )}
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              ))}
-            </div>
+            stationList(sections.staples)
           )}
         </section>
       )}
@@ -528,6 +546,7 @@ export function MenuPicker({
 
       <DishSheet
         dish={sheetDish}
+        station={sheetDish ? stationLabel(sheetDish.station, tab.meal) : ""}
         score={sheetDish ? scores[sheetDish.id] : undefined}
         showMacros={showMacros}
         signedIn={signedIn}
@@ -592,6 +611,13 @@ function withId(set: Set<number>, id: number, on: boolean) {
   return next;
 }
 
+/** Dishes grouped by station, stations in the order they first appear. */
+function byStation(dishes: MenuDish[]): [string, MenuDish[]][] {
+  const groups = new Map<string, MenuDish[]>();
+  for (const dish of dishes) groups.set(dish.station, [...(groups.get(dish.station) ?? []), dish]);
+  return [...groups];
+}
+
 function picksIn(groups: [string, MenuDish[]][], plate: Map<number, MenuDish>) {
   return groups.reduce((sum, [, dishes]) => sum + dishes.filter((dish) => plate.has(dish.id)).length, 0);
 }
@@ -606,8 +632,10 @@ function mealStatus(tab: MenuTab) {
 }
 
 type Sections = {
-  top: { title: string; dishes: MenuDish[] };
-  rest: MenuDish[];
+  /** The big lists up top: "Best today" (when anything earns it), then the other mains. */
+  headline: { title: string; dishes: MenuDish[] }[];
+  /** Sides, desserts and drinks by station, in menu order. */
+  rest: [string, MenuDish[]][];
   /** Staples by station, in menu order. */
   staples: [string, MenuDish[]][];
   staplesCount: number;
@@ -631,17 +659,19 @@ function buildSections(
   const search = query.trim().toLowerCase();
   const staples = new Set(tab.staples);
   const unique = [...new Map(tab.dishes.map((dish) => [dish.id, dish])).values()].filter(
-    (dish) => !search || dish.name.toLowerCase().includes(search) || dish.station.toLowerCase().includes(search),
+    (dish) =>
+      !search ||
+      dish.name.toLowerCase().includes(search) ||
+      dish.station.toLowerCase().includes(search) ||
+      stationLabel(dish.station, tab.meal).toLowerCase().includes(search),
   );
-  // An everyday main people have rated still belongs with the day's best.
-  const headline = (dish: MenuDish) => !staples.has(dish.id) || (dish.isMain && scores[dish.id] !== undefined);
-  const daily = unique.filter(headline);
-  const always = unique.filter((dish) => !headline(dish));
+  // Everyday stations stay under "Always here", even rated ones, so the lists
+  // up top only hold what's new today.
+  const daily = unique.filter((dish) => !staples.has(dish.id));
+  const always = unique.filter((dish) => staples.has(dish.id));
 
-  const stapleGroups = new Map<string, MenuDish[]>();
-  for (const dish of always) stapleGroups.set(dish.station, [...(stapleGroups.get(dish.station) ?? []), dish]);
 
-  let top: Sections["top"];
+  let headline: Sections["headline"];
   let rest: MenuDish[];
   if (sortKey !== "menu") {
     const sort = SORTS.find((s) => s.key === sortKey)!;
@@ -652,39 +682,46 @@ function buildSections(
       if (x === null || y === null) return (x === null ? 1 : 0) - (y === null ? 1 : 0);
       return (x - y) * (sort.desc ? -1 : 1);
     });
-    top = { title: sort.label, dishes: ranked };
+    headline = [{ title: sort.label, dishes: ranked }];
     rest = [];
   } else {
-    // Mains, best-rated first; unrated ones keep menu order after them.
+    // "Best today": the day's top-scored mains, only ones people liked (7+).
+    // The other mains follow in menu order.
     const mains = daily.filter((dish) => dish.isMain);
-    mains.sort((a, b) => (scores[b.id]?.score ?? -1) - (scores[a.id]?.score ?? -1));
-    const rated = mains.some((dish) => scores[dish.id]);
-    top = { title: rated ? (dayWord === "today" ? "Best today" : `Best on ${dayWord}`) : "Mains", dishes: mains };
+    const best = mains
+      .filter((dish) => (scores[dish.id]?.score ?? -1) >= SCORE_RANGES.liked.min)
+      .sort((a, b) => scores[b.id].score - scores[a.id].score)
+      .slice(0, BEST_COUNT);
+    const others = mains.filter((dish) => !best.includes(dish));
+    headline = [
+      { title: dayWord === "today" ? "Best today" : `Best on ${dayWord}`, dishes: best },
+      { title: "Mains", dishes: others },
+    ].filter((section) => section.dishes.length > 0);
     rest = daily.filter((dish) => !dish.isMain);
     // No mains at all (a dessert-only kitchen): the rest becomes the headline.
     if (mains.length === 0 && rest.length > 0) {
-      top = { title: "On the menu", dishes: rest };
+      headline = [{ title: "On the menu", dishes: rest }];
       rest = [];
     }
   }
 
   return {
-    top,
-    rest,
-    staples: [...stapleGroups],
+    headline,
+    rest: byStation(rest),
+    staples: byStation(always),
     staplesCount: always.length,
     empty: unique.length === 0,
   };
 }
 
 /** A dish's average score in its verdict color (or its rarity name, per settings). */
-function Score({ score, small = false }: { score: DishScore; small?: boolean }) {
+function Score({ score }: { score: DishScore }) {
   const plates = score.plates === 1 ? "1 plate" : `${score.plates} plates`;
   const rarity = RARITIES[rarityOf(score.score)];
   return (
     <span
       title={`Average Slopkins score · ${plates}`}
-      className={`shrink-0 tabular-nums ${small ? "text-sm" : "text-[15px]"} ${SENTIMENT_STYLES[bandOf(score.score)].number} ${rarity.number}`}
+      className={`shrink-0 font-medium tabular-nums text-[14.5px] ${SENTIMENT_STYLES[bandOf(score.score)].number} ${rarity.number}`}
     >
       <span className="rarity:hidden">{formatScore(score.score)}</span>
       <span className="hidden rarity:inline">{rarity.name}</span>
@@ -711,13 +748,12 @@ function PickMark({ on }: { on: boolean }) {
   );
 }
 
-/** "I had Butter Chicken, Garlic Naan and 2 more." */
+/** "Butter Chicken, Garlic Naan & 2 more" */
 export function plateSentence(names: string[]) {
   const shown = names.length > SENTENCE_NAMES + 1 ? names.slice(0, SENTENCE_NAMES) : names;
   const more = names.length - shown.length;
   const list = more > 0 ? [...shown, `${more} more`] : shown;
-  const text = list.length === 1 ? list[0] : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`;
-  return `I had ${text}.`;
+  return list.length === 1 ? list[0] : `${list.slice(0, -1).join(", ")} & ${list.at(-1)}`;
 }
 
 /**
@@ -796,17 +832,17 @@ function PlateBar({
       {/* Phones and narrower laptops. */}
       <div
         data-tour="review-meal"
-        className="fixed inset-x-0 bottom-16 z-30 border-t border-gray-200 bg-background px-6 py-4 md:bottom-0 md:left-[72px] xl:hidden"
+        className="fixed inset-x-0 bottom-16 z-30 border-t border-gray-200 bg-background px-6 py-4 md:bottom-0 md:left-[72px] lg:left-52 xl:hidden"
       >
-        <div className="mx-auto flex max-w-2xl items-center gap-4">
+        <div className="mx-auto flex max-w-[37.5rem] items-center gap-4">
           {!canLog ? (
             <>
-              <p className="flex-1 font-serif text-[1.19rem] leading-tight text-gray-500">{weekday}&apos;s menu.</p>
+              <p className="flex-1 font-serif text-[1.09rem] leading-tight text-gray-500">{weekday}&apos;s menu.</p>
               {todayLink}
             </>
           ) : !signedIn ? (
             <>
-              <p className="flex-1 font-serif text-[1.19rem] leading-tight text-gray-500">Log in to rank what you had.</p>
+              <p className="flex-1 font-serif text-[1.09rem] leading-tight text-gray-500">Log in to rank what you had.</p>
               <Link
                 href="/login"
                 className="flex h-12 shrink-0 items-center rounded-full bg-foreground px-6 text-[15px] text-background transition hover:opacity-85"
@@ -816,13 +852,13 @@ function PlateBar({
             </>
           ) : empty ? (
             <>
-              <p className="flex-1 font-serif text-[1.19rem] leading-tight text-gray-400">Tap what you had.</p>
+              <p className="flex-1 font-serif text-[1.09rem] leading-tight text-gray-400">Tap what you had.</p>
               {camera}
             </>
           ) : (
             <>
               <div className="min-w-0 flex-1">
-                <p className="font-serif text-[1.19rem] leading-[1.15] text-pretty">
+                <p className="font-serif text-[1.09rem] leading-[1.15] text-pretty">
                   {plateSentence(picks.map((dish) => dish.name))}
                 </p>
                 {note && <p className="mt-0.5 text-[13px] text-gray-500">{note}</p>}
@@ -834,77 +870,78 @@ function PlateBar({
       </div>
 
       {/* Wide screens: the plate sits beside the menu. */}
-      <aside
-        aria-label="Your plate"
-        className="sticky top-8 mt-5 hidden max-h-[calc(100vh-4rem)] flex-col self-start overflow-y-auto rounded-xl bg-gray-50 p-5 xl:flex"
-      >
-        <p className="text-[13px] text-gray-500">
-          {canLog ? "Your plate" : weekday} · {hallName}
-          {mealLabel ? ` · ${mealLabel}` : ""}
-        </p>
-        {!canLog ? (
-          <>
-            <p className="mt-3 font-serif text-[1.41rem] leading-tight text-gray-500">
-              Just looking. Log it on {weekday}.
-            </p>
-            <div className="mt-6">{todayLink}</div>
-          </>
-        ) : !signedIn ? (
-          <>
-            <p className="mt-3 font-serif text-[1.41rem] leading-tight text-gray-500">Log in to rank what you had.</p>
-            <Link
-              href="/login"
-              className="mt-6 flex h-12 items-center justify-center rounded-full bg-foreground text-[15px] text-background transition hover:opacity-85"
-            >
-              Log in
-            </Link>
-          </>
-        ) : empty ? (
-          <>
-            <p className="mt-3 font-serif text-[1.41rem] leading-tight text-gray-400">Tap what you had.</p>
-            {onScan && (
+      <SideColumn>
+        <aside
+          aria-label="Your plate"
+          className="sticky top-8 mt-5 flex max-h-[calc(100vh-4rem)] flex-col overflow-y-auto rounded-xl bg-gray-50 p-5"
+        >
+          <p className="text-[13px] text-gray-500">
+            {canLog ? "Your plate" : weekday} · {hallName}
+            {mealLabel ? ` · ${mealLabel}` : ""}
+          </p>
+          {!canLog ? (
+            <>
+              <p className="mt-3 font-serif text-[1.2rem] leading-tight text-gray-500">
+                Just looking. Log it on {weekday}.
+              </p>
+              <div className="mt-6">{todayLink}</div>
+            </>
+          ) : !signedIn ? (
+            <>
+              <p className="mt-3 font-serif text-[1.2rem] leading-tight text-gray-500">Log in to rank what you had.</p>
+              <Link
+                href="/login"
+                className="mt-6 flex h-12 items-center justify-center rounded-full bg-foreground text-[15px] text-background transition hover:opacity-85"
+              >
+                Log in
+              </Link>
+            </>
+          ) : empty ? (
+            <>
+              <p className="mt-3 font-serif text-[1.2rem] leading-tight text-gray-400">Tap what you had.</p>
+              {onScan && (
+                <button
+                  type="button"
+                  onClick={onScan}
+                  className="mt-6 flex items-center gap-2 self-start text-sm text-foreground underline decoration-gray-300 underline-offset-4 hover:decoration-foreground"
+                >
+                  <CameraIcon className="size-4" /> Or scan your plate
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <ul className="mt-3">
+                {picks.map((dish) => (
+                  <li key={dish.id} className="flex items-center gap-2 border-b border-gray-300/50 py-2">
+                    <span className="min-w-0 flex-1 text-[15px]">{dish.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => onRemove(dish)}
+                      aria-label={`Take ${dish.name} off your plate`}
+                      className="-mr-2 grid size-8 place-items-center rounded-full text-gray-400 hover:text-foreground"
+                    >
+                      ×
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {note && <p className="mt-3 text-[13px] text-gray-500">{note}</p>}
               <button
                 type="button"
-                onClick={onScan}
-                className="mt-6 flex items-center gap-2 self-start text-sm text-foreground underline decoration-gray-300 underline-offset-4 hover:decoration-foreground"
+                onClick={onNext}
+                disabled={busy}
+                className="mt-6 flex h-12 items-center justify-center gap-2 rounded-full bg-foreground text-[15px] text-background transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-30"
               >
-                <CameraIcon className="size-4" /> Or scan your plate
+                How was it?
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
+                  <path d="M5 12h14M13 6l6 6-6 6" />
+                </svg>
               </button>
-            )}
-          </>
-        ) : (
-          <>
-            <p className="mt-3 font-serif text-[1.41rem] leading-[1.12] text-pretty">I had</p>
-            <ul className="mt-2">
-              {picks.map((dish) => (
-                <li key={dish.id} className="flex items-center gap-2 border-b border-gray-300/50 py-2">
-                  <span className="min-w-0 flex-1 text-[15px]">{dish.name}</span>
-                  <button
-                    type="button"
-                    onClick={() => onRemove(dish)}
-                    aria-label={`Take ${dish.name} off your plate`}
-                    className="-mr-2 grid size-8 place-items-center rounded-full text-gray-400 hover:text-foreground"
-                  >
-                    ×
-                  </button>
-                </li>
-              ))}
-            </ul>
-            {note && <p className="mt-3 text-[13px] text-gray-500">{note}</p>}
-            <button
-              type="button"
-              onClick={onNext}
-              disabled={busy}
-              className="mt-6 flex h-12 items-center justify-center gap-2 rounded-full bg-foreground text-[15px] text-background transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-30"
-            >
-              How was it?
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
-                <path d="M5 12h14M13 6l6 6-6 6" />
-              </svg>
-            </button>
-          </>
-        )}
-      </aside>
+            </>
+          )}
+        </aside>
+      </SideColumn>
     </>
   );
 }
@@ -915,6 +952,7 @@ function PlateBar({
  */
 function DishSheet({
   dish,
+  station,
   score,
   showMacros,
   signedIn,
@@ -923,6 +961,8 @@ function DishSheet({
   children,
 }: {
   dish: MenuDish | null;
+  /** The dish's station as shown (see stationLabel). */
+  station: string;
   score: DishScore | undefined;
   showMacros: boolean;
   signedIn: boolean;
@@ -949,8 +989,8 @@ function DishSheet({
         <div className="p-6 pb-8">
           <div className="flex items-start gap-4">
             <div className="min-w-0 flex-1">
-              <h2 className="font-serif text-[1.76rem] leading-[1.05]">{dish.name}</h2>
-              <p className="mt-1.5 text-sm text-gray-500">{dish.station}</p>
+              <h2 className="font-serif text-[1.5rem] leading-[1.05]">{dish.name}</h2>
+              <p className="mt-1.5 text-sm text-gray-500">{station}</p>
             </div>
             <button
               type="button"
@@ -966,13 +1006,13 @@ function DishSheet({
           <p className="mt-4 text-[15px] text-gray-600">
             {score ? (
               <>
-                <span className={`font-serif text-[1.41rem] tabular-nums ${SENTIMENT_STYLES[bandOf(score.score)].number}`}>
+                <span className={`font-serif text-[1.14rem] font-medium tabular-nums ${SENTIMENT_STYLES[bandOf(score.score)].number}`}>
                   {formatScore(score.score)}
                 </span>{" "}
                 from {score.plates === 1 ? "1 plate" : `${score.plates} plates`}
               </>
             ) : (
-              "No one has ranked a plate with this yet."
+              "No scores yet. Be the first to try it."
             )}
           </p>
           {dish.tags.length > 0 && <p className="mt-2 text-[13px] text-gray-500">{dish.tags.join(" · ")}</p>}

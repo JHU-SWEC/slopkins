@@ -8,8 +8,8 @@ export const SENTIMENT_LABELS: Record<Sentiment, { heading: string; prompt: stri
 };
 
 /**
- * Score colors. `score`: a filled badge (menus, ranked lists). `number`: just
- * the number's color, for the gray-ringed circle on feed posts.
+ * Score colors. `score`: a filled badge. `number`: just the number's color,
+ * for scores shown as text (`SerifScore`).
  */
 export const SENTIMENT_STYLES: Record<Sentiment, { score: string; number: string }> = {
   liked: { score: "bg-liked text-background", number: "text-liked" },

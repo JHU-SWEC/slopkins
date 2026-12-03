@@ -7,6 +7,7 @@
 // (or the station vectors) until the button mounts; the model and worker load
 // only after a photo is chosen.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { stationLabel } from "@/lib/halls";
 import type { MenuDish } from "@/lib/menu-parse";
 import { button } from "@/lib/ui";
 import { registerActiveScan } from "./active-scan";
@@ -436,7 +437,7 @@ export default function ScanPlate({
       {/* The camera button opens straight to the photo choice. */}
       {(status === "idle" || status === "choosing") && (
         <Panel onClose={close}>
-          <p className="font-serif text-[1.28rem] leading-tight">Scan your plate</p>
+          <p className="font-serif text-[1.18rem] leading-tight">Scan your plate</p>
           <p className="mt-1.5 text-[13px] leading-relaxed text-gray-500">
             We&apos;ll suggest dishes from this menu. Nothing is added until you tap it.
             {(firstTime || cached === false) && ` First scan downloads about ${FIRST_DOWNLOAD_MB} MB once. Wi-Fi recommended.`}
@@ -488,7 +489,7 @@ export default function ScanPlate({
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={result.thumb} alt="Your plate" className="size-12 shrink-0 rounded-xl object-cover" />
             <div className="min-w-0 flex-1">
-              <p className="font-serif text-[1.19rem] leading-tight">From your photo</p>
+              <p className="font-serif text-[1.09rem] leading-tight">From your photo</p>
               <p className="mt-0.5 text-[13px] text-gray-500">
                 {result.chips.length ? "Tap what's on your plate." : "No suggestions. Pick your dishes from the menu."}
               </p>
@@ -505,7 +506,7 @@ export default function ScanPlate({
                     onClick={() => showStation(chip)}
                     className={`${ROW} justify-between text-gray-500`}
                   >
-                    Something from {chip.label} <span aria-hidden="true">›</span>
+                    Something from {stationLabel(chip.label, meal)} <span aria-hidden="true">›</span>
                   </button>
                 </li>
               ) : (

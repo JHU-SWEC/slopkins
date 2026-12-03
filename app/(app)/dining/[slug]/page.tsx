@@ -1,9 +1,8 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { getHall, halls, type Hall } from "@/lib/halls";
-import { formatDay, menuDays, pickMenuDate, todayISO } from "@/lib/dates";
+import { getHall, halls } from "@/lib/halls";
+import { addDays, formatDay, menuDays, pickMenuDate, todayISO } from "@/lib/dates";
 import { getMenus, listMenus, servingNowIndex, type MenuTab } from "@/lib/menus";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { PendingMealsList } from "@/features/ranking/components/PendingMeals";
@@ -14,6 +13,7 @@ import {
   getWantToTryFoodIds,
 } from "@/features/ranking/queries";
 import { DayMenu, type MenuDay } from "./day-switcher";
+import { HallTabs } from "./hall-tabs";
 import { MenuPicker } from "./menu-picker";
 import { RememberHall } from "./remember-hall";
 import { plateScanEnabled } from "@/features/plate-scan/flag";
@@ -24,7 +24,7 @@ export function generateStaticParams() {
 }
 
 // The Log page: one hall's menu for a day (today unless ?date= picks a day in
-// the coming week), from Nutrislice through the weekly cache in lib/menus.ts.
+// the past or coming week), from Nutrislice through the weekly cache in lib/menus.ts.
 // /dining sends you here, to the hall you last opened (see proxy.ts).
 export default function HallMenuPage({ params, searchParams }: PageProps<"/dining/[slug]">) {
   return (
@@ -82,7 +82,7 @@ async function HallMenu({
   const header = (
     <>
       <RememberHall slug={hall.slug} />
-      <HallTabs current={hall} date={isToday ? null : date} />
+      <HallTabs date={isToday ? null : date} />
     </>
   );
 
@@ -94,7 +94,7 @@ async function HallMenu({
         <div className="mt-6">
           <DayMenu days={dayLinks(hall.slug, today)} date={date} />
         </div>
-        <p className="mt-10 font-serif text-2xl text-gray-500">
+        <p className="mt-10 font-serif text-xl text-gray-500">
           Couldn&apos;t load {isToday ? "today's" : `${formatDay(date)}'s`} menu. Try again in a bit.
         </p>
       </>
@@ -130,26 +130,6 @@ async function HallMenu({
   );
 }
 
-/** The three halls as plain words; the current one in ink. Keeps the picked day. */
-function HallTabs({ current, date }: { current?: Hall; date: string | null }) {
-  return (
-    <nav aria-label="Dining hall" className="flex items-center gap-5 pr-24 md:pr-0">
-      {halls.map((hall) => (
-        <Link
-          key={hall.slug}
-          href={date ? `/dining/${hall.slug}?date=${date}` : `/dining/${hall.slug}`}
-          aria-current={hall.slug === current?.slug ? "page" : undefined}
-          className={`py-2.5 text-[15px] transition ${
-            hall.slug === current?.slug ? "text-foreground" : "text-gray-400 hover:text-gray-600"
-          }`}
-        >
-          {hall.name}
-        </Link>
-      ))}
-    </nav>
-  );
-}
-
 // Signed-out visitors get names, stations and tags only; the macros never
 // reach their browser.
 function withoutMacros(tabs: MenuTab[]): MenuTab[] {
@@ -165,26 +145,32 @@ function withoutMacros(tabs: MenuTab[]): MenuTab[] {
   }));
 }
 
-// Today and the coming week. Future days can be browsed, not logged.
+// The past week, today and the coming week. Only today can be logged; other
+// days are for looking.
 function dayLinks(slug: string, today: string): MenuDay[] {
-  return menuDays(today).map((day, i) => ({
+  const relative: Record<string, string> = { [addDays(today, -1)]: "Yesterday", [today]: "Today", [addDays(today, 1)]: "Tomorrow" };
+  return menuDays(today).map((day) => ({
     date: day,
     href: day === today ? `/dining/${slug}` : `/dining/${slug}?date=${day}`,
-    label: i === 0 ? "Today" : i === 1 ? "Tomorrow" : formatDay(day, { weekday: "long" }),
+    label: relative[day] ?? formatDay(day, { weekday: "long" }),
+    isToday: day === today,
   }));
 }
 
 function MenuFallback() {
   return (
-    <div className="animate-pulse">
+    <>
+      {/* Outside the pulse, so the hall names hold still while the menu loads. */}
       <HallTabs date={null} />
-      <div className="mt-6 h-9 w-72 rounded-full bg-gray-100" />
-      <div className="mt-3 h-4 w-40 rounded-full bg-gray-100" />
-      <div className="mt-12 space-y-5">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-8 w-4/5 rounded-full bg-gray-100" />
-        ))}
+      <div className="animate-pulse">
+        <div className="mt-6 h-9 w-72 rounded-full bg-gray-100" />
+        <div className="mt-3 h-4 w-40 rounded-full bg-gray-100" />
+        <div className="mt-12 space-y-5">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-8 w-4/5 rounded-full bg-gray-100" />
+          ))}
+        </div>
       </div>
-    </div>
+    </>
   );
 }

@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { mealDate, mealTitle, plateName } from "../format";
+import { mealDate, mealTitle } from "../format";
 import type { RankedPlate } from "../types";
 import { EmptyState } from "@/lib/ui";
-import { LIST_BOX, LIST_ROW, ListCount, PlateThumb } from "./list-row";
-import { SerifScore } from "./score-circle";
+import { LIST_BOX, ListCount, ListRow, PlateThumb, RowText, plateNameFrom } from "./list-row";
+import { SerifScore } from "./serif-score";
 
 type Order = "best" | "worst";
 
@@ -54,25 +54,25 @@ export function RankingsList({ plates, isOwner }: { plates: RankedPlate[]; isOwn
           </button>
         )}
       </div>
-      {/* One joined box: it's a single list, unlike Activity's separate posts. */}
+      {/* One list; each row opens the plate's post, like a Notifications row. */}
       <ol className={LIST_BOX}>
         {shown.map((plate) => (
           <li
             key={plate.meal_id}
             // The guided tour points at your #1 plate.
             data-tour={isOwner && plate.rank === 1 ? "my-list" : undefined}
-            className={LIST_ROW}
+            className="flex"
           >
-            {/* A quiet number; the plate's name and score carry the row. */}
-            <span className="w-6 shrink-0 self-start pt-1.5 text-[13px] tabular-nums text-gray-400">{plate.rank}</span>
-            <PlateThumb photoPath={plate.photo_path} />
-            <span className="min-w-0 flex-1">
-              <span className="block font-serif text-[1.14rem] leading-[1.15] text-pretty">{plateName(plate.dish_names)}</span>
-              <span className="mt-1 block truncate text-[13px] text-gray-500">
-                {mealTitle(plate)} · {mealDate(plate.created_at)}
-              </span>
-            </span>
-            <SerifScore score={plate.score} sentiment={plate.sentiment} className="text-[1.32rem]" />
+            <ListRow href={`/post/${plate.meal_id}`}>
+              {/* A quiet number; the plate's name and score carry the row. */}
+              <span className="w-5 shrink-0 text-[13px] tabular-nums text-gray-400">{plate.rank}</span>
+              <PlateThumb photoPath={plate.photo_path} />
+              <RowText
+                title={plateNameFrom(plate.dish_names.map((name) => ({ name })), plate.meal)}
+                detail={`${mealTitle(plate)} · ${mealDate(plate.created_at)}`}
+              />
+              <SerifScore score={plate.score} sentiment={plate.sentiment} className="text-[1.06rem]" />
+            </ListRow>
           </li>
         ))}
       </ol>

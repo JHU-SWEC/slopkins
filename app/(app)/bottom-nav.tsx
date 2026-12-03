@@ -11,7 +11,7 @@ import {
 import { NotificationsPanel } from "@/features/auth-social/activity/notifications-panel";
 import { startTour } from "@/features/tour/Tour";
 import { Logo } from "./logo";
-import { GearIcon, SettingsMenu } from "./settings-menu";
+import { MenuIcon, SettingsMenu } from "./settings-menu";
 
 // Outline icons, 24×24, stroked in the tab's text color.
 const tabs: { href: string; label: string; laptopOnly?: boolean; icon: React.ReactNode }[] = [
@@ -39,13 +39,13 @@ const tabs: { href: string; label: string; laptopOnly?: boolean; icon: React.Rea
   },
   {
     href: "/dining",
-    label: "Log",
-    // Plus in a rounded square: log a meal.
+    label: "Menus",
+    // Fork and knife: today's dining hall menus.
     icon: (
       <>
-        <rect x="3" y="3" width="18" height="18" rx="5" />
-        <path d="M12 8v8" />
-        <path d="M8 12h8" />
+        <path d="M7 3v18" />
+        <path d="M4 3v5a3 3 0 0 0 6 0V3" />
+        <path d="M17 21V3c-2.2 0-4 2.5-4 6.5 0 2.5 1.5 4 4 4" />
       </>
     ),
   },
@@ -84,7 +84,7 @@ export function BottomNav() {
 const ROW =
   "flex h-full items-center justify-center transition md:h-12 md:w-full md:justify-start md:gap-4 md:rounded-xl md:px-3 md:hover:bg-gray-100";
 const LABEL =
-  "hidden whitespace-nowrap text-[15px] opacity-0 transition-opacity duration-200 md:inline md:group-hover/nav:opacity-100 md:group-has-[:focus-visible]/nav:opacity-100";
+  "hidden whitespace-nowrap text-[15px] opacity-0 transition-opacity duration-200 md:inline md:group-hover/nav:opacity-100 md:group-has-[:focus-visible]/nav:opacity-100 lg:opacity-100";
 
 function Icon({ children }: { children: React.ReactNode }) {
   return (
@@ -114,6 +114,8 @@ function ActiveDot() {
 // icons down the left edge that widens on hover to show each name. It slides
 // over the page rather than pushing it, and only the button groups catch the
 // pointer, so it closes as soon as you move off. Keyboard focus holds it open.
+// Tabs start at the top, under the logo, like Substack and Notion.
+// Wide laptops (lg and up): always open, names showing; the page makes room.
 export function NavLinks({ pathname }: { pathname?: string }) {
   // Laptops: the bell opens a slide-out panel instead of the /activity page.
   // Remembering the page it opened on closes it when you go somewhere else.
@@ -129,7 +131,7 @@ export function NavLinks({ pathname }: { pathname?: string }) {
       data-tour="tabs"
       // The notifications panel replaces the sidebar while it's open (laptops only;
       // phones never open it). Closing the panel brings the sidebar back.
-      className={`group/nav fixed inset-x-0 bottom-0 z-40 h-16 border-t border-gray-200 bg-background md:pointer-events-none md:inset-x-auto md:inset-y-0 md:left-0 md:flex md:h-auto md:w-[72px] md:flex-col md:justify-center md:overflow-hidden md:border-t-0 md:bg-transparent! md:transition-[width] md:duration-200 md:hover:w-52 md:has-[:focus-visible]:w-52 ${
+      className={`group/nav fixed inset-x-0 bottom-0 z-40 h-16 border-t border-gray-200 bg-background md:pointer-events-none md:inset-x-auto md:inset-y-0 md:left-0 md:flex md:h-auto md:w-[72px] md:flex-col md:overflow-hidden md:border-t-0 md:pt-24 md:bg-transparent! md:transition-[width] md:duration-200 md:hover:w-52 md:has-[:focus-visible]:w-52 lg:w-52 ${
         panelOpen ? "md:hidden" : ""
       }`}
     >
@@ -188,11 +190,12 @@ export function NavLinks({ pathname }: { pathname?: string }) {
       </ul>
 
       {/* Laptop only: the logo in the top corner, linking home, like Instagram.
-          It stays in the first 72px, so it doesn't move as the sidebar widens. */}
+          Collapsed sidebar: centered in the first 72px, so it doesn't move as
+          the sidebar widens. Always-open sidebar: left edge in line with the icons. */}
       <Link
         href="/feed"
         aria-label="Slopkins home"
-        className="pointer-events-auto absolute left-0 top-6 hidden w-[72px] justify-center transition-opacity hover:opacity-80 md:flex"
+        className="pointer-events-auto absolute left-0 top-6 hidden w-[72px] justify-center transition-opacity hover:opacity-80 md:flex lg:left-6 lg:w-auto"
       >
         <Logo className="h-10" />
       </Link>
@@ -215,9 +218,9 @@ export function NavLinks({ pathname }: { pathname?: string }) {
           buttonClassName={`${ROW} cursor-pointer text-gray-600 hover:text-gray-900`}
           menuClassName="fixed bottom-[132px] left-3"
         >
-          <GearIcon className="h-6 w-6" />
+          <MenuIcon className="h-6 w-6" />
           <span aria-hidden="true" className={LABEL}>
-            Settings
+            More
           </span>
         </SettingsMenu>
       </div>

@@ -16,6 +16,9 @@
   --liked: #2f8a62;
   --fine: #a8741a;
   --disliked: #b4435a;
+  /* JHU blue, for the eatmap: real Heritage Blue on paper. Not a verdict
+     color, so a busy day doesn't read as "liked". */
+  --jhu-blue: #002d72;
 }
 
 @theme inline {
@@ -25,6 +28,7 @@
   --color-liked: var(--liked);
   --color-fine: var(--fine);
   --color-disliked: var(--disliked);
+  --color-jhu-blue: var(--jhu-blue);
   --font-sans: var(--font-geist-sans), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   /* font-serif is kept as a name for the big text, but it's Geist too: one
@@ -74,6 +78,8 @@
   --liked: #5cc497;
   --fine: #e0b25a;
   --disliked: #e5788e;
+  /* Heritage Blue disappears on near-black; Spirit Blue reads. */
+  --jhu-blue: #68ace5;
 
   --color-heritage-blue: #ece9e3;
   --color-brand: #ece9e3;

@@ -121,14 +121,14 @@ export function RankPlate({
       <div className="flex min-h-[calc(100dvh-10rem)] flex-col md:min-h-0">
         <TopBar onBack={onBack} center={context} />
         <div className="mt-8 flex items-start gap-4">
-          <MyPlateName names={names} className="flex-1 text-[1.41rem] leading-[1.15] text-gray-500" sentence />
+          <MyPlateName names={names} className="flex-1 text-[1.2rem] leading-[1.15] text-gray-500" />
           <Thumb path={meal.photo_path} preview={photoPreview} size="lg" />
         </div>
         {extras}
 
         <ViewTransition exit="fade-out" default="none">
           <div className="mt-auto pt-12 md:mt-16">
-            <h2 className="mb-4 font-serif text-[2.29rem] leading-none">How was it?</h2>
+            <h2 className="mb-4 font-serif text-[1.95rem] leading-none">How was it?</h2>
             <ul className="border-b border-gray-200">
               {SENTIMENT_ORDER.map((s) => (
                 <li key={s}>
@@ -197,12 +197,12 @@ export function RankPlate({
             <Thumb path={meal.photo_path} preview={photoPreview} />
             {context}
           </span>
-          <MyPlateName names={names} className="text-[1.76rem] leading-[1.05] transition group-hover:opacity-70" />
+          <MyPlateName names={names} className="text-[1.5rem] leading-[1.05] transition group-hover:opacity-70" />
         </button>
 
         <div aria-hidden="true" className="flex items-center gap-3.5">
           <span className="h-px flex-1 bg-gray-200" />
-          <span className="font-serif text-[1.06rem] italic text-gray-400">or</span>
+          <span className="font-serif text-[0.98rem] italic text-gray-400">or</span>
           <span className="h-px flex-1 bg-gray-200" />
         </div>
 
@@ -213,7 +213,7 @@ export function RankPlate({
           onClick={() => answer(false)}
           className={`${half} justify-start pb-6 pt-7 duration-300 ease-out starting:translate-y-2 starting:opacity-0 motion-reduce:transition-none`}
         >
-          <span className="font-serif text-[1.76rem] leading-[1.05] transition group-hover:opacity-70">
+          <span className="font-serif text-[1.5rem] leading-[1.05] transition group-hover:opacity-70">
             {plateName(opponent.dish_names)}
           </span>
           <span className="flex items-center gap-3 text-[13px] text-gray-500">
@@ -229,7 +229,7 @@ export function RankPlate({
   // The spot is found and the save is on its way (finish already sent it).
   return (
     <div className="flex min-h-[calc(100dvh-10rem)] flex-col items-center justify-center text-center md:min-h-[30rem]">
-      <MyPlateName names={names} className="max-w-md text-[1.41rem] leading-[1.15] text-gray-500" />
+      <MyPlateName names={names} className="max-w-md text-[1.2rem] leading-[1.15] text-gray-500" />
       {failed ? (
         <div className="mt-8 w-full max-w-xs">
           <button
@@ -264,21 +264,18 @@ function isToday(iso: string) {
  */
 const MY_PLATE_TRANSITION = "rank-my-plate";
 
-/** Your plate's name in the serif, wrapped so it glides between steps. */
+/** Your plate's name, wrapped so it glides between steps. */
 export function MyPlateName({
   names,
   className = "",
-  sentence = false,
 }: {
   names: string[];
   className?: string;
-  /** "I had …." instead of just the dishes. */
-  sentence?: boolean;
 }) {
   return (
     <ViewTransition name={MY_PLATE_TRANSITION} share="morph" default="none">
       <p className={`font-serif text-pretty ${className}`}>
-        {sentence ? `I had ${plateName(names)}.` : plateName(names)}
+        {plateName(names)}
       </p>
     </ViewTransition>
   );

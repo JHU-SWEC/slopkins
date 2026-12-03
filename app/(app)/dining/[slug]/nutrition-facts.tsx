@@ -112,7 +112,7 @@ export function NutritionFacts({
         <div className="max-h-[85vh] overflow-y-auto p-6">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h2 className="font-serif text-[1.54rem] leading-[1.05]">{dish.name}</h2>
+              <h2 className="font-serif text-[1.31rem] leading-[1.05]">{dish.name}</h2>
               <p className="mt-0.5 text-sm text-gray-500">{dish.station}</p>
             </div>
             <button

@@ -27,7 +27,7 @@ export function PendingMealsList({ meals }: { meals: MealWithDishes[] }) {
         <li key={meal.id}>
           <Link href={`/rank?meal=${meal.id}`} className="flex items-center justify-between gap-4 py-3.5 transition hover:opacity-70">
             <div>
-              <p className="font-serif text-[1.19rem] leading-tight">A plate to rank</p>
+              <p className="font-serif text-[1.09rem] leading-tight">A plate to rank</p>
               <p className="mt-0.5 text-[13px] text-gray-500">{mealTitle(meal)}</p>
             </div>
             <span className="text-sm text-foreground underline decoration-gray-300 underline-offset-4">Rank it</span>

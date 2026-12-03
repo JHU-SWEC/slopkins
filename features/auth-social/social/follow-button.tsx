@@ -25,8 +25,8 @@ export function FollowButton({
   signedIn: boolean;
   /** "dark" = on the blue profile header. */
   tone?: "light" | "dark";
-  /** "compact" = a small, softly rounded button (like Instagram's) for the top right of a profile. */
-  size?: "regular" | "compact";
+  /** "block" = a full-width pill, for the button row under a profile's stats. */
+  size?: "regular" | "block";
   className?: string;
 }) {
   // What the server last confirmed. Kept here rather than read straight from
@@ -52,7 +52,10 @@ export function FollowButton({
     tone === "dark"
       ? "border border-white/40 text-white hover:bg-white/10"
       : "border border-gray-300 bg-white text-heritage-blue hover:bg-gray-50 dark:border-white/30 dark:bg-transparent dark:text-white dark:hover:bg-white/10";
-  const shape = size === "compact" ? "inline-flex h-9 items-center rounded-xl px-4" : "rounded-xl px-4 py-2";
+  const shape =
+    size === "block"
+      ? "flex h-10 w-full items-center justify-center rounded-full px-4"
+      : "rounded-xl px-4 py-2";
   const base = `group ${shape} text-sm font-semibold whitespace-nowrap transition ${className}`;
 
   // Signed-out visitors get sent to log in first.
@@ -78,7 +81,7 @@ export function FollowButton({
   }
 
   return (
-    <span className="inline-flex flex-col items-end">
+    <span className={`inline-flex flex-col items-end ${size === "block" ? "w-full" : ""}`}>
       <button
         type="button"
         onClick={toggle}

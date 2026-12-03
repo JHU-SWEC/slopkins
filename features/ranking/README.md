@@ -5,7 +5,7 @@ Log a meal, then rank the plate as a whole. Schema: [docs/database-schema.md](..
 
 ## Pipeline
 
-1. **Log** (`/dining/[slug]`; `/dining` redirects to the last hall you opened). Tap what you had (or scan your plate); the bar says it back ("I had …"). Any plate can be ranked, sides and all.
+1. **Log** (`/dining/[slug]`; `/dining` redirects to the last hall you opened). Tap what you had (or scan your plate); the bar lists them back. Any plate can be ranked, sides and all.
    - The arrow opens `/rank` with the meal as an unsaved draft (`draft.ts`, in sessionStorage). Nothing is written yet. There's no "log only": every plate gets ranked.
    - The menu lists the day's mains best-first ("Best today", by `dish_scores`), then the rest, then "Always here": dishes served every day that week (`MenuTab.staples`, from the cached week in `lib/menus.ts`).
 2. **Rank** (`/rank`). The whole plate:
@@ -39,7 +39,7 @@ Plates replaced per-dish ranking on 2026-11-26. The old `rankings`, `comparisons
 | `components/RankPlate.tsx` | Verdict / compare / comment for one plate. |
 | `components/PendingMeals.tsx` | "Plate to rank" banner. |
 | `components/rankings-list.tsx` | The profile's Rankings tab: ranked plates as numbered rows with a Best / Worst switch (`/my-list` redirects to yours). |
-| `components/score-circle.tsx` | A plate's score as a circle in its verdict color (Rankings rows, the result screen). |
+| `components/serif-score.tsx` | A score as a number in its verdict color, the one score style everywhere (feed, Rankings, eatmap, Slop of the Week). |
 
 Everything is in Supabase; you need to be signed in to log or rank. The browser sends only Nutrislice food ids. `logAndRankMealAction` re-fetches today's menu on the server, adds any new `dishes` (`rankable` from `isMain`, only on insert so admin fixes stick) and `menu_items` with the secret-key client (`lib/supabase/admin.ts`), then calls `log_meal` and `rank_plate` as the user. Dish ids everywhere else are `dishes.id`. Hall and station labels come from the `dish_places` view (latest `menu_items` row).
 

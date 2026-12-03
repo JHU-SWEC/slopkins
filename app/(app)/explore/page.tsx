@@ -19,7 +19,7 @@ export default function ExplorePage({ searchParams }: PageProps<"/explore">) {
 
       {/* Section 1: Find friends (search, then suggested people). Section 2: Slop of
           the Week, before you type. */}
-      <h2 className="mb-3 mt-8 font-serif text-[1.41rem] leading-none">Find friends</h2>
+      <h2 className="mb-3 mt-8 font-serif text-[1.2rem] leading-none">Find friends</h2>
       <Suspense fallback={<SearchBox initialQuery="" />}>
         {query.then((q) => (
           <SearchBox initialQuery={q} />

@@ -105,7 +105,7 @@ export function RankDraft({ list }: { list: RankedPlate[] }) {
   if (draft === null) {
     return (
       <div className="mt-16">
-        <p className="font-serif text-[1.76rem] leading-tight text-gray-500">There&apos;s no plate to rank.</p>
+        <p className="font-serif text-[1.5rem] leading-tight text-gray-500">There&apos;s no plate to rank.</p>
         <p className="mt-2 text-gray-500">Tap what you had on today&apos;s menu first.</p>
         <Link href="/dining" className={`mt-8 ${button("primary")}`}>
           Go to the menu
@@ -267,7 +267,7 @@ function Summary({
             <p className="text-sm text-gray-500">{headline ?? mealTitle(meal)}</p>
             {/* The reveal: the score, big, in its verdict's color. */}
             <p
-              className={`mt-2 font-serif text-[6.6rem] leading-none tabular-nums transition duration-500 ease-out starting:scale-90 starting:opacity-0 motion-reduce:transition-none ${SENTIMENT_STYLES[ranking.sentiment].number}`}
+              className={`mt-2 font-serif text-[5.61rem] leading-none tabular-nums transition duration-500 ease-out starting:scale-90 starting:opacity-0 motion-reduce:transition-none ${SENTIMENT_STYLES[ranking.sentiment].number}`}
             >
               <span className="rarity:hidden">{formatScore(ranking.score)}</span>
               <span className="hidden text-[4rem] rarity:inline">{RARITIES[rarityOf(ranking.score)].name}</span>
@@ -275,12 +275,12 @@ function Summary({
             <p className="mt-5 text-[17px]">
               #{ranking.rank} of {list.length} on your list
             </p>
-            <MyPlateName names={names} className="mt-6 max-w-md text-[1.19rem] leading-[1.2] text-gray-500" />
+            <MyPlateName names={names} className="mt-6 max-w-md text-[1.09rem] leading-[1.2] text-gray-500" />
           </>
         ) : (
           <>
             <p className="text-sm text-gray-500">{mealTitle(meal)}</p>
-            <MyPlateName names={names} className="mt-3 max-w-md text-[1.76rem] leading-[1.1]" />
+            <MyPlateName names={names} className="mt-3 max-w-md text-[1.5rem] leading-[1.1]" />
             <p className="mt-4 text-gray-500">Logged, not ranked yet.</p>
             <button type="button" onClick={onRank} className={`mt-6 ${button("primary")}`}>
               Rank it

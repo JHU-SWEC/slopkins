@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { SerifScore } from "@/features/ranking/components/score-circle";
+import { SerifScore } from "@/features/ranking/components/serif-score";
 import { listBox } from "@/features/ranking/components/styles";
 import { bandOf, formatScore } from "@/features/ranking/score";
 import { createClient } from "@/lib/supabase/server";
@@ -58,7 +58,7 @@ export default async function SlopOfTheWeek() {
   return (
     <section className="mt-10">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-serif text-[1.41rem] leading-none">Slop of the Week</h2>
+        <h2 className="font-serif text-[1.2rem] leading-none">Slop of the Week</h2>
         <p className="text-sm text-gray-500">
           {awards.lastWeek ? "Last week" : awards.end === todayISO() ? "Ends today" : "Ends Saturday"} ·{" "}
           {weekRange(awards.start, awards.end)}
@@ -73,10 +73,10 @@ export default async function SlopOfTheWeek() {
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] text-gray-500">{label}</p>
-                <p className="truncate font-serif text-[1.19rem] leading-tight">{award.name}</p>
+                <p className="truncate font-serif text-[1.09rem] leading-tight">{award.name}</p>
                 <p className="text-[13px] text-gray-500">{detail}</p>
               </div>
-              <SerifScore score={award.score} sentiment={bandOf(award.score)} className="text-[1.32rem]" />
+              <SerifScore score={award.score} sentiment={bandOf(award.score)} className="text-[1.06rem]" />
             </Row>
           </li>
         ))}

@@ -15,10 +15,11 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/dinin
   const { searchParams } = request.nextUrl;
   const date = searchParams.get("date") ?? "";
   const foodId = Number(searchParams.get("food"));
-  // Only days a menu page can show (plus yesterday, for a page left open past
-  // midnight), so nobody can make the server fetch arbitrary weeks.
+  // Only days a menu page can show (plus the day that just fell off the start,
+  // for a page left open past midnight), so nobody can make the server fetch
+  // arbitrary weeks.
   const today = todayISO();
-  const days = [addDays(today, -1), ...menuDays(today)];
+  const days = [addDays(menuDays(today)[0], -1), ...menuDays(today)];
   if (!hall || !days.includes(date) || !Number.isInteger(foodId)) {
     return NextResponse.json({ error: "Bad request" }, { status: 400 });
   }

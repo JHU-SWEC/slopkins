@@ -1,6 +1,6 @@
 import { getHall, halls } from "@/lib/halls";
 
-/** The hall you last opened on the Log tab, by slug (see remember-hall.tsx). */
+/** The hall you last opened on the Menus tab, by slug (see remember-hall.tsx). */
 export const LAST_HALL_COOKIE = "last-hall";
 
 /** Where /dining goes: your last hall, or the first one. */

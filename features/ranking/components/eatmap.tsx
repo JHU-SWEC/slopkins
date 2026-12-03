@@ -4,9 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { getHall } from "@/lib/halls";
 import { addDays, formatDay } from "@/lib/dates";
 import { MONTHS, monthBlocks, platesByDay } from "../eatmap-data";
-import { formatScore } from "../score";
 import type { RankedPlate } from "../types";
-import { SENTIMENT_STYLES } from "./styles";
+import { SerifScore } from "./serif-score";
 
 /** Largest a square gets on wide screens, in px (smaller on phones). */
 const MAX_CELL = 14;
@@ -15,8 +14,8 @@ const GAP = 3;
 const MONTH_GAP = 8;
 
 // Squares get deeper the more plates were ranked that day (0, 1, 2, 3+), in
-// the "liked" green (which has its own dark-mode shade).
-const LEVELS = ["bg-gray-100", "bg-liked/30", "bg-liked/65", "bg-liked"];
+// JHU blue (Spirit Blue in dark mode). Not green: that's the "liked" verdict.
+const LEVELS = ["bg-gray-100", "bg-jhu-blue/30", "bg-jhu-blue/65", "bg-jhu-blue"];
 
 /**
  * A GitHub-style map of the last six months: one square per day, darker the
@@ -78,16 +77,16 @@ export function Eatmap({ plates, today }: { plates: RankedPlate[]; today: string
 
   return (
     <section aria-label="Dining activity" className="mb-6">
-      <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-500">
-        <span>
-          Active days <span className="font-semibold tabular-nums text-gray-900">{activeDays}</span>
-        </span>
-        <span>
-          Longest streak{" "}
-          <span className="font-semibold tabular-nums text-gray-900">
-            {longest} {longest === 1 ? "day" : "days"}
-          </span>
-        </span>
+      {/* Numbers first. A one-day run isn't a streak, so it shows from two. */}
+      <p className="text-sm text-gray-500">
+        <span className="font-semibold tabular-nums text-gray-900">{activeDays}</span>{" "}
+        {activeDays === 1 ? "active day" : "active days"}
+        {longest >= 2 && (
+          <>
+            {" · "}
+            <span className="font-semibold tabular-nums text-gray-900">{longest}</span>-day best streak
+          </>
+        )}
       </p>
 
       <div
@@ -184,13 +183,7 @@ export function Eatmap({ plates, today }: { plates: RankedPlate[]; today: string
               <ul className="mt-2 space-y-2">
                 {openPlates.map((plate) => (
                   <li key={plate.meal_id} className="flex min-w-0 items-center gap-2.5 text-sm">
-                    <span
-                      className={`grid size-7 shrink-0 place-items-center rounded-full border-[1.5px] border-gray-200 bg-white text-[11px] font-semibold tabular-nums ${
-                        SENTIMENT_STYLES[plate.sentiment].number
-                      }`}
-                    >
-                      {formatScore(plate.score)}
-                    </span>
+                    <SerifScore score={plate.score} sentiment={plate.sentiment} className="min-w-7 text-[0.95rem]" />
                     <span className="min-w-0 flex-1 truncate">{plate.dish_names.join(", ") || "A plate"}</span>
                     <span className="shrink-0 text-xs text-gray-500">
                       {[plate.hall_slug && getHall(plate.hall_slug)?.name, plate.meal].filter(Boolean).join(" · ")}

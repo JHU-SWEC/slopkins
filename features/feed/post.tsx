@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Avatar } from "@/features/auth-social/profile/avatar";
 import { avatarSrc, shownName } from "@/features/auth-social/profile/shared";
 import { timeAgo } from "@/features/auth-social/activity/shared";
-import { SerifScore } from "@/features/ranking/components/score-circle";
+import { SerifScore } from "@/features/ranking/components/serif-score";
 import { mealPhotoSrc } from "@/features/ranking/photo";
 import { LikeButton } from "./like-button";
 import { PostComments } from "./post-comments";
@@ -66,8 +66,8 @@ export function Post({
             <time dateTime={post.at}>{timeAgo(post.at, now)}</time>
           </p>
         </div>
-        {/* The plate's score: a light gray circle with the number in its
-            sentiment color, in the same spot on every post. Your own unranked plate gets a nudge to rank it instead. */}
+        {/* The plate's score in its verdict color, in the same spot on every post.
+            Your own unranked plate gets a nudge to rank it instead. */}
         {post.ranking ? (
           <SerifScore score={post.ranking.score} sentiment={post.ranking.sentiment} />
         ) : (
@@ -84,7 +84,7 @@ export function Post({
 
       {/* What was on the plate, as one line: a short generated title. */}
       {post.dishes.length > 0 && (
-        <p className="mt-4 break-words font-serif text-[1.41rem] leading-[1.12] text-pretty">
+        <p className="mt-4 break-words font-serif text-[1.2rem] leading-[1.12] text-pretty">
           {plateTitle(post.dishes, post.meal)}
         </p>
       )}
@@ -121,9 +121,9 @@ export function Post({
           save={rowEnd}
         />
       ) : (
-        <div className="mt-2 flex items-center">
+        <div className="mt-2 flex items-center gap-6">
           <LikeButton mealId={post.id} liked={post.likedByMe} likes={post.likes} />
-          {menu}
+          {menu && <div className="-mx-3">{menu}</div>}
           {rowEnd}
         </div>
       )}

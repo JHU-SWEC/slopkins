@@ -44,7 +44,7 @@ async function RankQueue({ searchParams }: { searchParams: PageProps<"/rank">["s
   if (!meal || meal.user_id !== user.id) {
     return (
       <div className="mt-16">
-        <p className="font-serif text-[1.76rem] leading-tight text-gray-500">That meal couldn&apos;t be found.</p>
+        <p className="font-serif text-[1.5rem] leading-tight text-gray-500">That meal couldn&apos;t be found.</p>
         <Link href="/dining" className={`mt-8 ${button("primary")}`}>
           Go to the menu
         </Link>

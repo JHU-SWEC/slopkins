@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import {
   getProfileData,
-  getProfileRank,
+  getPlateCount,
   getProfileTabsData,
 } from "@/features/auth-social/profile/queries";
 import { ProfileView } from "@/features/auth-social/profile/profile-view";
@@ -33,10 +33,10 @@ async function MyProfile() {
   if (!user) redirect("/login");
 
   // Your id is known already, so the tabs start loading alongside the header.
-  const tabs = getProfileTabsData(supabase, user.id, { isOwner: true });
-  const [data, rank] = await Promise.all([
+  const tabs = getProfileTabsData(supabase, user.id);
+  const [data, plates] = await Promise.all([
     getProfileData(supabase, { id: user.id }),
-    getProfileRank(supabase, user.id),
+    getPlateCount(supabase, user.id),
   ]);
   if (!data) {
     return (
@@ -49,5 +49,5 @@ async function MyProfile() {
     );
   }
 
-  return <ProfileView data={{ ...data, rank }} tabs={tabs} isOwner />;
+  return <ProfileView data={{ ...data, plates }} tabs={tabs} isOwner />;
 }
