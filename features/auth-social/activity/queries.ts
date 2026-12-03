@@ -22,8 +22,7 @@ export type ActivityItem =
       at: string;
       person: PersonBasics;
       /** Which of your meals they saved to Want to Try. */
-      hall: { slug: string; name: string } | null;
-      meal: string | null;
+      post: PostRef;
     }
   | {
       kind: "comment";
@@ -31,20 +30,32 @@ export type ActivityItem =
       at: string;
       person: PersonBasics;
       /** Which of your meals they commented on. */
-      hall: { slug: string; name: string } | null;
-      meal: string | null;
+      post: PostRef;
       body: string;
     }
   | {
+      /** Everyone who liked one of your meals, in one line. */
       kind: "like";
       key: string;
+      /** The newest like. */
       at: string;
+      /** Who liked it most recently. */
       person: PersonBasics;
-      /** Which of your meals they liked. */
-      hall: { slug: string; name: string } | null;
-      meal: string | null;
+      /** Everyone else who liked it, newest first. */
+      others: PersonBasics[];
+      post: PostRef;
     }
   | FavoriteOnMenuItem;
+
+/** Which of your meals a notification is about, for its link and thumbnail. */
+export type PostRef = {
+  /** meals.id: the post lives at /post/<id>. */
+  id: number;
+  hall: { slug: string; name: string } | null;
+  meal: string | null;
+  /** Path in the meal-photos bucket, or null if it has no photo (or it was removed). */
+  photoPath: string | null;
+};
 
 /** One of your favorite dishes is on today's menu. Not from a person. */
 export type FavoriteOnMenuItem = {
@@ -59,6 +70,29 @@ export type FavoriteOnMenuItem = {
 const PERSON = "id, username, display_name, avatar_url";
 const DAYS_BACK = 30;
 const MAX_ITEMS = 60;
+// Likes are grouped by post, so read more of them than lines we show.
+const MAX_LIKES = 300;
+const ON_MY_MEAL = "meal:meals!inner(id, user_id, meal, photo_path, photo_deleted_at, hall:dining_halls(slug, name))";
+
+type MealRow = {
+  id: number;
+  meal: string | null;
+  photo_path: string | null;
+  photo_deleted_at: string | null;
+  hall: unknown;
+};
+
+function toPostRef(value: unknown): PostRef | null {
+  const meal = one<MealRow>(value);
+  if (!meal) return null;
+  return {
+    id: meal.id,
+    hall: one<{ slug: string; name: string }>(meal.hall),
+    meal: meal.meal ?? null,
+    // A removed photo stays in storage but isn't shown (same as get_posts).
+    photoPath: meal.photo_deleted_at ? null : meal.photo_path,
+  };
+}
 
 // Supabase can return a joined row as an object or a one-item list. Normalize it.
 function one<T>(value: unknown): T | null {
@@ -96,18 +130,18 @@ export async function getActivity(
     supabase
       .from("meal_likes")
       .select(
-        `meal_id, created_at, person:profiles!meal_likes_user_id_fkey(${PERSON}), meal:meals!inner(user_id, meal, hall:dining_halls(slug, name))`,
+        `meal_id, created_at, person:profiles!meal_likes_user_id_fkey(${PERSON}), ${ON_MY_MEAL}`,
       )
       .eq("meal.user_id", viewerId)
       .neq("user_id", viewerId)
       .gte("created_at", since)
       .order("created_at", { ascending: false })
-      .limit(MAX_ITEMS),
+      .limit(MAX_LIKES),
     // Comments other people left on your meals.
     supabase
       .from("meal_comments")
       .select(
-        `id, body, created_at, person:profiles!meal_comments_user_id_fkey(${PERSON}), meal:meals!inner(user_id, meal, hall:dining_halls(slug, name))`,
+        `id, body, created_at, person:profiles!meal_comments_user_id_fkey(${PERSON}), ${ON_MY_MEAL}`,
       )
       .eq("meal.user_id", viewerId)
       .neq("user_id", viewerId)
@@ -118,7 +152,7 @@ export async function getActivity(
     supabase
       .from("saved_plates")
       .select(
-        `id, created_at, person:profiles!saved_plates_user_id_fkey(${PERSON}), meal:meals!inner(user_id, meal, hall:dining_halls(slug, name))`,
+        `id, created_at, person:profiles!saved_plates_user_id_fkey(${PERSON}), ${ON_MY_MEAL}`,
       )
       .eq("meal.user_id", viewerId)
       .neq("user_id", viewerId)
@@ -147,46 +181,52 @@ export async function getActivity(
     items.push({ kind: "follow", key: `follow-${person.id}`, at, person, iFollow: iFollow.has(person.id) });
   }
 
+  // One line per post for likes, however many: "Sam, Alex and 3 others liked
+  // your lunch". Rows come newest first, so the first like seen for a post is
+  // its newest and sets the line's time.
+  const likesByPost = new Map<number, Extract<ActivityItem, { kind: "like" }>>();
   for (const row of (likesOnMine.data ?? []) as Record<string, unknown>[]) {
     const person = one<PersonBasics>(row.person);
-    const meal = one<{ meal: string | null; hall: unknown }>(row.meal);
-    if (!person || !meal) continue;
-    items.push({
-      kind: "like",
-      key: `like-${person.id}-${row.meal_id}`,
-      at: row.created_at as string,
-      person,
-      hall: one<{ slug: string; name: string }>(meal.hall),
-      meal: meal.meal ?? null,
-    });
+    const post = toPostRef(row.meal);
+    if (!person || !post) continue;
+    const line = likesByPost.get(post.id);
+    if (line) line.others.push(person);
+    else
+      likesByPost.set(post.id, {
+        kind: "like",
+        key: `like-${post.id}`,
+        at: row.created_at as string,
+        person,
+        others: [],
+        post,
+      });
   }
+  items.push(...likesByPost.values());
 
   for (const row of (commentsOnMine.data ?? []) as Record<string, unknown>[]) {
     const person = one<PersonBasics>(row.person);
-    const meal = one<{ meal: string | null; hall: unknown }>(row.meal);
-    if (!person || !meal) continue;
+    const post = toPostRef(row.meal);
+    if (!person || !post) continue;
     items.push({
       kind: "comment",
       key: `comment-${row.id}`,
       at: row.created_at as string,
       person,
-      hall: one<{ slug: string; name: string }>(meal.hall),
-      meal: meal.meal ?? null,
+      post,
       body: row.body as string,
     });
   }
 
   for (const row of (savesOfMine.data ?? []) as Record<string, unknown>[]) {
     const person = one<PersonBasics>(row.person);
-    const meal = one<{ meal: string | null; hall: unknown }>(row.meal);
-    if (!person || !meal) continue;
+    const post = toPostRef(row.meal);
+    if (!person || !post) continue;
     items.push({
       kind: "save",
       key: `save-${row.id}`,
       at: row.created_at as string,
       person,
-      hall: one<{ slug: string; name: string }>(meal.hall),
-      meal: meal.meal ?? null,
+      post,
     });
   }
 
@@ -256,4 +296,41 @@ export async function countNewActivity(
   if (failed) throw failed.error;
   const newFavorites = favorites.filter((item) => item.at > after).length;
   return results.reduce((total, result) => total + (result.count ?? 0), newFavorites);
+}
+
+/**
+ * When you last opened your notifications (ISO), or null if you never have.
+ * Stored in activity_seen, so it's the same on every device. `legacyCookie`
+ * is the old per-browser cookie, used only until the first visit that writes
+ * the table, so nobody's notifications all turn "new" at once.
+ */
+export async function getActivitySeenAt(
+  supabase: SupabaseClient,
+  viewerId: string,
+  legacyCookie: string | null,
+): Promise<string | null> {
+  const { data, error } = await supabase
+    .from("activity_seen")
+    .select("seen_at")
+    .eq("user_id", viewerId)
+    .maybeSingle();
+  if (error) console.warn("[activity] seen_at", error.message);
+  const seenAt = (data?.seen_at as string | undefined) ?? legacyCookie;
+  // Same format as the timestamps it's compared with in the browser.
+  return seenAt ? new Date(seenAt).toISOString() : null;
+}
+
+/**
+ * Record that you just opened your notifications. Returns when you'd last
+ * opened them before this (ISO, or null), so this visit can still highlight
+ * what's new.
+ */
+export async function markActivitySeenNow(
+  supabase: SupabaseClient,
+  legacyCookie: string | null,
+): Promise<string | null> {
+  const { data, error } = await supabase.rpc("mark_activity_seen");
+  if (error) console.warn("[activity] mark seen", error.message);
+  const previous = (data as string | null) ?? legacyCookie;
+  return previous ? new Date(previous).toISOString() : null;
 }

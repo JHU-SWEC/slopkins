@@ -4,10 +4,10 @@ import { Avatar } from "@/features/auth-social/profile/avatar";
 import { avatarSrc, shownName } from "@/features/auth-social/profile/shared";
 import { timeAgo } from "@/features/auth-social/activity/shared";
 import { SerifScore } from "@/features/ranking/components/score-circle";
-import { plateName } from "@/features/ranking/format";
 import { mealPhotoSrc } from "@/features/ranking/photo";
 import { LikeButton } from "./like-button";
 import { PostComments } from "./post-comments";
+import { plateTitle } from "./plate-title";
 import { PostMenu } from "./post-menu";
 import type { FeedComment, FeedPost } from "./queries";
 import { SaveCount, SavePlateButton } from "./save-plate-button";
@@ -82,10 +82,10 @@ export function Post({
         )}
       </div>
 
-      {/* What was on the plate, as one line: the plate's name. */}
+      {/* What was on the plate, as one line: a short generated title. */}
       {post.dishes.length > 0 && (
-        <p className="mt-4 font-serif text-[1.41rem] leading-[1.12] text-pretty">
-          {plateName(post.dishes.map((dish) => dish.name))}
+        <p className="mt-4 break-words font-serif text-[1.41rem] leading-[1.12] text-pretty">
+          {plateTitle(post.dishes, post.meal)}
         </p>
       )}
 

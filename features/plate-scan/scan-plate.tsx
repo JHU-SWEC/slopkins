@@ -11,7 +11,7 @@ import type { MenuDish } from "@/lib/menu-parse";
 import { button } from "@/lib/ui";
 import { registerActiveScan } from "./active-scan";
 import { buildCandidates, dishCandidates } from "./candidates";
-import { createScanner, fetchEmbeddings, FIRST_DOWNLOAD_MB, isModelCached, logScan, requestPersist, type Scanner } from "./client";
+import { createScanner, fetchEmbeddings, FIRST_DOWNLOAD_MB, isModelCached, rankStations, recordScan, requestPersist, setVectorConsent, type Scanner, type StationResults } from "./client";
 import { scaledSize } from "./crops";
 import type { Meal } from "./names";
 import { DEFAULT_PRIOR_MAIN, type Chip } from "./score";
@@ -102,6 +102,10 @@ const STEPS = {
 export default function ScanPlate({
   hallSlug,
   meal,
+  date,
+  menuTypeSlug,
+  onScanStart,
+  onScanReady,
   dishes,
   isPicked,
   onChip,
@@ -111,11 +115,15 @@ export default function ScanPlate({
 }: {
   hallSlug: string;
   meal: Meal;
+  date: string;
+  menuTypeSlug: string;
+  onScanStart: (id: string) => void;
+  onScanReady: (id: string) => void;
   dishes: MenuDish[];
   /** Whether any of these dishes is in the cart. */
   isPicked: (ids: number[]) => boolean;
   /** A dish chip was tapped: remove its dishes if picked, otherwise add the first. */
-  onChip: (ids: number[]) => void;
+  onChip: (ids: number[], station?: string) => void;
   /** A build-your-own station chip was tapped: filter the menu to it. */
   onShowStation: (station: string) => void;
   /** Use the scanned photo as the meal photo (uploads it). */
@@ -131,6 +139,13 @@ export default function ScanPlate({
   // Chips and photo live apart from status, so a second scan keeps them until
   // its photo is chosen.
   const [result, setResult] = useState<Result | null>(null);
+  const [useAsMealPhoto, setUseAsMealPhoto] = useState(true);
+  const [shareVectors, setShareVectors] = useState(false);
+  const [vectorMessage, setVectorMessage] = useState("");
+  const [stationResults, setStationResults] = useState<StationResults>({ status: "none", items: {} });
+  const [openStation, setOpenStation] = useState<string | null>(null);
+  const recording = useRef<ReturnType<typeof recordScan> | null>(null);
+  const cancelStations = useRef<(() => void) | null>(null);
   const [usedPhoto, setUsedPhoto] = useState(false);
   const [again, setAgain] = useState(false);
   // Dishes added by hand from the menu, shown as chips after the suggestions.
@@ -149,11 +164,17 @@ export default function ScanPlate({
   // Refs, not state: reset() runs from a cleanup that only sees the first render.
   const generation = useRef(0);
   const scanner = useRef<Scanner | null>(null);
+  const scanning = useRef(false);
   const thumb = useRef<string | null>(null);
   const camera = useRef<HTMLInputElement>(null);
   const library = useRef<HTMLInputElement>(null);
 
   const dropResult = useCallback(() => {
+    cancelStations.current?.();
+    cancelStations.current = null;
+    recording.current = null;
+    setOpenStation(null);
+    setStationResults({ status: "none", items: {} });
     if (thumb.current) URL.revokeObjectURL(thumb.current);
     thumb.current = null;
     setResult(null);
@@ -166,6 +187,7 @@ export default function ScanPlate({
   /** Back to the Scan plate button: stops any scan, frees the model and the thumbnail. */
   const reset = useCallback(() => {
     generation.current++;
+    scanning.current = false;
     scanner.current?.dispose();
     scanner.current = null;
     markRunning(false);
@@ -187,7 +209,7 @@ export default function ScanPlate({
   // mounted, opening the cart cancels a running scan (see active-scan.ts).
   useLayoutEffect(() => {
     const unregister = registerActiveScan(() => {
-      if (scanner.current) reset();
+      if (scanning.current) reset();
     });
     return () => {
       unregister();
@@ -208,6 +230,11 @@ export default function ScanPlate({
 
   async function scan(file: File) {
     const attempt = ++generation.current;
+    scanning.current = true;
+    const id = crypto.randomUUID();
+    onScanStart(id);
+    const consent = shareVectors ? setVectorConsent(true).catch(() => null) : Promise.resolve(null);
+    dropResult();
     const current = () => attempt === generation.current;
     setAgain(false);
     setProgress(null);
@@ -245,7 +272,7 @@ export default function ScanPlate({
       }
       setStatus("processing");
       const groups = buildCandidates(dishes, meal, embeddings, STATIONS);
-      const { chips, timings } = await step(STEPS.analyze, worker.suggest(bitmap, groups, DEFAULT_PRIOR_MAIN));
+      const { chips, crops, timings } = await step(STEPS.analyze, worker.suggest(bitmap, groups, DEFAULT_PRIOR_MAIN));
       if (!current()) return;
       console.info("[plate-scan] timings (ms)", timings);
 
@@ -256,10 +283,38 @@ export default function ScanPlate({
       thumb.current = URL.createObjectURL(file);
       setResult({ chips, photo: file, thumb: thumb.current });
       markRunning(false);
+      scanning.current = false;
       setStatus("suggestions");
-      logScan(hallSlug, meal, chips);
+      onScanReady(id);
+      const log = recordScan(id, { hallSlug, meal, date, menuTypeSlug }, chips, crops, consent);
+      recording.current = log;
+      const controller = new AbortController();
+      if (chips.some((chip) => chip.station)) {
+        setStationResults({ status: "loading", items: {} });
+        const finish = (results: StationResults) => {
+          window.clearTimeout(timeout);
+          cancelStations.current = null;
+          log.finalize(results);
+          if (current() && !controller.signal.aborted) setStationResults(results);
+          controller.abort();
+        };
+        const timeout = window.setTimeout(() => finish({ status: "timeout", items: {} }), 5000);
+        cancelStations.current = () => finish({ status: "cancelled", items: {} });
+        void rankStations(dishes, chips, crops, embeddings, controller.signal).then((results) => {
+          if (!controller.signal.aborted) finish(results);
+        }).catch(() => {
+          if (!controller.signal.aborted) finish({ status: "failed", items: {} });
+        });
+      } else {
+        log.finalize({ status: "none", items: {} });
+      }
+      if (useAsMealPhoto) {
+        onUsePhoto(file);
+        setUsedPhoto(true);
+      }
     } catch (caught) {
       if (!current()) return;
+      scanning.current = false;
       markRunning(false);
       scanner.current?.dispose();
       scanner.current = null;
@@ -310,6 +365,59 @@ export default function ScanPlate({
     </div>
   );
 
+  function toggleSuggestion(chip: Chip, station?: string) {
+    recording.current?.event(isPicked(chip.ids) ? "remove" : "add", chip, station);
+    onChip(chip.ids, station);
+  }
+
+  function showStation(chip: Chip) {
+    if (!chip.station) return;
+    recording.current?.event("open", chip);
+    if (stationResults.status === "loading" || stationResults.items[chip.station]?.length) {
+      setOpenStation(chip.station);
+    } else {
+      onShowStation(chip.station);
+    }
+  }
+
+  async function removeVectors() {
+    setShareVectors(false);
+    setVectorMessage("");
+    try {
+      await setVectorConsent(false);
+      setVectorMessage("Saved scan data for model improvement was deleted.");
+    } catch {
+      setVectorMessage("Couldn’t delete saved scan data. Try again.");
+    }
+  }
+
+  const mealPhotoOption = (
+    <label className="mt-3 flex items-center gap-2 text-sm">
+      <input
+        type="checkbox"
+        checked={useAsMealPhoto}
+        onChange={(event) => setUseAsMealPhoto(event.target.checked)}
+        className="accent-brand"
+      />
+      Use as meal photo
+    </label>
+  );
+
+  const dataOptions = (
+    <div className="mt-3 space-y-1 text-xs text-gray-600">
+      <p>Suggestions and taps may be linked to your logged meal.</p>
+      <label className="flex items-center gap-2">
+        <input type="checkbox" className="accent-brand" checked={shareVectors}
+          onChange={(event) => setShareVectors(event.target.checked)} />
+        Share photo-derived data for model improvement
+      </label>
+      <button type="button" className="font-semibold text-brand" onClick={() => void removeVectors()}>
+        Delete my saved model-improvement data
+      </button>
+      {vectorMessage && <p role="status">{vectorMessage}</p>}
+    </div>
+  );
+
   return (
     <div className="mt-4">
       {/* Always mounted, so a tap on a button reaches them as a user gesture. */}
@@ -333,6 +441,8 @@ export default function ScanPlate({
             We&apos;ll suggest dishes from this menu. Nothing is added until you tap it.
             {(firstTime || cached === false) && ` First scan downloads about ${FIRST_DOWNLOAD_MB} MB once. Wi-Fi recommended.`}
           </p>
+          {mealPhotoOption}
+          {dataOptions}
           <div className="mt-3.5">{photoButtons}</div>
         </Panel>
       )}
@@ -391,7 +501,8 @@ export default function ScanPlate({
                 <li key={`station:${chip.station}`}>
                   <button
                     type="button"
-                    onClick={() => onShowStation(chip.station!)}
+                    aria-expanded={openStation === chip.station}
+                    onClick={() => showStation(chip)}
                     className={`${ROW} justify-between text-gray-500`}
                   >
                     Something from {chip.label} <span aria-hidden="true">›</span>
@@ -399,7 +510,7 @@ export default function ScanPlate({
                 </li>
               ) : (
                 <li key={`dish:${chip.ids[0]}`}>
-                  <button type="button" aria-pressed={isPicked(chip.ids)} onClick={() => onChip(chip.ids)} className={ROW}>
+                  <button type="button" aria-pressed={isPicked(chip.ids)} onClick={() => toggleSuggestion(chip)} className={ROW}>
                     <span className="min-w-0 flex-1">
                       <span className="block text-[17px]">{chip.label}</span>
                       {chip.alternates.length > 0 && (
@@ -421,6 +532,26 @@ export default function ScanPlate({
               </li>
             ))}
           </ul>
+
+          {openStation && (
+            <div className="mt-3 flex flex-wrap gap-2" aria-label={openStation}>
+              {stationResults.status === "loading" && <p role="status" className="text-sm">Finding likely items…</p>}
+              {stationResults.items[openStation]?.map((item) => (
+                <button
+                  key={item.ids[0]}
+                  type="button"
+                  aria-pressed={isPicked(item.ids)}
+                  className={button(isPicked(item.ids) ? "primary" : "secondary", { size: "sm" })}
+                  onClick={() => toggleSuggestion(item, openStation)}
+                >
+                  {item.label}
+                </button>
+              ))}
+              <button type="button" className="text-sm font-semibold text-brand" onClick={() => onShowStation(openStation)}>
+                All {openStation} items
+              </button>
+            </div>
+          )}
 
           {(adding || result.chips.length === 0) && (
             <div className="mt-3">
@@ -470,7 +601,7 @@ export default function ScanPlate({
               }}
               className={`${LINK} disabled:no-underline disabled:text-gray-500`}
             >
-              {usedPhoto ? "✓ Meal photo added" : "Use as meal photo"}
+              {usedPhoto ? "See photo in Review meal" : "Use as meal photo"}
             </button>
             {!again && (
               <button type="button" onClick={() => setAgain(true)} className={LINK}>
@@ -478,7 +609,13 @@ export default function ScanPlate({
               </button>
             )}
           </div>
-          {again && <div className="mt-3">{photoButtons}</div>}
+          {again && (
+            <>
+              {mealPhotoOption}
+              {dataOptions}
+              <div className="mt-3">{photoButtons}</div>
+            </>
+          )}
         </Panel>
       )}
     </div>

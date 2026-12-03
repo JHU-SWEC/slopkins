@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { dishCandidates } from "@/features/plate-scan/candidates";
 import { useMealPhoto } from "@/features/ranking/components/meal-photo-picker";
-import { saveDraft } from "@/features/ranking/draft";
+import { saveDraft, type MealDishSource } from "@/features/ranking/draft";
 import { SENTIMENT_STYLES } from "@/features/ranking/components/styles";
 import { FavoriteToggle } from "@/features/ranking/components/favorite-toggle";
 import { WantToTryToggle } from "@/features/ranking/components/want-to-try-buttons";
@@ -90,6 +90,11 @@ export function MenuPicker({
   const [tabIndex, setTabIndex] = useState(firstTab);
   // Your plate, in the order you picked.
   const [plate, setPlate] = useState<Map<number, MenuDish>>(new Map());
+  // Which tab and station each pick came from, when we know it (for plate titles).
+  const sources = useRef(new Map<number, MealDishSource | null>());
+  // A scan started on an empty plate, and the scan whose suggestions built it.
+  const attributableScan = useRef<string | null>(null);
+  const confirmedScan = useRef<string | null>(null);
   const [scanOpen, setScanOpen] = useState(false);
   const [showStaples, setShowStaples] = useState(false);
   const [query, setQuery] = useState("");
@@ -116,13 +121,22 @@ export function MenuPicker({
   // kitchens have no meal, so a plate can mix kitchens.
   const keepPlate = tabs.every((t) => t.meal === null);
   function switchTab(index: number) {
+    attributableScan.current = null;
+    confirmedScan.current = null;
     setTabIndex(index);
     setScanOpen(false);
     setQuery("");
     if (!keepPlate) setPlate(new Map());
   }
 
-  function toggle(dish: MenuDish) {
+  function toggle(dish: MenuDish, knownStation = false) {
+    if (plate.has(dish.id)) {
+      if (plate.size === 1) confirmedScan.current = null;
+      sources.current.delete(dish.id);
+    } else {
+      const unique = tab.dishes.filter((row) => row.id === dish.id).length === 1;
+      sources.current.set(dish.id, knownStation || unique ? { tab: tab.menuTypeSlug, station: dish.station } : null);
+    }
     setPlate((prev) => {
       const next = new Map(prev);
       if (next.has(dish.id)) next.delete(dish.id);
@@ -132,16 +146,18 @@ export function MenuPicker({
   }
 
   // A scan suggestion may stand for several ids (one dish listed twice).
-  function toggleChip(ids: number[]) {
+  function toggleChip(ids: number[], station?: string) {
     if (ids.some((id) => plate.has(id))) {
+      if ([...plate.keys()].every((id) => ids.includes(id))) confirmedScan.current = null;
+      ids.forEach((id) => sources.current.delete(id));
       setPlate((prev) => {
         const next = new Map(prev);
         ids.forEach((id) => next.delete(id));
         return next;
       });
     } else {
-      const dish = tab.dishes.find((d) => d.id === ids[0]);
-      if (dish) toggle(dish);
+      const dish = tab.dishes.find((d) => d.id === ids[0] && (station === undefined || d.station === station));
+      if (dish) toggle(dish, station !== undefined);
     }
   }
 
@@ -164,8 +180,13 @@ export function MenuPicker({
       menuTypeSlug: tab.menuTypeSlug,
       meal: tab.meal,
       foodIds: picks.map((dish) => dish.id),
+      dishSources: Object.fromEntries(picks.map((dish) => [dish.id, sources.current.get(dish.id) ?? null])),
+      serviceDate: date,
       dishNames: picks.map((dish) => dish.name),
       photoPath: photo.path,
+      scan: confirmedScan.current
+        ? { id: confirmedScan.current, date, stations: Object.fromEntries(picks.map((dish) => [dish.id, dish.station])) }
+        : undefined,
       caption: "",
       createdAt: new Date().toISOString(),
     });
@@ -198,9 +219,10 @@ export function MenuPicker({
     return parts.join(" · ");
   }
 
-  function rowProps(dish: MenuDish) {
+  // knownStation: the row sits under its station's name, so the pick's station is certain.
+  function rowProps(dish: MenuDish, knownStation = false) {
     return canPick
-      ? { onClick: () => toggle(dish), "aria-pressed": plate.has(dish.id) }
+      ? { onClick: () => toggle(dish, knownStation), "aria-pressed": plate.has(dish.id) }
       : { onClick: () => setSheetDish(dish) };
   }
 
@@ -342,6 +364,15 @@ export function MenuPicker({
             key={tab.menuTypeSlug}
             hallSlug={hallSlug}
             meal={scanMeal}
+            date={date}
+            menuTypeSlug={tab.menuTypeSlug}
+            onScanStart={(id) => {
+              attributableScan.current = plate.size === 0 ? id : null;
+              confirmedScan.current = null;
+            }}
+            onScanReady={(id) => {
+              if (attributableScan.current === id) confirmedScan.current = id;
+            }}
             dishes={tab.dishes}
             isPicked={(ids) => ids.some((id) => plate.has(id))}
             onChip={toggleChip}
@@ -446,7 +477,7 @@ export function MenuPicker({
                         <li key={dish.id}>
                           <button
                             type="button"
-                            {...rowProps(dish)}
+                            {...rowProps(dish, true)}
                             className={`py-1.5 text-left text-[15px] transition ${
                               on ? "text-foreground underline decoration-foreground underline-offset-4" : "text-gray-500 hover:text-foreground"
                             }`}
