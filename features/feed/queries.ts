@@ -1,3 +1,4 @@
+import type { PlateDish } from "./plate-title";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Profile } from "@/features/auth-social/profile/shared";
 import type { Sentiment } from "@/features/ranking/types";
@@ -5,10 +6,7 @@ import type { Sentiment } from "@/features/ranking/types";
 type PersonBasics = Pick<Profile, "id" | "username" | "display_name" | "avatar_url">;
 
 /** One dish in a feed post. */
-export type FeedDish = {
-  id: number;
-  name: string;
-};
+export type FeedDish = PlateDish;
 
 /** The poster's ranking of the whole plate. */
 export type PlateRanking = {

@@ -113,6 +113,8 @@ export function RankDraft({ list }: { list: RankedPlate[] }) {
         hallSlug: draft.hallSlug,
         menuTypeSlug: draft.menuTypeSlug,
         foodIds: draft.foodIds,
+        dishSources: draft.dishSources,
+        serviceDate: draft.serviceDate,
         photoPath: draft.photoPath,
         scan: draft.scan,
         caption: draft.caption,
