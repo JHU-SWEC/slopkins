@@ -6,7 +6,7 @@ import { getHall, halls } from "@/lib/halls";
 import { formatDay, menuDays, pickMenuDate, todayISO } from "@/lib/dates";
 import { getMenus, listMenus, servingNowIndex, type MenuTab } from "@/lib/menus";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
-import { getDishScoresByFoodId, getWantToTryFoodIds } from "@/features/ranking/queries";
+import { getDishScoresByFoodId, getFavoriteFoodIds, getWantToTryFoodIds } from "@/features/ranking/queries";
 import { DaySwitcher, type MenuDay } from "./day-switcher";
 import { MenuPicker } from "./menu-picker";
 import { plateScanEnabled } from "@/features/plate-scan/flag";
@@ -52,12 +52,14 @@ async function HallMenu({
   const isToday = date === today;
 
   // Anyone can read the menu. Signed-in people can also log and rank, see
-  // macros, and bookmark Want to try (already filled for saved dishes).
+  // macros, bookmark Want to try and favorite dishes (both already filled in
+  // for their dishes).
   const supabase = await createClient();
   const user = await getSignedInUser(supabase)
     .then(({ data }) => data.user)
     .catch(() => null);
   const savedFoodIds = user ? getWantToTryFoodIds(supabase, user.id).catch(() => null) : null;
+  const favoriteFoodIds = user ? getFavoriteFoodIds(supabase, user.id).catch(() => null) : null;
 
   let tabs;
   try {
@@ -108,6 +110,7 @@ async function HallMenu({
           canLog={isToday}
           date={date}
           savedFoodIds={await savedFoodIds}
+          favoriteFoodIds={await favoriteFoodIds}
           scores={scores}
           canScan={plateScanEnabled && isToday && !!user}
         />

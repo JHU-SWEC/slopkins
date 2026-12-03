@@ -27,6 +27,14 @@ const COMMON_STEPS: TourStep[] = [
   },
 ];
 
+// Hearts only show for signed-in people, so this step is signed-in only.
+const FAVORITE_STEP: TourStep = {
+  route: `/dining/${halls[0].slug}`,
+  target: "favorite-dish",
+  title: "Favorite your go-tos",
+  body: "Tap the heart next to a dish to favorite it. When it's on a hall's menu, you'll get a notification under the bell that day.",
+};
+
 // The laptop sidebar and the phone's top corner both have the ? button.
 const REPLAY = "Tap ? to see this tour again.";
 
@@ -37,7 +45,7 @@ const SIGNED_IN_STEPS: TourStep[] = [
     route: "/profile",
     target: "profile-tabs",
     title: "Your lists",
-    body: "Your profile keeps everything you rank. Activity shows every meal you've logged, Rankings lists your plates best first, and Want to Try holds dishes and plates you've bookmarked.",
+    body: "Your profile keeps everything you rank. Activity shows every meal you've logged, Rankings lists your plates best first, Want to Try holds dishes and plates you've bookmarked, and Favorites shows your hearted dishes and where they're served today.",
   },
   {
     route: "/profile",
@@ -51,10 +59,10 @@ const SIGNED_OUT_STEPS: TourStep[] = [
   {
     target: "tab-profile",
     title: "Your profile",
-    body: `Log in to save your meals. Then tap the person icon to see your ranked list and edit your profile. ${REPLAY}`,
+    body: `Log in to save your meals and favorite dishes (you'll be notified when they're on the menu). Then tap the person icon to see your ranked list and edit your profile. ${REPLAY}`,
   },
 ];
 
 export function tourSteps(signedIn: boolean): TourStep[] {
-  return [...COMMON_STEPS, ...(signedIn ? SIGNED_IN_STEPS : SIGNED_OUT_STEPS)];
+  return signedIn ? [...COMMON_STEPS, FAVORITE_STEP, ...SIGNED_IN_STEPS] : [...COMMON_STEPS, ...SIGNED_OUT_STEPS];
 }

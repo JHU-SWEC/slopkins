@@ -63,7 +63,7 @@ async function UserProfile({ username }: { username: string }) {
   const viewerId = user?.id ?? null;
   const isOwner = data.profile.id === viewerId;
   // Start everything under the header now; it streams in on its own.
-  const tabs = getProfileTabsData(supabase, data.profile.id);
+  const tabs = getProfileTabsData(supabase, data.profile.id, { isOwner });
   // The header still needs their rank and whether you follow each other.
   const [rank, { iFollow, followsMe }] = await Promise.all([
     getProfileRank(supabase, data.profile.id),

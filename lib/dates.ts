@@ -9,6 +9,18 @@ export function todayISO() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
 }
 
+/** When a YYYY-MM-DD day starts in Baltimore, as an ISO timestamp. */
+export function startOfDay(date: string) {
+  // Baltimore's UTC offset that night ("GMT-05:00" or "GMT-04:00"). 05:00 UTC
+  // is around midnight there, before any 2 a.m. daylight-saving switch.
+  const name = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", timeZoneName: "longOffset" })
+    .formatToParts(new Date(`${date}T05:00:00Z`))
+    .find((part) => part.type === "timeZoneName")?.value;
+  const [, sign, hours, minutes] = name?.match(/([+-])(\d{2}):(\d{2})/) ?? [, "-", "05", "00"];
+  const offsetMs = (sign === "-" ? -1 : 1) * (Number(hours) * 60 + Number(minutes)) * 60_000;
+  return new Date(new Date(`${date}T00:00:00Z`).getTime() - offsetMs).toISOString();
+}
+
 /** The date `days` after a YYYY-MM-DD date. */
 export function addDays(date: string, days: number) {
   const d = new Date(`${date}T00:00:00Z`);

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { getFavorites, type FavoriteDish } from "@/features/ranking/favorites";
 import {
   BASIC_PROFILE_COLUMNS,
   DETAIL_PROFILE_COLUMNS,
@@ -87,14 +88,27 @@ export type ProfileTabsData = {
   /** Dishes they bookmarked on menus, and plates saved from posts (Want to Try tab). */
   wantToTry: WantToTryItem[];
   savedPlates: SavedPlate[];
+  /** Your favorite dishes (Favorites tab); null on someone else's profile, since favorites are private. */
+  favorites: FavoriteDish[] | null;
 };
 
 /** Everything under the profile header. Only needs the id, so it can start right away. */
-export async function getProfileTabsData(supabase: SupabaseClient, id: string): Promise<ProfileTabsData> {
-  const [posts, rankedPlates, { wantToTry, savedPlates }] = await Promise.all([
+export async function getProfileTabsData(
+  supabase: SupabaseClient,
+  id: string,
+  { isOwner = false }: { isOwner?: boolean } = {},
+): Promise<ProfileTabsData> {
+  const [posts, rankedPlates, { wantToTry, savedPlates }, favorites] = await Promise.all([
     getUserPosts(supabase, id),
     getRankedPlates(supabase, id),
     getWantToTryTab(supabase, id),
+    // A failed favorites load shows an empty tab rather than breaking the profile.
+    isOwner
+      ? getFavorites(supabase, id).catch((error) => {
+          console.error("[profile] favorites", (error as Error).message);
+          return [];
+        })
+      : null,
   ]);
-  return { posts, rankedPlates, wantToTry, savedPlates };
+  return { posts, rankedPlates, wantToTry, savedPlates, favorites };
 }
