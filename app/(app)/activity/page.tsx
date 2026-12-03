@@ -6,7 +6,7 @@ import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { EmptyState, PAGE_TITLE } from "@/lib/ui";
 import { ActivityList } from "@/features/auth-social/activity/activity-list";
 import { MarkActivitySeen } from "@/features/auth-social/activity/mark-seen";
-import { getActivity } from "@/features/auth-social/activity/queries";
+import { getActivity, getActivitySeenAt } from "@/features/auth-social/activity/queries";
 import { ACTIVITY_SEEN_COOKIE } from "@/features/auth-social/activity/shared";
 
 export const metadata: Metadata = { title: "Notifications · Slopkins" };
@@ -40,8 +40,11 @@ async function Activity() {
     );
   }
 
-  const [{ items, now }, cookieStore] = await Promise.all([getActivity(supabase, user.id), cookies()]);
-  const lastSeen = cookieStore.get(ACTIVITY_SEEN_COOKIE)?.value ?? null;
+  const cookieStore = await cookies();
+  const [{ items, now }, lastSeen] = await Promise.all([
+    getActivity(supabase, user.id),
+    getActivitySeenAt(supabase, user.id, cookieStore.get(ACTIVITY_SEEN_COOKIE)?.value ?? null),
+  ]);
 
   return (
     <>

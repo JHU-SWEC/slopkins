@@ -86,6 +86,18 @@ export async function getUserPosts(supabase: SupabaseClient, userId: string): Pr
   );
 }
 
+/**
+ * One meal by id, for its own page (/post/[id]), as whoever is signed in on
+ * `supabase` sees it. `post` is null if it doesn't exist or was deleted.
+ */
+export async function getPost(
+  supabase: SupabaseClient,
+  mealId: number,
+): Promise<Omit<PostList, "posts"> & { post: FeedPost | null }> {
+  const { posts, ...rest } = toPostList(await supabase.rpc("get_post", { p_meal_id: mealId }), "get_post");
+  return { post: posts[0] ?? null, ...rest };
+}
+
 // The functions return { viewer, posts } already shaped like PostList.
 function toPostList(
   { data, error }: { data: unknown; error: { message: string } | null },
