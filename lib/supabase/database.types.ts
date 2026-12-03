@@ -415,6 +415,7 @@ export type Database = {
       }
       meals: {
         Row: {
+          plate_title_sources: Json | null
           caption: string | null
           created_at: string
           dining_hall_id: number
@@ -427,6 +428,7 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          plate_title_sources?: Json | null
           caption?: string | null
           created_at?: string
           dining_hall_id: number
@@ -439,6 +441,7 @@ export type Database = {
           user_id: string
         }
         Update: {
+          plate_title_sources?: Json | null
           caption?: string | null
           created_at?: string
           dining_hall_id?: number

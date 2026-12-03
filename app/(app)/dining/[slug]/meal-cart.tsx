@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { MealPhotoPicker, type MealPhoto } from "@/features/ranking/components/meal-photo-picker";
+import type { MealDishSource } from "@/features/ranking/draft";
 import type { MenuDish } from "@/lib/menus";
 import { mealTotals, nutritionForServings } from "@/lib/nutrition";
 import { NutritionLabel } from "./nutrition-facts";
@@ -13,6 +14,7 @@ export type AmountUnit = "serving" | "g";
 // half-typed numbers like "1." don't get rewritten).
 export type CartItem = {
   dish: MenuDish;
+  source?: MealDishSource;
   amount: string;
   unit: AmountUnit;
 };

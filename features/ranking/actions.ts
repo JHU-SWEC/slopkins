@@ -10,7 +10,7 @@ import { getMenus, type FullDish } from "@/lib/menus";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { normalizeName } from "@/features/plate-scan/names";
-import type { MealScanAttribution } from "./draft";
+import type { MealDishSources, MealScanAttribution } from "./draft";
 import { SENTIMENT_ORDER } from "./insertion";
 import { MEAL_PHOTO_PATH } from "./photo";
 import { getRankedPlates } from "./queries";
@@ -45,7 +45,8 @@ async function recordDishes(
   menuTypeSlug: string,
   date: string,
   foodIds: number[],
-): Promise<{ dishIds: Map<number, number>; hallId: number; exactMenu: FullDish[] } | { error: string }> {
+  sources?: MealDishSources,
+): Promise<{ dishIds: Map<number, number>; hallId: number; exactMenu: FullDish[]; verifiedSources: MealDishSources } | { error: string }> {
   let tabs;
   try {
     tabs = await getMenus(hall, date);
@@ -65,6 +66,17 @@ async function recordDishes(
     const dish = tab?.dishes.find((d) => d.id === foodId);
     if (!tab || !dish) return { error: "Some of those dishes aren't on the menu anymore." };
     picked.push({ menuTypeSlug: tab.menuTypeSlug, dish });
+  }
+
+  const verifiedSources: MealDishSources = {};
+  for (const foodId of foodIds) {
+    const source = sources?.[foodId];
+    if (!source || typeof source.station !== "string" || typeof source.tab !== "string") continue;
+    if (source.tab !== menuTypeSlug && !hall.menus.every(({ meal }) => meal === null)) continue;
+    const sourceTab = tabs.find((tab) => tab.menuTypeSlug === source.tab);
+    if (sourceTab?.dishes.some((dish) => dish.id === foodId && dish.station === source.station)) {
+      verifiedSources[foodId] = { tab: source.tab, station: source.station };
+    }
   }
 
   let admin;
@@ -131,7 +143,7 @@ async function recordDishes(
     if (served.error) console.warn("[ranking] saving menu items failed", served.error);
   });
 
-  return { dishIds, hallId, exactMenu: tabs.find((tab) => tab.menuTypeSlug === menuTypeSlug)?.dishes ?? [] };
+  return { dishIds, hallId, verifiedSources, exactMenu: tabs.find((tab) => tab.menuTypeSlug === menuTypeSlug)?.dishes ?? [] };
 }
 
 /**
@@ -146,6 +158,8 @@ export async function logAndRankMealAction(input: {
   /** The menu tab the meal was picked from; sets breakfast / lunch / dinner. */
   menuTypeSlug: string;
   foodIds: number[];
+  dishSources?: MealDishSources;
+  serviceDate?: string;
   /** Optional photo, already uploaded to the meal-photos bucket by the browser. */
   photoPath?: string | null;
   scan?: MealScanAttribution;
@@ -177,7 +191,9 @@ export async function logAndRankMealAction(input: {
 
   // Meals are logged on the day they're eaten.
   const date = todayISO();
-  const recorded = await recordDishes(hall, current.menuTypeSlug, date, foodIds);
+  const recorded = await recordDishes(
+    hall, current.menuTypeSlug, date, foodIds, input.serviceDate === date ? input.dishSources : undefined,
+  );
   if ("error" in recorded) return recorded;
   const { dishIds, hallId } = recorded;
 
@@ -206,6 +222,21 @@ export async function logAndRankMealAction(input: {
     console.error("[ranking] rank_plate failed", ranked.error);
     await supabase.rpc("soft_delete_meal", { p_meal_id: mealId });
     return { error: "Couldn't save your ranking. Please try again." };
+  }
+
+  const titleSources = Object.fromEntries(foodIds.flatMap((id) => {
+    const source = recorded.verifiedSources[id];
+    return source ? [[dishIds.get(id)!, source]] : [];
+  }));
+  if (Object.keys(titleSources).length) {
+    const { error: titleError } = await createAdminClient()
+      .from("meals")
+      .update({ plate_title_sources: titleSources })
+      .eq("id", mealId)
+      .eq("user_id", user.id)
+      .eq("eaten_on", date)
+      .is("deleted_at", null);
+    if (titleError) console.warn("[ranking] couldn't save plate title context", titleError.message);
   }
 
   const scan = input.scan;

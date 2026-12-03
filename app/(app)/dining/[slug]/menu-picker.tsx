@@ -141,12 +141,14 @@ export function MenuPicker({
     setDirection(SORTS.find((s) => s.key === key)!.defaultDirection);
   }
 
-  function toggle(dish: MenuDish) {
+  function toggle(dish: MenuDish, knownStation = false) {
+    const unique = tab.dishes.filter((row) => row.id === dish.id).length === 1;
+    const source = knownStation || unique ? { tab: tab.menuTypeSlug, station: dish.station } : undefined;
     if (cart.size === 1 && cart.has(dish.id)) confirmedScan.current = null;
     setCart((prev) => {
       const next = new Map(prev);
       if (next.has(dish.id)) next.delete(dish.id);
-      else next.set(dish.id, { dish, amount: "1", unit: "serving" });
+      else next.set(dish.id, { dish, source, amount: "1", unit: "serving" });
       return next;
     });
   }
@@ -158,7 +160,7 @@ export function MenuPicker({
       ids.forEach(removeItem);
     } else {
       const dish = tab.dishes.find((d) => d.id === ids[0] && (station === undefined || d.station === station));
-      if (dish) toggle(dish);
+      if (dish) toggle(dish, station !== undefined);
     }
   }
 
@@ -199,6 +201,8 @@ export function MenuPicker({
       menuTypeSlug: tab.menuTypeSlug,
       meal: tab.meal,
       foodIds: cartItems.map(({ dish }) => dish.id),
+      dishSources: Object.fromEntries(cartItems.map(({ dish, source }) => [dish.id, source ?? null])),
+      serviceDate: date,
       dishNames: cartItems.map(({ dish }) => dish.name),
       photoPath: photo.path,
       scan: confirmedScan.current ? {
@@ -389,7 +393,7 @@ export function MenuPicker({
                       <input
                         type="checkbox"
                         checked={cart.has(dish.id)}
-                        onChange={() => toggle(dish)}
+                        onChange={() => toggle(dish, !showStation)}
                         className="h-5 w-5 accent-brand"
                       />
                     )}

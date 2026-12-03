@@ -7,6 +7,7 @@ import { ScoreCircle } from "@/features/ranking/components/score-circle";
 import { mealPhotoSrc } from "@/features/ranking/photo";
 import { LikeButton } from "./like-button";
 import { PostComments } from "./post-comments";
+import { plateTitle } from "./plate-title";
 import { PostMenu } from "./post-menu";
 import type { FeedComment, FeedPost } from "./queries";
 import { SaveCount, SavePlateButton } from "./save-plate-button";
@@ -80,6 +81,8 @@ export function Post({
           )
         )}
       </div>
+
+      <h2 className="mt-3 break-words text-base font-semibold">{plateTitle(post.dishes, post.meal)}</h2>
 
       {post.photoPath && (
         // Every photo shows as the same 200×200 square, cropped to fit.
