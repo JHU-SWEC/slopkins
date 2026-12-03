@@ -7,6 +7,7 @@ Let a user photograph their plate and have Slopkins suggest the dishes on it, fr
 The work is split in two:
 
 - **Phase 1 (build now):** from a photo, suggest likely dishes from that meal's menu as tap-to-add chips, **entirely on the phone**. Nothing is selected without a tap. No portion sizes or macros: users set quantities with the existing +/− serving controls in the cart.
+- **Phase 1.5 (next):** rank each build-your-own bar's items against the same photo, so a station chip opens its likely parts first, and save which chips and items the user taps.
 - **Phase 2 (deferred):** splitting the plate into regions (SAM), portion estimates in grams (plate detection, tilt gating, category curves), and a trained classifier.
 
 ### Why on-device
@@ -206,7 +207,7 @@ The job's report (§3) lists every kept and dropped name each run, so new misses
 | Nolan's Breakfast, weekdays | 10–12 + 6 |
 | Nolan's Breakfast, weekends | 0 + 3–4 (station chips only; Scan plate hidden) |
 
-**Known limit:** a build-your-own plate gets one station chip, not its parts. That's still one tap to the right station instead of scrolling.
+**Known limit:** a build-your-own plate gets one station chip, not its parts. That's still one tap to the right station instead of scrolling. Phase 1.5 ranks the station's parts.
 
 ### Scoring
 
@@ -488,11 +489,6 @@ No changes to `meal-cart.tsx`, `features/ranking/*`, the tour or the feed.
 
 If `plate_scans` shows side dishes being missed (a small scoop next to a big entrée), try 6 crops instead of 2: the whole photo, its center, and a 2×2 grid of tiles. Each dish keeps its **best** score from any one tile instead of the average across crops, so an item that fills one tile can win even if it's small on the whole plate. That's about 3× the image work per scan (roughly 3–4.5 s instead of 1–1.5 s on a phone; not measured yet), no extra download, and a change only in `crops.ts` and `score.ts`. Held for now (Dec 2) to keep scans fast.
 
-### Later (Phase 1.5)
-
-- **Save more per scan:** extend `plate_scans` (Phase 1 already saves the chips shown) with per-crop image vectors and the chips tapped. Key it by normalized name rather than food id, since ids rotate.
-- **Why:** labeled data for a linear-probe or kNN classifier in Phase 2.
-
 ### Decisions
 
 - **Scope:** suggestions only, dish chips plus station chips. Region splitting and tap-to-identify move to Phase 2.
@@ -505,6 +501,72 @@ If `plate_scans` shows side dishes being missed (a small scoop next to a big ent
 ### Open questions
 
 - **Levering:** skip until Phase 2, or scan against the active kitchen?
+
+---
+
+## Phase 1.5: Bar items and tap data (next)
+
+### Summary
+
+Phase 1 suggests a build-your-own bar as one chip ("Salad Bar"); tapping it filters the menu and the user finds the parts by hand. Phase 1.5 ranks that bar's items against the photo the scanner already embedded, so the likely parts come first. It also saves what the user tapped, which measures how well both kinds of suggestion work and is the labeled data Phase 2's classifier needs.
+
+### Why not just add bar items as candidates
+
+Inference time isn't the limit: the photo is embedded once, and each extra candidate costs one dot product. The problems are accuracy and space:
+
+- **Detail:** CLIP turns the whole photo into one vector. It matches "a salad" well, but barely sees "cucumber slices" or "ham". Many parts are hidden (deli fillings inside bread, omelet fillings inside egg) or look alike (three cheeses, four breads).
+- **Crowding:** bars hold a lot of items (BYOB alone has 88–89). With 8 chips, lettuce or tomato scoring near a real main would push mains off the row.
+
+So bar items are ranked **only against each other**, in a second pass, and only for bars that already made the chip row.
+
+### Two-pass ranking
+
+1. **First pass (unchanged):** dish and station candidates, scored and cut to 8 chips as in Phase 1.
+2. **Second pass, per station chip shown:** softmax(100 · cos) over that station's items, averaged across the same crops. Nothing new runs through the model; the worker reuses the crop vectors.
+   - Drop condiments and toppings that can't be seen, using the same `isCondiment` rule (dressings, sauces). They stay in the menu list.
+   - Merge same-name items, as for dishes.
+   - Keep the top 6 for the chip. There's no main prior: every bar item is a part.
+
+### UI
+
+- **Tapping a station chip** opens a row of that bar's top items under the chips, best first, as tap-to-add chips. **Nothing is selected without a tap**, as in Phase 1.
+- **"All Salad Bar items"** at the end of the row keeps Phase 1's behavior: fill the menu search with the station name.
+- A bar without item vectors yet (added since the last job run) falls back to the Phase 1 behavior.
+
+### Data
+
+- **Embeddings:** the embed-dishes job also embeds composite-station items, with the same dish prompts (no `PROMPT_VERSION` bump; the job rewrites every row each run). That adds a few hundred rows to `dish_embeddings`. Skip-station items (Beverages, Cereal Bar, Toppings Bar) stay out.
+- **Fetching:** the page fetches embeddings for station items as well as dishes. Rows are about 700 bytes each, so a full FFC tab adds roughly 100–150 KB.
+- **Save more per scan:** a new migration extends `plate_scans` with:
+  - the bar items shown per station chip;
+  - the chips and bar items the user tapped;
+  - per-crop image vectors (int8, the same encoding as `dish_embeddings`).
+
+  Key dishes by normalized name as well as food id, since Nutrislice ids rotate. Insert-only with column grants, as now.
+- **Why the tap data:** it measures Recall@8 for chips and top-6 hit rate for bar items without matching scans to logged meals by time, and it's the labeled data for Phase 2's linear-probe or kNN classifier.
+
+### Changes
+
+| File | Change |
+|---|---|
+| `scripts/embed-dishes.ts` | Embed composite-station items too |
+| `candidates.ts` | `stationItems(dishes, meal)`: each station's items, condiments dropped, merged by name |
+| `score.ts` | `rankStationItems(items, crops, top = 6)` |
+| `protocol.ts`, `worker.ts` | `suggest` also returns each shown station's ranked items |
+| `client.ts` | Fetch station item embeddings; log taps |
+| `scan-plate.tsx` | Station chip opens its item row; "All … items" link |
+| New migration | `plate_scans` columns for bar items shown, taps and crop vectors, plus regenerated types |
+
+### Expected accuracy
+
+- **Likely useful:** salad and omelet bars (visible toppings), waffle vs. bagel, fruit at the Nature Bar.
+- **Weak:** deli fillings and anything under a sauce.
+- There are no labeled bar photos, so the offline test can't measure this; the tap data in `plate_scans` will.
+
+### Open questions
+
+- Should bar items whose score is close to the top one be shown pre-highlighted (still not selected)?
+- 6 items per bar, or until the score falls far below the best?
 
 ---
 
