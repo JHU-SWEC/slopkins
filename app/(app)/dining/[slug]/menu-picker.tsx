@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import { dishCandidates } from "@/features/plate-scan/candidates";
 import { useMealPhoto } from "@/features/ranking/components/meal-photo-picker";
 import { saveDraft, type MealDishSource } from "@/features/ranking/draft";
@@ -834,9 +834,9 @@ function PlateBar({
       type="button"
       onClick={onScan}
       aria-label="Scan your plate"
-      className="grid size-[52px] shrink-0 place-items-center rounded-full border border-gray-200 text-gray-500 transition hover:border-gray-400 hover:text-foreground"
+      className="mobile-scan-glow grid size-[52px] shrink-0 place-items-center rounded-full border border-gray-200 text-gray-500 transition hover:border-gray-400 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-spirit-blue"
     >
-      <CameraIcon className="size-[21px]" />
+      <CameraIcon className="size-[21px]" blueGradient />
     </button>
   );
 
@@ -1045,9 +1045,20 @@ function DishSheet({
   );
 }
 
-function CameraIcon({ className }: { className: string }) {
+function CameraIcon({ className, blueGradient = false }: { className: string; blueGradient?: boolean }) {
+  const gradientId = useId();
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+    <svg viewBox="0 0 24 24" fill="none" stroke={blueGradient ? `url(#${gradientId})` : "currentColor"} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+      {blueGradient && (
+        <defs>
+          <linearGradient id={gradientId} gradientUnits="userSpaceOnUse" x1="4" y1="5" x2="20" y2="19">
+            <stop stopColor="var(--scan-blue-highlight, #c7e8ff)" />
+            <stop offset="40%" stopColor="var(--scan-blue-light, #68ace5)" />
+            <stop offset="70%" stopColor="var(--scan-blue-deep, #347bcc)" />
+            <stop offset="100%" stopColor="var(--scan-blue-edge, #8fc7ff)" />
+          </linearGradient>
+        </defs>
+      )}
       <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
       <circle cx="12" cy="13" r="3.5" />
     </svg>
