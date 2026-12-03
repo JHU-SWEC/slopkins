@@ -535,7 +535,7 @@ export default function ScanPlate({
                     aria-expanded={openStation === chip.station}
                     aria-controls={openStation === chip.station ? stationPanelId : undefined}
                     onClick={() => showStation(chip)}
-                    className={`${ROW} justify-between rounded-lg transition-colors ${openStation === chip.station ? "bg-brand/10 text-brand" : "text-gray-500 hover:bg-brand/5"}`}
+                    className={`${STATION_ROW} justify-between rounded-lg px-3 transition-colors ${openStation === chip.station ? "bg-brand/10 text-brand" : "text-gray-500 hover:bg-brand/5"}`}
                   >
                     <span className="min-w-0 flex-1">Something from {stationLabel(chip.label, meal)}</span>
                     <span aria-hidden="true" className="hidden shrink-0 text-sm font-medium md:inline">
@@ -710,6 +710,9 @@ const LINK =
   "py-2 text-sm text-foreground underline decoration-gray-300 underline-offset-4 transition hover:decoration-foreground";
 // One suggestion: a full-width row split by hairlines, like the menu.
 const ROW = "flex w-full items-center gap-3 border-t border-gray-300/60 py-2.5 text-left";
+// A station row highlights when open, so it gets side padding, pulled out so
+// its text still lines up with the dish rows.
+const STATION_ROW = "-mx-3 flex w-[calc(100%+1.5rem)] items-center gap-3 border-t border-gray-300/60 px-3 py-2.5 text-left";
 
 /** The round mark on a suggestion row: an ink check when it's on your plate. */
 function PickMark({ on }: { on: boolean }) {
