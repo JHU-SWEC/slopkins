@@ -6,7 +6,7 @@
 // menu right in the panel. Loaded with next/dynamic, so the menu page doesn't carry this code
 // (or the station vectors) until the button mounts; the model and worker load
 // only after a photo is chosen.
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MenuDish } from "@/lib/menu-parse";
 import { button } from "@/lib/ui";
 import { registerActiveScan } from "./active-scan";
@@ -62,6 +62,12 @@ export default function ScanPlate({
   const [added, setAdded] = useState<number[]>([]);
   const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState("");
+  // Whether the model is already downloaded, for the button's size note.
+  const [cached, setCached] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    isModelCached().then(setCached);
+  }, []);
 
   // Refs, not state: reset() runs from a cleanup that only sees the first render.
   const generation = useRef(0);
@@ -214,9 +220,26 @@ export default function ScanPlate({
       />
 
       {status === "idle" && (
-        <button type="button" onClick={choose} className={button("secondary", { size: "sm" })}>
-          <CameraIcon />
-          Scan plate
+        <button
+          type="button"
+          onClick={choose}
+          className="group flex w-full items-center gap-4 rounded-2xl border border-brand/25 bg-linear-to-br from-[#EAF3FC] to-white p-4 text-left shadow-sm transition hover:border-brand/50 hover:shadow-md active:scale-[0.99]"
+        >
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand shadow-sm transition group-hover:scale-105">
+            <CameraIcon className="size-6" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-base font-semibold text-heritage-blue dark:text-white">Scan your plate</span>
+            <span className="block text-sm text-gray-600">Snap a photo and we&apos;ll suggest dishes from this menu.</span>
+            {cached === false && (
+              <span className="mt-1 block text-xs text-gray-500">
+                First scan downloads about {FIRST_DOWNLOAD_MB} MB once. Wi-Fi recommended.
+              </span>
+            )}
+          </span>
+          <span aria-hidden className="text-xl text-brand transition group-hover:translate-x-0.5">
+            ›
+          </span>
         </button>
       )}
 
@@ -424,7 +447,7 @@ async function photoBitmap(file: File) {
   return scaled;
 }
 
-function CameraIcon() {
+function CameraIcon({ className = "size-4" }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -434,7 +457,7 @@ function CameraIcon() {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
-      className="size-4"
+      className={className}
     >
       <path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" />
       <circle cx="12" cy="13" r="3.5" />
