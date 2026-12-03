@@ -24,9 +24,80 @@ const STATIONS = Object.fromEntries(
 type Status = "idle" | "choosing" | "loading" | "processing" | "suggestions" | "error";
 type Result = { chips: Chip[]; photo: File; thumb: string };
 
-// Shown as-is; anything else becomes the generic error.
-class ScanError extends Error {}
-const GENERIC_ERROR = "Couldn't scan that photo. Try again or pick your dishes below.";
+// A failed scan: what to tell the user, plus the exact cause (which step,
+// and the browser's own message) shown small underneath.
+type Failure = { message: string; detail?: string };
+class ScanError extends Error {
+  constructor(message: string, readonly detail?: string) {
+    super(message);
+  }
+}
+
+// Set while a scan runs. If it's still there when the scanner mounts, the page
+// reloaded mid-scan: on iPhones that's Safari running out of memory.
+const RUNNING_KEY = "plate-scan:running";
+
+function reloadedMidScan(): Failure | null {
+  try {
+    if (!sessionStorage.getItem(RUNNING_KEY)) return null;
+  } catch {
+    return null;
+  }
+  return {
+    message:
+      "The last scan stopped because the page reloaded. Your phone probably ran out of memory. Close other tabs and apps, then try again.",
+    detail: "Page reloaded during a scan",
+  };
+}
+
+function markRunning(running: boolean) {
+  try {
+    if (running) sessionStorage.setItem(RUNNING_KEY, String(Date.now()));
+    else sessionStorage.removeItem(RUNNING_KEY);
+  } catch {
+    // Private mode or storage off: just no reload detection.
+  }
+}
+
+// What this browser is missing to run the scanner, if anything.
+function missingSupport() {
+  if (typeof WebAssembly === "undefined") return "WebAssembly";
+  if (typeof Worker === "undefined") return "Web Workers";
+  if (typeof OffscreenCanvas === "undefined") return "OffscreenCanvas";
+  if (typeof createImageBitmap === "undefined") return "createImageBitmap";
+  return null;
+}
+
+// Runs one step of a scan, labeling any error with the step it came from.
+async function step<T>(label: string, work: Promise<T>): Promise<T> {
+  try {
+    return await work;
+  } catch (caught) {
+    if (caught instanceof ScanError) throw caught;
+    const raw = caught instanceof Error ? `${caught.name}: ${caught.message}` : String(caught);
+    throw new ScanError(explain(label, raw), `${label} failed. ${raw}`);
+  }
+}
+
+// The user-facing message for a failed step.
+function explain(label: string, raw: string) {
+  if (typeof navigator !== "undefined" && !navigator.onLine) return "You're offline. Connect to the internet and try again.";
+  if (/out of memory|Aborted\(|RangeError|allocation/i.test(raw)) {
+    return "Your phone ran out of memory while scanning. Close other tabs and apps, then try again.";
+  }
+  if (/quota/i.test(raw)) return "Your phone doesn't have enough free storage to save the scanner. Free up some space and try again.";
+  if (label === STEPS.photo) return "Couldn't open that photo. Try another photo, or a JPEG or PNG.";
+  if (label === STEPS.dishes) return "Couldn't load this menu's dish data. Check your connection and try again.";
+  if (label === STEPS.model) return "Couldn't load the scanner. Check your connection (it's a big download the first time) and try again.";
+  return "Couldn't scan that photo. Try again or pick your dishes below.";
+}
+
+const STEPS = {
+  photo: "Reading the photo",
+  dishes: "Loading this menu's dishes",
+  model: "Loading the scanner",
+  analyze: "Analyzing the photo",
+} as const;
 
 export default function ScanPlate({
   hallSlug,
@@ -49,8 +120,9 @@ export default function ScanPlate({
   /** Use the scanned photo as the meal photo (uploads it). */
   onUsePhoto: (file: File) => void;
 }) {
-  const [status, setStatus] = useState<Status>("idle");
-  const [error, setError] = useState(GENERIC_ERROR);
+  // Starts on the reload message if the last scan was cut off (see RUNNING_KEY).
+  const [failure, setFailure] = useState<Failure | null>(reloadedMidScan);
+  const [status, setStatus] = useState<Status>(failure ? "error" : "idle");
   const [firstTime, setFirstTime] = useState(false);
   const [progress, setProgress] = useState<{ loaded: number; total: number } | null>(null);
   // Chips and photo live apart from status, so a second scan keeps them until
@@ -67,6 +139,8 @@ export default function ScanPlate({
 
   useEffect(() => {
     isModelCached().then(setCached);
+    // The reload message (if any) is already in state; don't show it twice.
+    markRunning(false);
   }, []);
 
   // Refs, not state: reset() runs from a cleanup that only sees the first render.
@@ -91,9 +165,11 @@ export default function ScanPlate({
     generation.current++;
     scanner.current?.dispose();
     scanner.current = null;
+    markRunning(false);
     dropResult();
     setProgress(null);
     setAgain(false);
+    setFailure(null);
     setStatus("idle");
   }, [dropResult]);
 
@@ -130,22 +206,37 @@ export default function ScanPlate({
     if (!current()) return;
     setStatus(cached ? "processing" : "loading");
     if (!cached) requestPersist();
+    markRunning(true);
 
     try {
+      const missing = missingSupport();
+      if (missing) {
+        throw new ScanError(
+          "This browser can't run the scanner. On an iPhone, update to iOS 16.4 or later; otherwise try the latest Safari or Chrome.",
+          `Missing ${missing}`,
+        );
+      }
       const worker = createScanner((loaded, total) => {
         if (current()) setProgress({ loaded, total });
       });
       scanner.current = worker;
       const ids = dishCandidates(dishes, meal).flatMap((candidate) => candidate.ids);
-      const [embeddings, bitmap] = await Promise.all([fetchEmbeddings(ids), photoBitmap(file), worker.load()]);
+      const [embeddings, bitmap] = await Promise.all([
+        step(STEPS.dishes, fetchEmbeddings(ids)),
+        step(STEPS.photo, photoBitmap(file)),
+        step(STEPS.model, worker.load()),
+      ]);
       if (!current()) return bitmap.close();
       if (embeddings.size === 0) {
         bitmap.close();
-        throw new ScanError("Scanning isn't ready for this menu yet. Pick your dishes below.");
+        throw new ScanError(
+          "Scanning isn't ready for this menu yet. Pick your dishes below.",
+          "No dish data stored for this menu yet",
+        );
       }
       setStatus("processing");
       const groups = buildCandidates(dishes, meal, embeddings, STATIONS);
-      const { chips, timings } = await worker.suggest(bitmap, groups, DEFAULT_PRIOR_MAIN);
+      const { chips, timings } = await step(STEPS.analyze, worker.suggest(bitmap, groups, DEFAULT_PRIOR_MAIN));
       if (!current()) return;
       console.info("[plate-scan] timings (ms)", timings);
 
@@ -155,15 +246,21 @@ export default function ScanPlate({
       dropResult();
       thumb.current = URL.createObjectURL(file);
       setResult({ chips, photo: file, thumb: thumb.current });
+      markRunning(false);
       setStatus("suggestions");
       logScan(hallSlug, meal, chips);
     } catch (caught) {
       if (!current()) return;
+      markRunning(false);
       scanner.current?.dispose();
       scanner.current = null;
       dropResult();
-      setError(caught instanceof ScanError ? caught.message : GENERIC_ERROR);
-      if (!(caught instanceof ScanError)) console.warn("[plate-scan]", caught);
+      const failed =
+        caught instanceof ScanError
+          ? { message: caught.message, detail: caught.detail }
+          : { message: explain("", String(caught)), detail: caught instanceof Error ? `${caught.name}: ${caught.message}` : String(caught) };
+      console.warn("[plate-scan]", failed.detail ?? failed.message, caught);
+      setFailure(failed);
       setStatus("error");
     }
   }
@@ -277,7 +374,11 @@ export default function ScanPlate({
 
       {status === "error" && (
         <Panel onClose={reset}>
-          <p className="text-sm text-gray-700">{error}</p>
+          <p className="text-sm text-gray-700">{failure?.message ?? "Couldn't scan that photo. Try again or pick your dishes below."}</p>
+          {failure?.detail && (
+            // The exact cause, for bug reports: selectable, small and quiet.
+            <p className="mt-1 select-all break-words font-mono text-[11px] text-gray-400">{failure.detail}</p>
+          )}
           <button type="button" onClick={choose} className={`${button("secondary", { size: "sm" })} mt-3`}>
             Try again
           </button>
