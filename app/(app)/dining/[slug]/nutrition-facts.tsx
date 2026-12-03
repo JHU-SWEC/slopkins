@@ -106,13 +106,13 @@ export function NutritionFacts({
       onClose={onClose}
       // Clicking the dimmed backdrop (the dialog element itself) closes it.
       onClick={(event) => event.target === dialogRef.current && onClose()}
-      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-2xl p-0 backdrop:bg-black/40"
+      className="m-auto w-[calc(100%-2rem)] max-w-sm rounded-[26px] bg-background p-0 text-foreground backdrop:bg-black/30"
     >
       {dish && (
-        <div className="max-h-[85vh] overflow-y-auto p-5">
+        <div className="max-h-[85vh] overflow-y-auto p-6">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h2 className="text-lg font-bold leading-tight">{dish.name}</h2>
+              <h2 className="font-serif text-[1.54rem] leading-[1.05]">{dish.name}</h2>
               <p className="mt-0.5 text-sm text-gray-500">{dish.station}</p>
             </div>
             <button

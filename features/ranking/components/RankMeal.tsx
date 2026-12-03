@@ -1,16 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useMemo, useState, useSyncExternalStore, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { startTransition, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { logAndRankMealAction, rankPlateAction, rerankPlateAction, type ActionResult } from "../actions";
 import { clearDraft, draftAsMeal, parseDraft, readDraftRaw } from "../draft";
 import { mealTitle } from "../format";
 import type { MealWithDishes, RankedPlate } from "../types";
 import { Confetti } from "./Confetti";
-import { DishNames, MyPlateCard, RankPlate, type RankResult } from "./RankPlate";
-import { ScoreCircle } from "./score-circle";
+import { useMealPhoto, type MealPhoto } from "./meal-photo-picker";
+import { MyPlateName, RankPlate, type RankResult } from "./RankPlate";
+import { RARITIES, rarityOf } from "../rarity";
+import { formatScore } from "../score";
 import { button } from "@/lib/ui";
-import { SENTIMENT_LABELS } from "./styles";
+import { SENTIMENT_STYLES } from "./styles";
 
 /**
  * Ranking for one logged meal: the plate as a whole, then a summary.
@@ -34,7 +37,7 @@ export default function RankMeal({ meal, list }: { meal: MealWithDishes; list: R
   // The plate waits in the queue while any of its dishes is pending.
   const waiting = meal.dishes.some((row) => row.rank_status === "pending");
   const errorLine = error && (
-    <p role="alert" className="mt-4 text-sm text-red-600">
+    <p role="alert" className="mt-4 text-center text-sm text-disliked">
       {error}
     </p>
   );
@@ -55,7 +58,7 @@ export default function RankMeal({ meal, list }: { meal: MealWithDishes; list: R
 
   return (
     // Ignore taps while a save is on its way, so a plate isn't saved twice.
-    <div aria-busy={saving} className={saving ? "pointer-events-none opacity-60" : undefined}>
+    <div aria-busy={saving} className={saving ? "pointer-events-none" : undefined}>
       <RankPlate
         key={meal.id}
         meal={meal}
@@ -75,36 +78,45 @@ export default function RankMeal({ meal, list }: { meal: MealWithDishes; list: R
 
 /**
  * Ranking for a meal picked on the menu but not saved yet (see draft.ts). The
- * meal and its ranking are saved together on the last answer, so it's never
- * posted unranked; leaving before then saves nothing.
+ * first step also takes an optional photo and caption. The meal and its
+ * ranking are saved together on the last answer, so it's never posted
+ * unranked; leaving before then saves nothing.
  */
 export function RankDraft({ list }: { list: RankedPlate[] }) {
   // sessionStorage only exists in the browser; the server renders "loading".
   const raw = useSyncExternalStore(noSubscribe, readDraftRaw, () => undefined);
   const draft = useMemo(() => (raw === undefined ? undefined : parseDraft(raw)), [raw]);
+  const router = useRouter();
 
   const [saving, startSaving] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<{ meal: MealWithDishes; list: RankedPlate[] } | null>(null);
+  // A photo picked here (the menu's scanner may have added one already).
+  const photo = useMealPhoto();
+  const [caption, setCaption] = useState("");
+  const [writing, setWriting] = useState(false);
 
   if (saved) {
     return <Summary meal={saved.meal} list={saved.list} celebrate onRank={() => {}} />;
   }
   if (draft === undefined) {
-    return <div className="mt-6 h-72 animate-pulse rounded-3xl bg-gray-100" />;
+    return <div className="mt-16 h-40 animate-pulse rounded-3xl bg-gray-100" />;
   }
   if (draft === null) {
     return (
-      <div className="mt-6">
-        <p className="text-gray-500">There&apos;s no meal to rank. Pick what you ate on a dining hall&apos;s menu.</p>
-        <Link href="/dining" className={`mt-4 ${button("primary", { full: true })}`}>
-          Log a meal
+      <div className="mt-16">
+        <p className="font-serif text-[1.76rem] leading-tight text-gray-500">There&apos;s no plate to rank.</p>
+        <p className="mt-2 text-gray-500">Tap what you had on today&apos;s menu first.</p>
+        <Link href="/dining" className={`mt-8 ${button("primary")}`}>
+          Go to the menu
         </Link>
       </div>
     );
   }
 
-  const meal = draftAsMeal(draft);
+  const photoPath = photo.preview ? photo.path : draft.photoPath;
+  const meal = { ...draftAsMeal(draft), photo_path: photoPath };
+
   function save(result: RankResult) {
     if (!draft) return;
     setError(null);
@@ -113,8 +125,8 @@ export function RankDraft({ list }: { list: RankedPlate[] }) {
         hallSlug: draft.hallSlug,
         menuTypeSlug: draft.menuTypeSlug,
         foodIds: draft.foodIds,
-        photoPath: draft.photoPath,
-        caption: draft.caption,
+        photoPath,
+        caption,
         sentiment: result.sentiment,
         position: result.position,
       });
@@ -123,22 +135,90 @@ export function RankDraft({ list }: { list: RankedPlate[] }) {
         return;
       }
       clearDraft();
-      // Updates after an await need their own transition, so the card glides to the summary.
-      const done = { meal: draftAsMeal(draft, response.mealId), list: response.list };
+      // Updates after an await need their own transition, so the plate glides to the summary.
+      const done = { meal: { ...draftAsMeal(draft, response.mealId), photo_path: photoPath }, list: response.list };
       startTransition(() => setSaved(done));
     });
   }
 
+  const link = "py-2 text-[15px] text-foreground underline decoration-gray-300 underline-offset-4 transition hover:decoration-foreground";
+  const extras = (
+    <div className="mt-3">
+      <div className="flex flex-wrap gap-x-5">
+        <PhotoButton photo={photo} hasPhoto={Boolean(photo.preview || draft.photoPath)} className={link} />
+        {!writing && (
+          <button type="button" onClick={() => setWriting(true)} className={link}>
+            {caption ? "Edit caption" : "Say something"}
+          </button>
+        )}
+      </div>
+      {photo.error && <p className="mt-1 text-sm text-disliked">{photo.error}</p>}
+      {writing && (
+        <textarea
+          value={caption}
+          onChange={(event) => setCaption(event.target.value)}
+          onBlur={() => setWriting(false)}
+          maxLength={500}
+          rows={2}
+          autoFocus
+          placeholder="What made it good (or not)?"
+          aria-label="Caption"
+          className="mt-3 w-full resize-none border-b border-gray-300 bg-transparent py-2 text-[17px] placeholder:text-gray-400 focus:border-foreground focus:outline-none"
+        />
+      )}
+      {!writing && caption && <p className="mt-1 text-[15px] italic text-gray-600">&ldquo;{caption}&rdquo;</p>}
+    </div>
+  );
+
   return (
     // Ignore taps while a save is on its way, so a meal isn't saved twice.
-    <div aria-busy={saving} className={saving ? "pointer-events-none opacity-60" : undefined}>
-      <RankPlate meal={meal} list={list} onRank={save} failed={error !== null} />
+    <div aria-busy={saving} className={saving ? "pointer-events-none" : undefined}>
+      <RankPlate
+        meal={meal}
+        list={list}
+        onRank={save}
+        failed={error !== null}
+        extras={extras}
+        photoPreview={photo.preview}
+        holdVerdict={photo.uploading}
+        onBack={() => router.back()}
+      />
       {error && (
-        <p role="alert" className="mt-4 text-sm text-red-600">
+        <p role="alert" className="mt-4 text-center text-sm text-disliked">
           {error}
         </p>
       )}
     </div>
+  );
+}
+
+/** "Add a photo" (camera or library on phones), or change and remove it. */
+function PhotoButton({ photo, hasPhoto, className }: { photo: MealPhoto; hasPhoto: boolean; className: string }) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) photo.pick(file);
+        }}
+      />
+      <button type="button" onClick={() => input.current?.click()} disabled={photo.uploading} className={className}>
+        {photo.uploading ? "Uploading photo…" : hasPhoto ? "Change photo" : "Add a photo"}
+      </button>
+      {photo.preview && !photo.uploading && (
+        <button type="button" onClick={photo.remove} className={className}>
+          Remove photo
+        </button>
+      )}
+    </>
   );
 }
 
@@ -152,10 +232,10 @@ function noSubscribe() {
  * count for liked plates (a "#1" of all disliked plates isn't a win).
  */
 function milestone(ranking: RankedPlate, total: number): string | null {
-  if (total === 1) return "Your first ranked plate!";
+  if (total === 1) return "Your first ranked plate";
   if (ranking.sentiment !== "liked") return null;
-  if (ranking.rank === 1) return "New #1 plate!";
-  if (ranking.rank <= 3) return "Top 3!";
+  if (ranking.rank === 1) return "Your new #1";
+  if (ranking.rank <= 3) return "Top 3";
   return null;
 }
 
@@ -173,55 +253,45 @@ function Summary({
 }) {
   const ranking = list.find((item) => item.meal_id === meal.id);
   const headline = ranking && celebrate ? milestone(ranking, list.length) : null;
+  const names = meal.dishes.map((row) => row.dish.name);
 
   return (
-    <div className="mt-6">
+    <div className="flex min-h-[calc(100dvh-10rem)] flex-col md:min-h-[34rem]">
       {headline && <Confetti />}
-      {ranking ? (
-        // The reveal: the plate's card, with its score popping in on the photo.
-        <div className="flex flex-col items-center text-center">
-          {headline && (
-            <p className="mb-2 text-2xl font-extrabold tracking-tight text-brand transition duration-500 ease-out starting:scale-75 starting:opacity-0 motion-reduce:transition-none">
-              {headline}
-            </p>
-          )}
-          <h2 className="text-xl font-semibold">
-            #{ranking.rank} of {list.length} on your list
-          </h2>
-          <p className="mt-1 text-sm text-gray-500">{SENTIMENT_LABELS[ranking.sentiment].heading}</p>
-          {/* The same card as on the ranking steps, so it glides into place here. */}
-          <div className="mt-4 w-full max-w-xs">
-            <MyPlateCard
-              meal={meal}
-              label="This plate"
-              corner={<ScoreCircle score={ranking.score} sentiment={ranking.sentiment} size="lg" pop />}
-            />
-          </div>
-        </div>
-      ) : (
-        <>
-          <p className="text-sm text-gray-500">{mealTitle(meal)}</p>
-          <h2 className="mt-1 text-xl font-semibold">Meal logged</h2>
-          <DishNames names={meal.dishes.map((row) => row.dish.name)} />
-          <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-gray-200 px-4 py-3">
-            <span className="text-gray-500">Not ranked</span>
-            <button
-              type="button"
-              onClick={onRank}
-              className="text-sm font-semibold text-brand hover:text-brand/80"
+      <div className="flex flex-1 flex-col items-center justify-center px-4 text-center">
+        {ranking ? (
+          <>
+            <p className="text-sm text-gray-500">{headline ?? mealTitle(meal)}</p>
+            {/* The reveal: the score, big, in its verdict's color. */}
+            <p
+              className={`mt-2 font-serif text-[6.6rem] leading-none tabular-nums transition duration-500 ease-out starting:scale-90 starting:opacity-0 motion-reduce:transition-none ${SENTIMENT_STYLES[ranking.sentiment].number}`}
             >
+              <span className="rarity:hidden">{formatScore(ranking.score)}</span>
+              <span className="hidden text-[4rem] rarity:inline">{RARITIES[rarityOf(ranking.score)].name}</span>
+            </p>
+            <p className="mt-5 text-[17px]">
+              #{ranking.rank} of {list.length} on your list
+            </p>
+            <MyPlateName names={names} className="mt-6 max-w-md text-[1.19rem] leading-[1.2] text-gray-500" />
+          </>
+        ) : (
+          <>
+            <p className="text-sm text-gray-500">{mealTitle(meal)}</p>
+            <MyPlateName names={names} className="mt-3 max-w-md text-[1.76rem] leading-[1.1]" />
+            <p className="mt-4 text-gray-500">Logged, not ranked yet.</p>
+            <button type="button" onClick={onRank} className={`mt-6 ${button("primary")}`}>
               Rank it
             </button>
-          </div>
-        </>
-      )}
+          </>
+        )}
+      </div>
 
-      <div className="mt-6 space-y-2">
-        <Link href="/profile#rankings" className={button("primary", { full: true })}>
-          View my rankings
-        </Link>
-        <Link href="/feed" className={button("secondary", { full: true })}>
+      <div className="mx-auto flex w-full max-w-sm flex-col items-center gap-1.5 pb-2">
+        <Link href="/feed" className={button("primary", { full: true })}>
           Done
+        </Link>
+        <Link href="/profile#rankings" className="px-3 py-3 text-[15px] text-gray-500 transition hover:text-foreground">
+          See your list
         </Link>
       </div>
     </div>

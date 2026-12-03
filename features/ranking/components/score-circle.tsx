@@ -65,3 +65,26 @@ export function ScoreCircle({
     </span>
   );
 }
+
+/**
+ * A score as a number in the display serif, in its verdict color (or the
+ * rarity tier's name, per settings). For lists and posts, where a circle
+ * would be a box too many.
+ */
+export function SerifScore({
+  score,
+  sentiment,
+  className = "text-[1.54rem]",
+}: {
+  score: number;
+  sentiment: Sentiment;
+  className?: string;
+}) {
+  const rarity = RARITIES[rarityOf(score)];
+  return (
+    <span className={`shrink-0 font-serif leading-none tabular-nums ${SENTIMENT_STYLES[sentiment].number} ${rarity.number} ${className}`}>
+      <span className="rarity:hidden">{formatScore(score)}</span>
+      <span className="hidden text-[0.6em] rarity:inline">{rarity.name}</span>
+    </span>
+  );
+}

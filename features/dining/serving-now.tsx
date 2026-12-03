@@ -40,9 +40,8 @@ export default async function ServingNow({ hall }: { hall: Hall }) {
   if (picks.length === 0) return null;
 
   return (
-    <p className="mt-1.5 text-sm text-gray-500 text-pretty">
-      {label}:{" "}
-      <span className="font-medium text-heritage-blue dark:text-white">{picks.map((p) => p.name).join(", ")}</span>
-    </p>
+    <span className="mt-1.5 block text-sm text-gray-500 text-pretty">
+      {label}: <span className="text-foreground">{picks.map((p) => p.name).join(", ")}</span>
+    </span>
   );
 }

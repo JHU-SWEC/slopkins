@@ -14,6 +14,12 @@ export type MenuTab<Dish extends MenuDish = MenuDish> = {
   meal: HallMenu["meal"];
   menuTypeSlug: string;
   dishes: Dish[];
+  /**
+   * Food ids served every day this week at this meal: the salad bar, cereal,
+   * yogurt. The menu tucks them under "Always here" so the day's real dishes
+   * stand out. Empty when nearly all of it never changes (Levering's kitchens).
+   */
+  staples: number[];
 };
 
 /**
@@ -22,13 +28,34 @@ export type MenuTab<Dish extends MenuDish = MenuDish> = {
  */
 export async function getMenus(hall: Hall, date: string): Promise<MenuTab<FullDish>[]> {
   return Promise.all(
-    hall.menus.map(async (menu) => ({
-      label: menu.label,
-      meal: menu.meal,
-      menuTypeSlug: menu.menuTypeSlug,
-      dishes: (await getWeek(hall.schoolSlug, menu.menuTypeSlug, weekStart(date)))[date] ?? [],
-    })),
+    hall.menus.map(async (menu) => {
+      // The whole week is one cached fetch, so finding staples costs nothing extra.
+      const week = await getWeek(hall.schoolSlug, menu.menuTypeSlug, weekStart(date));
+      const dishes = week[date] ?? [];
+      return {
+        label: menu.label,
+        meal: menu.meal,
+        menuTypeSlug: menu.menuTypeSlug,
+        dishes,
+        staples: staplesOf(week, dishes),
+      };
+    }),
   );
+}
+
+/** Fewest days with food in a week before "every day" means anything. */
+const STAPLE_MIN_DAYS = 3;
+/** With fewer dishes than this left over, the staples are the menu itself (Levering's kitchens). */
+const MIN_DAILY_DISHES = 3;
+
+/** The day's dishes that are served on every day of the week that has food. */
+function staplesOf(week: Record<string, MenuDish[]>, dishes: MenuDish[]): number[] {
+  const days = Object.values(week).filter((day) => day.length > 0);
+  if (days.length < STAPLE_MIN_DAYS || dishes.length === 0) return [];
+  const daySets = days.map((day) => new Set(day.map((dish) => dish.id)));
+  const ids = [...new Set(dishes.map((dish) => dish.id))];
+  const staples = ids.filter((id) => daySets.every((set) => set.has(id)));
+  return ids.length - staples.length < MIN_DAILY_DISHES ? [] : staples;
 }
 
 /**

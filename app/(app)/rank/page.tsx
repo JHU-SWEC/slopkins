@@ -5,16 +5,16 @@ import { Suspense } from "react";
 import RankMeal, { RankDraft } from "@/features/ranking/components/RankMeal";
 import { getMeal, getRankedPlates } from "@/features/ranking/queries";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
-import { PAGE_TITLE, button } from "@/lib/ui";
+import { button } from "@/lib/ui";
 
 // Step two of logging: rank the plate as a whole. /rank ranks the meal just
 // picked on a menu (saved only once ranked); /rank?meal=<id> ranks an older
 // plate that was saved unranked.
 export default function RankPage({ searchParams }: PageProps<"/rank">) {
   return (
-    <div className="text-heritage-blue dark:text-white">
-      <h1 className={PAGE_TITLE}>Rank your plate</h1>
-      <Suspense fallback={<div className="mt-6 h-72 animate-pulse rounded-3xl bg-gray-100" />}>
+    <div className="mx-auto max-w-xl">
+      <h1 className="sr-only">Rank your plate</h1>
+      <Suspense fallback={<div className="mt-16 h-40 animate-pulse rounded-3xl bg-gray-100" />}>
         <RankQueue searchParams={searchParams} />
       </Suspense>
     </div>
@@ -43,10 +43,10 @@ async function RankQueue({ searchParams }: { searchParams: PageProps<"/rank">["s
   // Meals are public, but only your own can be ranked.
   if (!meal || meal.user_id !== user.id) {
     return (
-      <div className="mt-6">
-        <p className="text-gray-500">That meal couldn&apos;t be found.</p>
-        <Link href="/dining" className={`mt-4 ${button("primary", { full: true })}`}>
-          Log a meal
+      <div className="mt-16">
+        <p className="font-serif text-[1.76rem] leading-tight text-gray-500">That meal couldn&apos;t be found.</p>
+        <Link href="/dining" className={`mt-8 ${button("primary")}`}>
+          Go to the menu
         </Link>
       </div>
     );

@@ -1,17 +1,16 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Newsreader } from "next/font/google";
 import "./globals.css";
 import { BuiltBy } from "./built-by";
 import { ThemeToggle } from "./theme-toggle";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// Editorial serif for titles, dish names and scores (font-serif). Variable,
+// with an optical-size axis: big text gets the finer display cut.
+const newsreader = Newsreader({
+  variable: "--font-newsreader",
   subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+  style: ["normal", "italic"],
+  axes: ["opsz"],
 });
 
 export const metadata: Metadata = {
@@ -24,7 +23,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${newsreader.variable} h-full antialiased`}
       // The script below sets data-theme before React hydrates.
       suppressHydrationWarning
     >

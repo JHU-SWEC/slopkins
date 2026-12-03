@@ -107,6 +107,7 @@ export default function ScanPlate({
   onChip,
   onShowStation,
   onUsePhoto,
+  onClose,
 }: {
   hallSlug: string;
   meal: Meal;
@@ -119,6 +120,8 @@ export default function ScanPlate({
   onShowStation: (station: string) => void;
   /** Use the scanned photo as the meal photo (uploads it). */
   onUsePhoto: (file: File) => void;
+  /** The panel's × was tapped: the menu hides the scanner. */
+  onClose: () => void;
 }) {
   // Starts on the reload message if the last scan was cut off (see RUNNING_KEY).
   const [failure, setFailure] = useState<Failure | null>(reloadedMidScan);
@@ -172,6 +175,12 @@ export default function ScanPlate({
     setFailure(null);
     setStatus("idle");
   }, [dropResult]);
+
+  /** The ×: stops any scan and hides the scanner. */
+  function close() {
+    reset();
+    onClose();
+  }
 
   // Next keeps a page you leave mounted but hidden, running effect cleanups on
   // hide; resetting here means coming back never shows a dead scan. While
@@ -294,7 +303,7 @@ export default function ScanPlate({
       <button
         type="button"
         onClick={() => library.current?.click()}
-        className={`${button("secondary", { size: "sm" })} pointer-coarse:bg-white`}
+        className={button("secondary", { size: "sm" })}
       >
         Choose photo
       </button>
@@ -316,49 +325,26 @@ export default function ScanPlate({
         onChange={onFile}
       />
 
-      {status === "idle" && (
-        <button
-          type="button"
-          onClick={choose}
-          className="group flex w-full items-center gap-4 rounded-2xl border border-brand/25 bg-linear-to-br from-[#EAF3FC] to-white p-4 text-left shadow-sm transition hover:border-brand/50 hover:shadow-md active:scale-[0.99]"
-        >
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-brand text-on-brand shadow-sm transition group-hover:scale-105">
-            <CameraIcon className="size-6" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-base font-semibold text-heritage-blue dark:text-white">Scan your plate</span>
-            <span className="block text-sm text-gray-600">Snap a photo and we&apos;ll suggest dishes from this menu.</span>
-            {cached === false && (
-              <span className="mt-1 block text-xs text-gray-500">
-                First scan downloads about {FIRST_DOWNLOAD_MB} MB once. Wi-Fi recommended.
-              </span>
-            )}
-          </span>
-          <span aria-hidden className="text-xl text-brand transition group-hover:translate-x-0.5">
-            ›
-          </span>
-        </button>
-      )}
-
-      {status === "choosing" && (
-        <Panel onClose={reset}>
-          <p className="text-sm font-medium">Photo of your plate</p>
-          <p className="mt-0.5 text-xs text-gray-500">
+      {/* The camera button opens straight to the photo choice. */}
+      {(status === "idle" || status === "choosing") && (
+        <Panel onClose={close}>
+          <p className="font-serif text-[1.28rem] leading-tight">Scan your plate</p>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-gray-500">
             We&apos;ll suggest dishes from this menu. Nothing is added until you tap it.
-            {firstTime && ` First scan downloads about ${FIRST_DOWNLOAD_MB} MB once. Wi-Fi recommended.`}
+            {(firstTime || cached === false) && ` First scan downloads about ${FIRST_DOWNLOAD_MB} MB once. Wi-Fi recommended.`}
           </p>
-          <div className="mt-3">{photoButtons}</div>
+          <div className="mt-3.5">{photoButtons}</div>
         </Panel>
       )}
 
       {(status === "loading" || status === "processing") && (
-        <Panel onClose={reset} closeLabel="Cancel scan">
+        <Panel onClose={close} closeLabel="Cancel scan">
           <div className="flex items-center gap-3">
-            <span className="size-5 shrink-0 animate-spin rounded-full border-2 border-gray-200 border-t-brand" />
-            <div className="text-sm">
-              <p className="font-medium">{status === "loading" ? "Downloading the scanner…" : "Processing…"}</p>
+            <span className="size-5 shrink-0 animate-spin rounded-full border-2 border-gray-300 border-t-foreground" />
+            <div>
+              <p className="text-[15px]">{status === "loading" ? "Downloading the scanner…" : "Looking at your plate…"}</p>
               {status === "loading" && (
-                <p className="text-xs text-gray-500">
+                <p className="mt-0.5 text-[13px] text-gray-500">
                   {progress && progress.total > 0
                     ? `${Math.round(progress.loaded / 1e6)} of ${Math.round(progress.total / 1e6)} MB, one time only`
                     : `About ${FIRST_DOWNLOAD_MB} MB, one time only`}
@@ -366,15 +352,15 @@ export default function ScanPlate({
               )}
             </div>
           </div>
-          <button type="button" onClick={reset} className={`${button("ghost", { size: "sm" })} mt-2`}>
+          <button type="button" onClick={close} className={`${LINK} mt-2`}>
             Cancel
           </button>
         </Panel>
       )}
 
       {status === "error" && (
-        <Panel onClose={reset}>
-          <p className="text-sm text-gray-700">{failure?.message ?? "Couldn't scan that photo. Try again or pick your dishes below."}</p>
+        <Panel onClose={close}>
+          <p className="text-[15px] text-gray-700">{failure?.message ?? "Couldn't scan that photo. Try again or pick your dishes below."}</p>
           {failure?.detail && (
             // The exact cause, for bug reports: selectable, small and quiet.
             <p className="mt-1 select-all break-words font-mono text-[11px] text-gray-400">{failure.detail}</p>
@@ -386,70 +372,55 @@ export default function ScanPlate({
       )}
 
       {status === "suggestions" && result && (
-        <Panel onClose={reset} closeLabel="Close suggestions">
-          <div className="flex items-start gap-3">
+        <Panel onClose={close} closeLabel="Close suggestions">
+          <div className="flex items-center gap-3">
             {/* A local blob: URL, so a plain img rather than next/image. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={result.thumb} alt="Your plate" className="size-12 shrink-0 rounded-lg object-cover" />
+            <img src={result.thumb} alt="Your plate" className="size-12 shrink-0 rounded-xl object-cover" />
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium">Suggested from your photo</p>
-              <p className="text-xs text-gray-500">
-                {result.chips.length
-                  ? "Tap what's on your plate. Missing something? Add it from the menu."
-                  : "No suggestions. Add your dishes from the menu."}
+              <p className="font-serif text-[1.19rem] leading-tight">From your photo</p>
+              <p className="mt-0.5 text-[13px] text-gray-500">
+                {result.chips.length ? "Tap what's on your plate." : "No suggestions. Pick your dishes from the menu."}
               </p>
             </div>
           </div>
 
-          <div className="mt-3 flex flex-wrap gap-2">
+          <ul className="mt-3">
             {result.chips.map((chip) =>
               chip.kind === "station" ? (
-                <button
-                  key={`station:${chip.station}`}
-                  type="button"
-                  onClick={() => onShowStation(chip.station!)}
-                  className="rounded-full border border-dashed border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
-                >
-                  {chip.label} ›
-                </button>
+                <li key={`station:${chip.station}`}>
+                  <button
+                    type="button"
+                    onClick={() => onShowStation(chip.station!)}
+                    className={`${ROW} justify-between text-gray-500`}
+                  >
+                    Something from {chip.label} <span aria-hidden="true">›</span>
+                  </button>
+                </li>
               ) : (
-                <button
-                  key={`dish:${chip.ids[0]}`}
-                  type="button"
-                  aria-pressed={isPicked(chip.ids)}
-                  onClick={() => onChip(chip.ids)}
-                  className={`rounded-full px-3 py-1.5 text-left text-sm font-medium transition ${
-                    isPicked(chip.ids)
-                      ? "bg-brand text-on-brand"
-                      : "border border-gray-200 text-gray-700 hover:bg-gray-50"
-                  }`}
-                >
-                  {isPicked(chip.ids) ? "✓ " : ""}
-                  {chip.label}
-                  {chip.alternates.length > 0 && (
-                    <span className="block text-xs font-normal opacity-70">or {chip.alternates.join(", ")}</span>
-                  )}
-                </button>
+                <li key={`dish:${chip.ids[0]}`}>
+                  <button type="button" aria-pressed={isPicked(chip.ids)} onClick={() => onChip(chip.ids)} className={ROW}>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[17px]">{chip.label}</span>
+                      {chip.alternates.length > 0 && (
+                        <span className="mt-0.5 block text-[13px] text-gray-500">or {chip.alternates.join(", ")}</span>
+                      )}
+                    </span>
+                    <PickMark on={isPicked(chip.ids)} />
+                  </button>
+                </li>
               ),
             )}
-            {/* Added by hand: same chips, tap again to take it off your plate. */}
+            {/* Added by hand: same rows, tap again to take it off your plate. */}
             {addedDishes.map((dish) => (
-              <button
-                key={`added:${dish.id}`}
-                type="button"
-                aria-pressed={isPicked([dish.id])}
-                onClick={() => onChip([dish.id])}
-                className={`rounded-full px-3 py-1.5 text-left text-sm font-medium transition ${
-                  isPicked([dish.id])
-                    ? "bg-brand text-on-brand"
-                    : "border border-gray-200 text-gray-700 hover:bg-gray-50"
-                }`}
-              >
-                {isPicked([dish.id]) ? "✓ " : ""}
-                {dish.name}
-              </button>
+              <li key={`added:${dish.id}`}>
+                <button type="button" aria-pressed={isPicked([dish.id])} onClick={() => onChip([dish.id])} className={ROW}>
+                  <span className="min-w-0 flex-1 text-[17px]">{dish.name}</span>
+                  <PickMark on={isPicked([dish.id])} />
+                </button>
+              </li>
             ))}
-          </div>
+          </ul>
 
           {(adding || result.chips.length === 0) && (
             <div className="mt-3">
@@ -460,7 +431,7 @@ export default function ScanPlate({
                 placeholder="Search this menu"
                 aria-label="Search this menu for a dish to add"
                 autoFocus={adding}
-                className="w-full rounded-md border border-gray-200 bg-white px-3 py-2 text-sm placeholder:text-gray-400 focus:border-brand focus:outline-none"
+                className="w-full rounded-full border border-gray-300 bg-background px-4 py-2 text-[15px] placeholder:text-gray-400 focus:border-foreground focus:outline-none"
               />
               {search && (
                 <ul className="mt-2 flex flex-wrap gap-2">
@@ -472,7 +443,7 @@ export default function ScanPlate({
                         <button
                           type="button"
                           onClick={() => addFromMenu(dish.id)}
-                          className="rounded-full border border-dashed border-gray-300 px-3 py-1.5 text-left text-sm font-medium text-gray-700 hover:bg-gray-50"
+                          className="rounded-full border border-gray-300 px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-background"
                         >
                           + {dish.name}
                         </button>
@@ -484,9 +455,9 @@ export default function ScanPlate({
             </div>
           )}
 
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          <div className="mt-2 flex flex-wrap items-center gap-x-[18px]">
             {!adding && result.chips.length > 0 && (
-              <button type="button" onClick={() => setAdding(true)} className="font-semibold text-brand">
+              <button type="button" onClick={() => setAdding(true)} className={LINK}>
                 Add from menu
               </button>
             )}
@@ -497,12 +468,12 @@ export default function ScanPlate({
                 onUsePhoto(result.photo);
                 setUsedPhoto(true);
               }}
-              className="font-semibold text-brand disabled:text-gray-500"
+              className={`${LINK} disabled:no-underline disabled:text-gray-500`}
             >
               {usedPhoto ? "✓ Meal photo added" : "Use as meal photo"}
             </button>
             {!again && (
-              <button type="button" onClick={() => setAgain(true)} className="font-semibold text-brand">
+              <button type="button" onClick={() => setAgain(true)} className={LINK}>
                 Scan again
               </button>
             )}
@@ -524,17 +495,41 @@ function Panel({
   closeLabel?: string;
 }) {
   return (
-    <div className="relative rounded-2xl border border-gray-200 p-3 pr-10">
+    <div className="relative rounded-[18px] bg-panel p-[18px] pr-12">
       <button
         type="button"
         onClick={onClose}
         aria-label={closeLabel}
-        className="absolute right-1 top-1 px-3 py-2 text-lg leading-none text-gray-400 hover:text-gray-600"
+        className="absolute right-1.5 top-1.5 grid size-10 place-items-center text-gray-500 hover:text-foreground"
       >
-        ×
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" aria-hidden="true" className="size-4">
+          <path d="M6 6l12 12M18 6 6 18" />
+        </svg>
       </button>
       {children}
     </div>
+  );
+}
+
+// A quiet underlined text button, the panel's secondary actions.
+const LINK =
+  "py-2 text-sm text-foreground underline decoration-gray-300 underline-offset-4 transition hover:decoration-foreground";
+// One suggestion: a full-width row split by hairlines, like the menu.
+const ROW = "flex w-full items-center gap-3 border-t border-gray-300/60 py-2.5 text-left";
+
+/** The round mark on a suggestion row: an ink check when it's on your plate. */
+function PickMark({ on }: { on: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`grid size-5 shrink-0 place-items-center rounded-full ${on ? "bg-foreground text-background" : "border border-gray-300"}`}
+    >
+      {on && (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" className="size-3">
+          <path d="M5 12.5l4.5 4.5L19 7.5" />
+        </svg>
+      )}
+    </span>
   );
 }
 
