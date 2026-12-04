@@ -16,18 +16,19 @@ export type Database = {
     Tables: {
       activity_seen: {
         Row: {
-          seen_at: string | null
           favorites_seen_at: string | null
+          seen_at: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          seen_at?: string | null
           favorites_seen_at?: string | null
+          seen_at?: string | null
           user_id: string
         }
         Update: {
-          seen_at?: string | null
           favorites_seen_at?: string | null
+          seen_at?: string | null
           user_id?: string
         }
         Relationships: [
@@ -46,6 +47,7 @@ export type Database = {
           created_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           comment_id: number
           created_at?: string
@@ -79,6 +81,7 @@ export type Database = {
           created_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           comment_id: number
           created_at?: string
@@ -114,6 +117,7 @@ export type Database = {
           user_id: string
           winner_dish_id: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: never
@@ -158,6 +162,7 @@ export type Database = {
           name: string
           slug: string
         }
+        ComputedFields: never
         Insert: {
           id?: never
           name: string
@@ -176,6 +181,7 @@ export type Database = {
           dish_id: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           dish_id: number
@@ -203,9 +209,30 @@ export type Database = {
           },
         ]
       }
+      dish_embedding_vectors: {
+        Row: {
+          created_at: string
+          embedding: string
+          scale: number
+          vector_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          embedding: string
+          scale: number
+          vector_key: string
+        }
+        Update: {
+          created_at?: string
+          embedding?: string
+          scale?: number
+          vector_key?: string
+        }
+        Relationships: []
+      }
       dish_embeddings: {
         Row: {
-          vector_key: string | null
           embedding: string
           model: string
           name: string
@@ -213,9 +240,10 @@ export type Database = {
           prompt_version: number
           scale: number
           updated_at: string
+          vector_key: string | null
         }
+        ComputedFields: never
         Insert: {
-          vector_key?: string | null
           embedding: string
           model: string
           name: string
@@ -223,9 +251,9 @@ export type Database = {
           prompt_version: number
           scale: number
           updated_at?: string
+          vector_key?: string | null
         }
         Update: {
-          vector_key?: string | null
           embedding?: string
           model?: string
           name?: string
@@ -233,28 +261,9 @@ export type Database = {
           prompt_version?: number
           scale?: number
           updated_at?: string
+          vector_key?: string | null
         }
         Relationships: []
-      }
-      dish_embedding_vectors: {
-        Row: { vector_key: string; embedding: string; scale: number; created_at: string }
-        Insert: { vector_key: string; embedding: string; scale: number; created_at?: string }
-        Update: { vector_key?: string; embedding?: string; scale?: number; created_at?: string }
-        Relationships: []
-      }
-      menu_snapshots: {
-        Row: { hall_slug: string; service_date: string; payload_version: number; source_week: string; fetched_at: string; tabs: Json }
-        Insert: { hall_slug: string; service_date: string; payload_version: number; source_week: string; fetched_at: string; tabs: Json }
-        Update: { hall_slug?: string; service_date?: string; payload_version?: number; source_week?: string; fetched_at?: string; tabs?: Json }
-        Relationships: [
-          {
-            foreignKeyName: "menu_snapshots_hall_slug_fkey"
-            columns: ["hall_slug"]
-            isOneToOne: false
-            referencedRelation: "dining_halls"
-            referencedColumns: ["slug"]
-          },
-        ]
       }
       dish_favorites: {
         Row: {
@@ -262,6 +271,7 @@ export type Database = {
           dish_id: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           dish_id: number
@@ -297,12 +307,16 @@ export type Database = {
           dietary_tags: string[]
           fat_g: number | null
           id: number
+          ingredients: string | null
           name: string
           nutrislice_food_id: number
+          nutrition: Json | null
           protein_g: number | null
           rankable: boolean
+          serving_grams: number | null
           serving_size: string | null
         }
+        ComputedFields: never
         Insert: {
           calories?: number | null
           carbs_g?: number | null
@@ -310,10 +324,13 @@ export type Database = {
           dietary_tags?: string[]
           fat_g?: number | null
           id?: never
+          ingredients?: string | null
           name: string
           nutrislice_food_id: number
+          nutrition?: Json | null
           protein_g?: number | null
           rankable?: boolean
+          serving_grams?: number | null
           serving_size?: string | null
         }
         Update: {
@@ -323,10 +340,13 @@ export type Database = {
           dietary_tags?: string[]
           fat_g?: number | null
           id?: never
+          ingredients?: string | null
           name?: string
           nutrislice_food_id?: number
+          nutrition?: Json | null
           protein_g?: number | null
           rankable?: boolean
+          serving_grams?: number | null
           serving_size?: string | null
         }
         Relationships: []
@@ -337,6 +357,7 @@ export type Database = {
           followee_id: string
           follower_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           followee_id: string
@@ -374,6 +395,7 @@ export type Database = {
           parent_id: number | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           created_at?: string
@@ -422,6 +444,7 @@ export type Database = {
           meal_id: number
           rank_status: Database["public"]["Enums"]["rank_status"]
         }
+        ComputedFields: never
         Insert: {
           dish_id: number
           meal_id: number
@@ -455,6 +478,7 @@ export type Database = {
           meal_id: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           meal_id: number
@@ -484,42 +508,43 @@ export type Database = {
       }
       meals: {
         Row: {
-          plate_title_sources: Json | null
           caption: string | null
           created_at: string
+          deleted_at: string | null
           dining_hall_id: number
           eaten_on: string
           id: number
-          deleted_at: string | null
           meal: Database["public"]["Enums"]["meal_type"] | null
           photo_deleted_at: string | null
           photo_path: string | null
+          plate_title_sources: Json | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          plate_title_sources?: Json | null
           caption?: string | null
           created_at?: string
+          deleted_at?: string | null
           dining_hall_id: number
           eaten_on?: string
           id?: never
-          deleted_at?: string | null
           meal?: Database["public"]["Enums"]["meal_type"] | null
           photo_deleted_at?: string | null
           photo_path?: string | null
+          plate_title_sources?: Json | null
           user_id: string
         }
         Update: {
-          plate_title_sources?: Json | null
           caption?: string | null
           created_at?: string
+          deleted_at?: string | null
           dining_hall_id?: number
           eaten_on?: string
           id?: never
-          deleted_at?: string | null
           meal?: Database["public"]["Enums"]["meal_type"] | null
           photo_deleted_at?: string | null
           photo_path?: string | null
+          plate_title_sources?: Json | null
           user_id?: string
         }
         Relationships: [
@@ -539,18 +564,48 @@ export type Database = {
           },
         ]
       }
+      menu_fetches: {
+        Row: {
+          fetched_at: string
+          nutrislice_menu_id: number
+          served_on: string
+        }
+        ComputedFields: never
+        Insert: {
+          fetched_at?: string
+          nutrislice_menu_id: number
+          served_on: string
+        }
+        Update: {
+          fetched_at?: string
+          nutrislice_menu_id?: number
+          served_on?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "menu_fetches_nutrislice_menu_id_fkey"
+            columns: ["nutrislice_menu_id"]
+            isOneToOne: false
+            referencedRelation: "nutrislice_menus"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       menu_items: {
         Row: {
           dish_id: number
           id: number
           nutrislice_menu_id: number
+          position: number | null
           served_on: string
           station: string | null
         }
+        ComputedFields: never
         Insert: {
           dish_id: number
           id?: never
           nutrislice_menu_id: number
+          position?: number | null
           served_on: string
           station?: string | null
         }
@@ -558,6 +613,7 @@ export type Database = {
           dish_id?: number
           id?: never
           nutrislice_menu_id?: number
+          position?: number | null
           served_on?: string
           station?: string | null
         }
@@ -578,6 +634,49 @@ export type Database = {
           },
         ]
       }
+      menu_snapshots: {
+        Row: {
+          fetched_at: string
+          hall_slug: string
+          payload_version: number
+          service_date: string
+          source_week: string
+          tabs: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          fetched_at: string
+          hall_slug: string
+          payload_version: number
+          service_date: string
+          source_week: string
+          tabs: NonNullable<Json>
+        }
+        Update: {
+          fetched_at?: string
+          hall_slug?: string
+          payload_version?: number
+          service_date?: string
+          source_week?: string
+          tabs?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "menu_snapshots_hall_slug_fkey"
+            columns: ["hall_slug"]
+            isOneToOne: false
+            referencedRelation: "dining_halls"
+            referencedColumns: ["slug"]
+          },
+          {
+            foreignKeyName: "menu_snapshots_hall_slug_fkey"
+            columns: ["hall_slug"]
+            isOneToOne: false
+            referencedRelation: "dish_places"
+            referencedColumns: ["hall_slug"]
+          },
+        ]
+      }
       nutrislice_menus: {
         Row: {
           dining_hall_id: number
@@ -587,6 +686,7 @@ export type Database = {
           menu_type_slug: string
           school_slug: string
         }
+        ComputedFields: never
         Insert: {
           dining_hall_id: number
           id?: never
@@ -623,6 +723,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           comment?: string | null
           created_at?: string
@@ -659,9 +760,25 @@ export type Database = {
         ]
       }
       plate_scan_events: {
-        Row: { action: string; item: Json; scan_uuid: string; sequence: number }
-        Insert: { action: string; item: Json; scan_uuid: string; sequence: number }
-        Update: { action?: string; item?: Json; scan_uuid?: string; sequence?: number }
+        Row: {
+          action: string
+          item: NonNullable<Json>
+          scan_uuid: string
+          sequence: number
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          item: NonNullable<Json>
+          scan_uuid: string
+          sequence: number
+        }
+        Update: {
+          action?: string
+          item?: NonNullable<Json>
+          scan_uuid?: string
+          sequence?: number
+        }
         Relationships: [
           {
             foreignKeyName: "plate_scan_events_scan_uuid_fkey"
@@ -673,9 +790,22 @@ export type Database = {
         ]
       }
       plate_scan_meals: {
-        Row: { meal_id: number; scan_uuid: string; selections: Json }
-        Insert: { meal_id: number; scan_uuid: string; selections: Json }
-        Update: { meal_id?: number; scan_uuid?: string; selections?: Json }
+        Row: {
+          meal_id: number
+          scan_uuid: string
+          selections: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          meal_id: number
+          scan_uuid: string
+          selections: NonNullable<Json>
+        }
+        Update: {
+          meal_id?: number
+          scan_uuid?: string
+          selections?: NonNullable<Json>
+        }
         Relationships: [
           {
             foreignKeyName: "plate_scan_meals_meal_id_fkey"
@@ -694,9 +824,19 @@ export type Database = {
         ]
       }
       plate_scan_vectors: {
-        Row: { representation: Json; scan_uuid: string }
-        Insert: { representation: Json; scan_uuid: string }
-        Update: { representation?: Json; scan_uuid?: string }
+        Row: {
+          representation: NonNullable<Json>
+          scan_uuid: string
+        }
+        ComputedFields: never
+        Insert: {
+          representation: NonNullable<Json>
+          scan_uuid: string
+        }
+        Update: {
+          representation?: NonNullable<Json>
+          scan_uuid?: string
+        }
         Relationships: [
           {
             foreignKeyName: "plate_scan_vectors_scan_uuid_fkey"
@@ -709,45 +849,46 @@ export type Database = {
       }
       plate_scans: {
         Row: {
-          menu_type_slug: string | null
-          scan_uuid: string | null
-          station_results: Json | null
-          chips: Json
+          chips: NonNullable<Json>
           created_at: string
           dining_hall_slug: string
           id: number
           meal: Database["public"]["Enums"]["meal_type"]
+          menu_type_slug: string | null
           model: string
           prompt_version: number
+          scan_uuid: string | null
           served_on: string
+          station_results: Json | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          menu_type_slug?: string | null
-          scan_uuid?: string | null
-          station_results?: Json | null
-          chips: Json
+          chips: NonNullable<Json>
           created_at?: string
           dining_hall_slug: string
           id?: never
           meal: Database["public"]["Enums"]["meal_type"]
+          menu_type_slug?: string | null
           model: string
           prompt_version: number
+          scan_uuid?: string | null
           served_on?: string
+          station_results?: Json | null
           user_id?: string
         }
         Update: {
-          menu_type_slug?: string | null
-          scan_uuid?: string | null
-          station_results?: Json | null
-          chips?: Json
+          chips?: NonNullable<Json>
           created_at?: string
           dining_hall_slug?: string
           id?: never
           meal?: Database["public"]["Enums"]["meal_type"]
+          menu_type_slug?: string | null
           model?: string
           prompt_version?: number
+          scan_uuid?: string | null
           served_on?: string
+          station_results?: Json | null
           user_id?: string
         }
         Relationships: [
@@ -757,6 +898,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "dining_halls"
             referencedColumns: ["slug"]
+          },
+          {
+            foreignKeyName: "plate_scans_dining_hall_slug_fkey"
+            columns: ["dining_hall_slug"]
+            isOneToOne: false
+            referencedRelation: "dish_places"
+            referencedColumns: ["hall_slug"]
           },
           {
             foreignKeyName: "plate_scans_user_id_fkey"
@@ -779,6 +927,7 @@ export type Database = {
           major: string | null
           username: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           bio?: string | null
@@ -813,6 +962,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           comment?: string | null
           created_at?: string
@@ -848,42 +998,6 @@ export type Database = {
           },
         ]
       }
-      user_dining_halls: {
-        Row: {
-          created_at: string
-          dining_hall_id: number
-          status: string
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          dining_hall_id: number
-          status: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          dining_hall_id?: number
-          status?: string
-          user_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "user_dining_halls_dining_hall_id_fkey"
-            columns: ["dining_hall_id"]
-            isOneToOne: false
-            referencedRelation: "dining_halls"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "user_dining_halls_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       saved_plates: {
         Row: {
           created_at: string
@@ -894,6 +1008,7 @@ export type Database = {
           meal_id: number | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           dining_hall_id: number
@@ -936,6 +1051,43 @@ export type Database = {
           },
         ]
       }
+      user_dining_halls: {
+        Row: {
+          created_at: string
+          dining_hall_id: number
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          dining_hall_id: number
+          status: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          dining_hall_id?: number
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_dining_halls_dining_hall_id_fkey"
+            columns: ["dining_hall_id"]
+            isOneToOne: false
+            referencedRelation: "dining_halls"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_dining_halls_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       dish_places: {
@@ -945,6 +1097,7 @@ export type Database = {
           served_on: string | null
           station: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "menu_items_dish_id_fkey"
@@ -961,9 +1114,10 @@ export type Database = {
           dish_id: number | null
           num_rankings: number | null
         }
+        ComputedFields: never
         Relationships: [
           {
-            foreignKeyName: "rankings_dish_id_fkey"
+            foreignKeyName: "meal_dishes_dish_id_fkey"
             columns: ["dish_id"]
             isOneToOne: false
             referencedRelation: "dishes"
@@ -973,107 +1127,136 @@ export type Database = {
       }
     }
     Functions: {
+      acknowledge_activity_page: {
+        Args: { p_expected: string; p_favorites?: string; p_social?: string }
+        Returns: Json
+      }
       add_comment: {
         Args: { p_body: string; p_meal_id: number; p_parent_id?: number }
         Returns: number
       }
-      publish_menu_week: {
-        Args: { p_hall: string; p_sunday: string; p_fetched_at: string; p_version: number; p_days: Json }
-        Returns: undefined
-      }
-      reconcile_menu_snapshots: {
-        Args: Record<PropertyKey, never>
-        Returns: number
-      }
-      menu_embedding_targets: {
-        Args: { p_model: string; p_prompt_version: number }
-        Returns: { food_id: number; name: string; vector_key: string }[]
-      }
-      write_menu_embeddings: {
-        Args: { p_vectors: Json; p_lookups: Json }
-        Returns: number
-      }
       add_plate_scan_event: {
-        Args: { p_action: string; p_item: Json; p_scan: string; p_sequence: number }
+        Args: {
+          p_action: string
+          p_item: Json
+          p_scan: string
+          p_sequence: number
+        }
         Returns: undefined
       }
+      cache_menu_days: {
+        Args: { p_days: Json; p_nutrislice_menu_id: number }
+        Returns: undefined
+      }
+      count_activity_events: {
+        Args: { p_as_of: string; p_seen?: string }
+        Returns: number
+      }
+      count_profile_plates: { Args: { p_profile: string }; Returns: number }
+      get_activity_page: {
+        Args: {
+          p_as_of: string
+          p_before_at?: string
+          p_before_key?: string
+          p_before_kind?: string
+          p_legacy?: boolean
+        }
+        Returns: Json
+      }
+      get_activity_state: { Args: Record<PropertyKey, never>; Returns: Json }
+      get_bookmark_page: {
+        Args: {
+          p_before_at?: string
+          p_before_id?: number
+          p_plates: boolean
+          p_profile: string
+        }
+        Returns: Json
+      }
+      get_comments_page: {
+        Args: { p_before_at?: string; p_before_id?: number; p_meal: number }
+        Returns: Json
+      }
+      get_eatmap: {
+        Args: { p_include_total?: boolean; p_profile: string }
+        Returns: Json
+      }
+      get_feed: { Args: { p_limit?: number }; Returns: Json }
+      get_feed_page: {
+        Args: { p_before_at?: string; p_before_id?: number }
+        Returns: Json
+      }
+      get_follow_page: {
+        Args: {
+          p_before_at?: string
+          p_before_id?: string
+          p_following: boolean
+          p_profile: string
+        }
+        Returns: Json
+      }
+      get_post: { Args: { p_meal_id: number }; Returns: Json }
+      get_post_detail_v2: { Args: { p_meal: number }; Returns: Json }
+      get_posts: {
+        Args: {
+          p_author_ids: string[]
+          p_limit?: number
+          p_meal_ids?: number[]
+        }
+        Returns: Json
+      }
+      get_profile_posts_page: {
+        Args: { p_before_at?: string; p_before_id?: number; p_profile: string }
+        Returns: Json
+      }
+      get_rankings_page: {
+        Args: {
+          p_day?: string
+          p_meal_id?: number
+          p_profile: string
+          p_score?: number
+          p_window_end?: string
+          p_worst?: boolean
+        }
+        Returns: Json
+      }
+      get_want_to_try: { Args: { p_user_id: string }; Returns: Json }
       link_plate_scan_meal: {
-        Args: { p_date: string; p_items: Json; p_meal_id: number; p_menu: string; p_scan: string; p_user: string }
+        Args: {
+          p_date: string
+          p_items: Json
+          p_meal_id: number
+          p_menu: string
+          p_scan: string
+          p_user: string
+        }
         Returns: undefined
-      }
-      save_plate_scan_vector: {
-        Args: { p_scan: string; p_token: string; p_vector: Json }
-        Returns: undefined
-      }
-      set_plate_scan_vector_consent: {
-        Args: { p_allow: boolean }
-        Returns: string | null
       }
       log_meal: {
         Args: {
           p_caption?: string
           p_dining_hall_id: number
           p_dish_ids: number[]
-          p_meal: Database["public"]["Enums"]["meal_type"] | null
+          p_meal: Database["public"]["Enums"]["meal_type"]
           p_photo_path?: string
           p_rank?: boolean
         }
         Returns: number
       }
-      remove_meal_photo: {
-        Args: { p_meal_id: number }
-        Returns: undefined
-      }
-      get_feed: {
-        Args: { p_limit?: number }
-        Returns: Json
-      }
-      get_post: { Args: { p_meal_id: number }; Returns: Json }
-      get_post_detail_v2: { Args: { p_meal: string }; Returns: Json }
-      get_comments_page: {
-        Args: { p_meal: string; p_before_at?: string; p_before_id?: string }
-        Returns: Json
-      }
-      get_feed_page: { Args: { p_before_at?: string; p_before_id?: string }; Returns: Json }
-      get_profile_posts_page: {
-        Args: { p_profile: string; p_before_at?: string; p_before_id?: string }
-        Returns: Json
-      }
-      get_eatmap: { Args: { p_profile: string; p_include_total?: boolean }; Returns: Json }
-      get_rankings_page: {
-        Args: { p_profile: string; p_worst?: boolean; p_day?: string; p_window_end?: string; p_score?: string; p_meal_id?: string }
-        Returns: Json
-      }
-      count_profile_plates: { Args: { p_profile: string }; Returns: number }
-      get_follow_page: {
-        Args: { p_profile: string; p_following: boolean; p_before_at?: string; p_before_id?: string }
-        Returns: Json
-      }
-      get_bookmark_page: {
-        Args: { p_profile: string; p_plates: boolean; p_before_at?: string; p_before_id?: string }
-        Returns: Json
-      }
-      get_posts: {
-        Args: { p_author_ids: string[]; p_limit?: number; p_meal_ids?: number[] }
-        Returns: Json
-      }
-      get_want_to_try: { Args: { p_user_id: string }; Returns: Json }
       mark_activity_seen: { Args: Record<PropertyKey, never>; Returns: string }
-      acknowledge_activity_page: {
-        Args: { p_expected: string; p_social?: string; p_favorites?: string }
-        Returns: Json
-      }
-      get_activity_state: { Args: Record<PropertyKey, never>; Returns: Json }
-      count_activity_events: { Args: { p_as_of: string; p_seen?: string }; Returns: number }
-      get_activity_page: {
-        Args: { p_as_of: string; p_before_at?: string; p_before_kind?: string; p_before_key?: string; p_legacy?: boolean }
-        Returns: Json
-      }
       meal_save_counts: {
         Args: { p_meal_ids: number[] }
         Returns: {
           meal_id: number
           saves: number
+        }[]
+      }
+      menu_embedding_targets: {
+        Args: { p_model: string; p_prompt_version: number }
+        Returns: {
+          food_id: number
+          name: string
+          vector_key: string
         }[]
       }
       profile_rank: {
@@ -1084,24 +1267,22 @@ export type Database = {
           total_users: number
         }[]
       }
-      set_meal_caption: {
-        Args: { p_caption: string; p_meal_id: number }
-        Returns: undefined
-      }
-      soft_delete_comment: {
-        Args: { p_comment_id: number }
-        Returns: undefined
-      }
-      soft_delete_meal: {
-        Args: { p_meal_id: number }
+      publish_menu_week: {
+        Args: {
+          p_days: Json
+          p_fetched_at: string
+          p_hall: string
+          p_sunday: string
+          p_version: number
+        }
         Returns: undefined
       }
       rank_dish: {
         Args: {
-          p_comment?: string | null
+          p_comment?: string
           p_comparisons?: Json
           p_dish_id: number
-          p_meal_id?: number | null
+          p_meal_id?: number
           p_position: number
           p_sentiment: Database["public"]["Enums"]["sentiment"]
         }
@@ -1109,11 +1290,20 @@ export type Database = {
       }
       rank_plate: {
         Args: {
-          p_comment?: string | null
+          p_comment?: string
           p_meal_id: number
           p_position: number
           p_sentiment: Database["public"]["Enums"]["sentiment"]
         }
+        Returns: undefined
+      }
+      reconcile_menu_snapshots: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      remove_meal_photo: { Args: { p_meal_id: number }; Returns: undefined }
+      save_plate_scan_vector: {
+        Args: { p_scan: string; p_token: string; p_vector: Json }
         Returns: undefined
       }
       sentiment_score: {
@@ -1122,6 +1312,23 @@ export type Database = {
           p_position: number
           p_sentiment: Database["public"]["Enums"]["sentiment"]
         }
+        Returns: number
+      }
+      set_meal_caption: {
+        Args: { p_caption: string; p_meal_id: number }
+        Returns: undefined
+      }
+      set_plate_scan_vector_consent: {
+        Args: { p_allow: boolean }
+        Returns: string
+      }
+      soft_delete_comment: {
+        Args: { p_comment_id: number }
+        Returns: undefined
+      }
+      soft_delete_meal: { Args: { p_meal_id: number }; Returns: undefined }
+      write_menu_embeddings: {
+        Args: { p_lookups: Json; p_vectors: Json }
         Returns: number
       }
     }
