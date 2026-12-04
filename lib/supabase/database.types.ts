@@ -16,15 +16,18 @@ export type Database = {
     Tables: {
       activity_seen: {
         Row: {
-          seen_at: string
+          seen_at: string | null
+          favorites_seen_at: string | null
           user_id: string
         }
         Insert: {
-          seen_at?: string
+          seen_at?: string | null
+          favorites_seen_at?: string | null
           user_id: string
         }
         Update: {
-          seen_at?: string
+          seen_at?: string | null
+          favorites_seen_at?: string | null
           user_id?: string
         }
         Relationships: [
@@ -976,12 +979,46 @@ export type Database = {
         Returns: Json
       }
       get_post: { Args: { p_meal_id: number }; Returns: Json }
+      get_post_detail_v2: { Args: { p_meal: string }; Returns: Json }
+      get_comments_page: {
+        Args: { p_meal: string; p_before_at?: string; p_before_id?: string }
+        Returns: Json
+      }
+      get_feed_page: { Args: { p_before_at?: string; p_before_id?: string }; Returns: Json }
+      get_profile_posts_page: {
+        Args: { p_profile: string; p_before_at?: string; p_before_id?: string }
+        Returns: Json
+      }
+      get_eatmap: { Args: { p_profile: string; p_include_total?: boolean }; Returns: Json }
+      get_rankings_page: {
+        Args: { p_profile: string; p_worst?: boolean; p_day?: string; p_window_end?: string; p_score?: string; p_meal_id?: string }
+        Returns: Json
+      }
+      count_profile_plates: { Args: { p_profile: string }; Returns: number }
+      get_follow_page: {
+        Args: { p_profile: string; p_following: boolean; p_before_at?: string; p_before_id?: string }
+        Returns: Json
+      }
+      get_bookmark_page: {
+        Args: { p_profile: string; p_plates: boolean; p_before_at?: string; p_before_id?: string }
+        Returns: Json
+      }
       get_posts: {
         Args: { p_author_ids: string[]; p_limit?: number; p_meal_ids?: number[] }
         Returns: Json
       }
       get_want_to_try: { Args: { p_user_id: string }; Returns: Json }
       mark_activity_seen: { Args: Record<PropertyKey, never>; Returns: string }
+      acknowledge_activity_page: {
+        Args: { p_expected: string; p_social?: string; p_favorites?: string }
+        Returns: Json
+      }
+      get_activity_state: { Args: Record<PropertyKey, never>; Returns: Json }
+      count_activity_events: { Args: { p_as_of: string; p_seen?: string }; Returns: number }
+      get_activity_page: {
+        Args: { p_as_of: string; p_before_at?: string; p_before_kind?: string; p_before_key?: string; p_legacy?: boolean }
+        Returns: Json
+      }
       meal_save_counts: {
         Args: { p_meal_ids: number[] }
         Returns: {
