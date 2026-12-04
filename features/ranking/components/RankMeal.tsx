@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { startTransition, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { logAndRankMealAction, rankPlateAction, rerankPlateAction, type ActionResult } from "../actions";
-import { clearDraft, draftAsMeal, parseDraft, readDraftRaw } from "../draft";
+import { clearDraft, draftAsMeal, parseDraft, readDraftRaw, type MealDraft } from "../draft";
 import { mealTitle } from "../format";
 import type { MealWithDishes, RankedPlate } from "../types";
 import { Confetti } from "./Confetti";
@@ -86,6 +86,16 @@ export function RankDraft({ list }: { list: RankedPlate[] }) {
   // sessionStorage only exists in the browser; the server renders "loading".
   const raw = useSyncExternalStore(noSubscribe, readDraftRaw, () => undefined);
   const draft = useMemo(() => (raw === undefined ? undefined : parseDraft(raw)), [raw]);
+  // /rank stays mounted, hidden, between visits (cacheComponents), so a new
+  // plate would open on the last one's summary, verdict or photo. Key the
+  // steps by the draft so each plate starts fresh. Saving clears the draft but
+  // keeps the key, so the summary stays up.
+  const [plateKey, setPlateKey] = useState(draft?.createdAt);
+  if (draft && draft.createdAt !== plateKey) setPlateKey(draft.createdAt);
+  return <DraftSteps key={plateKey ?? "none"} draft={draft} list={list} />;
+}
+
+function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list: RankedPlate[] }) {
   const router = useRouter();
 
   const [saving, startSaving] = useTransition();
@@ -94,7 +104,6 @@ export function RankDraft({ list }: { list: RankedPlate[] }) {
   // A photo picked here (the menu's scanner may have added one already).
   const photo = useMealPhoto();
   const [caption, setCaption] = useState("");
-  const [writing, setWriting] = useState(false);
 
   if (saved) {
     return <Summary meal={saved.meal} list={saved.list} celebrate onRank={() => {}} />;
@@ -149,27 +158,18 @@ export function RankDraft({ list }: { list: RankedPlate[] }) {
     <div className="mt-3">
       <div className="flex flex-wrap gap-x-5">
         <PhotoButton photo={photo} hasPhoto={Boolean(photo.preview || draft.photoPath)} className={link} />
-        {!writing && (
-          <button type="button" onClick={() => setWriting(true)} className={link}>
-            {caption ? "Edit caption" : "Say something"}
-          </button>
-        )}
       </div>
       {photo.error && <p className="mt-1 text-sm text-disliked">{photo.error}</p>}
-      {writing && (
-        <textarea
-          value={caption}
-          onChange={(event) => setCaption(event.target.value)}
-          onBlur={() => setWriting(false)}
-          maxLength={500}
-          rows={2}
-          autoFocus
-          placeholder="What made it good (or not)?"
-          aria-label="Caption"
-          className="mt-3 w-full resize-none border-b border-gray-300 bg-transparent py-2 text-[17px] placeholder:text-gray-400 focus:border-foreground focus:outline-none"
-        />
-      )}
-      {!writing && caption && <p className="mt-1 text-[15px] italic text-gray-600">&ldquo;{caption}&rdquo;</p>}
+      {/* Always there, one line that grows as you type; no autofocus, so the keyboard waits until you tap it. */}
+      <textarea
+        value={caption}
+        onChange={(event) => setCaption(event.target.value)}
+        maxLength={500}
+        rows={1}
+        placeholder="Add a caption…"
+        aria-label="Caption"
+        className="mt-2 max-h-40 w-full resize-none border-b border-gray-300 bg-transparent py-2 text-[17px] [field-sizing:content] placeholder:text-gray-400 focus:border-foreground focus:outline-none"
+      />
     </div>
   );
 

@@ -16,7 +16,8 @@ import type { MealWithDishes, RankPlateInput, RankedPlate, Sentiment } from "../
 import { button } from "@/lib/ui";
 import { SENTIMENT_LABELS } from "./styles";
 
-type Answer = { opponent: RankedPlate; newWon: boolean };
+/** newWon is null for "Too close to call", which places the plate right above the opponent. */
+type Answer = { opponent: RankedPlate; newWon: boolean | null };
 
 /** One image size for every plate thumbnail in the flow, so each photo is one cached file. */
 const THUMB_SIZES = "96px";
@@ -163,7 +164,7 @@ export function RankPlate({
   }
 
   if (opponent) {
-    const answer = (newWon: boolean) => {
+    const answer = (newWon: boolean | null) => {
       const next = [...answers, { opponent, newWon }];
       if (searchState(sentiment, next).opponent) {
         // Another question: a plain update, so the next opponent shows the instant you tap.
@@ -191,13 +192,14 @@ export function RankPlate({
           }
         />
 
-        {/* Yours on top, theirs below; tap the better one. */}
+        {/* Yours on top, theirs below, mirrored so the two names meet at "or"; tap the better one. */}
         <button type="button" onClick={() => answer(true)} className={`${half} justify-end pb-7 pt-6`}>
-          <span className="flex items-center gap-3 text-[13px] text-gray-500">
+          <span className="text-[13px] text-gray-500">{context}</span>
+          {/* The photo sits by the food, on the right so both names line up with or without one. */}
+          <span className="flex items-center gap-4">
+            <MyPlateName names={names} className="min-w-0 flex-1 text-[1.5rem] leading-[1.05] transition group-hover:opacity-70" />
             <Thumb path={meal.photo_path} preview={photoPreview} />
-            {context}
           </span>
-          <MyPlateName names={names} className="text-[1.5rem] leading-[1.05] transition group-hover:opacity-70" />
         </button>
 
         <div aria-hidden="true" className="flex items-center gap-3.5">
@@ -213,15 +215,27 @@ export function RankPlate({
           onClick={() => answer(false)}
           className={`${half} justify-start pb-6 pt-7 duration-300 ease-out starting:translate-y-2 starting:opacity-0 motion-reduce:transition-none`}
         >
-          <span className="font-serif text-[1.5rem] leading-[1.05] transition group-hover:opacity-70">
-            {plateName(opponent.dish_names)}
-          </span>
-          <span className="flex items-center gap-3 text-[13px] text-gray-500">
+          <span className="flex items-center gap-4">
+            <span className="min-w-0 flex-1 text-pretty font-serif text-[1.5rem] leading-[1.05] transition group-hover:opacity-70">
+              {plateName(opponent.dish_names)}
+            </span>
             <Thumb path={opponent.photo_path} />
-            {mealTitle(opponent)} · {mealDate(opponent.created_at)} · #{opponent.rank} on your list
+          </span>
+          <span className="text-[13px] text-gray-500">
+            {mealTitle(opponent)} · {isToday(opponent.created_at) ? "Today" : mealDate(opponent.created_at)}
           </span>
         </button>
-        <p className="pb-2 text-center text-sm text-gray-400">Tap the better one</p>
+        {/* Can't pick? A tie ends the questions and puts your plate right above this one. */}
+        <div className="flex flex-col items-center pb-2 text-sm">
+          <p className="text-gray-400">Tap the better one</p>
+          <button
+            type="button"
+            onClick={() => answer(null)}
+            className="mt-1 min-h-11 px-3 text-[15px] text-foreground underline decoration-gray-300 underline-offset-4 transition hover:decoration-foreground"
+          >
+            Too close to call
+          </button>
+        </div>
       </div>
     );
   }

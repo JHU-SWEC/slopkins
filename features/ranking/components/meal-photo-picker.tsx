@@ -13,6 +13,8 @@ export type MealPhoto = {
   error: string | null;
   pick: (file: File) => void;
   remove: () => void;
+  /** Let go of the photo without deleting it, once it's on a saved meal. */
+  forget: () => void;
 };
 
 /**
@@ -85,16 +87,20 @@ export function useMealPhoto(): MealPhoto {
   }
 
   function remove() {
-    latest.current++;
     // Best effort: the photo isn't on any meal yet, so tidy it up.
     if (path) void createClient().storage.from(MEAL_PHOTO_BUCKET).remove([path]);
+    forget();
+  }
+
+  function forget() {
+    latest.current++;
     setPath(null);
     setPreview(null);
     setUploading(false);
     setError(null);
   }
 
-  return { path, preview, uploading, error, pick, remove };
+  return { path, preview, uploading, error, pick, remove, forget };
 }
 
 // "Add a photo" for the Your meal dialog. On phones and tablets (a coarse

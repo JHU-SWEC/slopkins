@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { dishCandidates } from "@/features/plate-scan/candidates";
 import { useMealPhoto } from "@/features/ranking/components/meal-photo-picker";
-import { saveDraft, type MealDishSource } from "@/features/ranking/draft";
+import { parseDraft, readDraftRaw, saveDraft, type MealDishSource } from "@/features/ranking/draft";
 import { SENTIMENT_STYLES } from "@/features/ranking/components/styles";
 import { FavoriteToggle } from "@/features/ranking/components/favorite-toggle";
 import { WantToTryToggle } from "@/features/ranking/components/want-to-try-buttons";
@@ -111,6 +111,28 @@ export function MenuPicker({
   const [saved, setSaved] = useState(() => (savedFoodIds ? new Set(savedFoodIds) : null));
   const [favorites, setFavorites] = useState(() => (favoriteFoodIds ? new Set(favoriteFoodIds) : null));
   const searchBox = useRef<HTMLInputElement>(null);
+  // The draft this plate went to /rank as (its createdAt), until it's ranked.
+  const sentDraft = useRef<string | null>(null);
+
+  // This page stays mounted, hidden, while you rank (cacheComponents keeps
+  // recent routes in <Activity>), and effects run again when it's shown. Back
+  // from /rank, keep the plate if its draft is still waiting to be ranked; once
+  // it's ranked (the draft is cleared) or another menu sent a newer one, start
+  // an empty plate so the same meal isn't logged twice.
+  useEffect(() => {
+    if (sentDraft.current === null) return;
+    if (parseDraft(readDraftRaw())?.createdAt === sentDraft.current) return;
+    sentDraft.current = null;
+    sources.current.clear();
+    attributableScan.current = null;
+    confirmedScan.current = null;
+    // The photo is on the saved meal now: let go of it, don't delete it.
+    photo.forget();
+    setScanOpen(false);
+    setPlate(new Map());
+    // Runs only when the page is shown, not on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const showMacros = useShowMacros() && signedIn;
   // Only today's menu is a log; other days are for looking.
@@ -178,6 +200,8 @@ export function MenuPicker({
     : null;
 
   function next() {
+    const createdAt = new Date().toISOString();
+    sentDraft.current = createdAt;
     saveDraft({
       hallSlug,
       menuTypeSlug: tab.menuTypeSlug,
@@ -191,7 +215,7 @@ export function MenuPicker({
         ? { id: confirmedScan.current, date, stations: Object.fromEntries(picks.map((dish) => [dish.id, dish.station])) }
         : undefined,
       caption: "",
-      createdAt: new Date().toISOString(),
+      createdAt,
     });
     startGoing(() => router.push("/rank"));
   }

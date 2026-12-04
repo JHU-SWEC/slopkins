@@ -37,9 +37,14 @@ export function getNextComparison<T extends Ranked>(group: T[], range: SearchRan
   return group[getMiddle(range)];
 }
 
-/** The narrowed range: high = middle if the new item won, otherwise low = middle + 1. */
-export function applyAnswer(range: SearchRange, newWon: boolean): SearchRange {
+/**
+ * The narrowed range: high = middle if the new item won, otherwise low = middle + 1.
+ * A tie ("Too close to call", newWon null) ends the search: the new item goes
+ * right above the one it was compared with, so the two sit side by side.
+ */
+export function applyAnswer(range: SearchRange, newWon: boolean | null): SearchRange {
   const middle = getMiddle(range);
+  if (newWon === null) return { low: middle, high: middle };
   return newWon ? { low: range.low, high: middle } : { low: middle + 1, high: range.high };
 }
 

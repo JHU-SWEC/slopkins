@@ -10,7 +10,7 @@ Log a meal, then rank the plate as a whole. Schema: [docs/database-schema.md](..
    - The menu lists the day's mains best-first ("Best today", by `dish_scores`), then the rest, then "Always here": dishes served every day that week (`MenuTab.staples`, from the cached week in `lib/menus.ts`).
 2. **Rank** (`/rank`). The whole plate:
    - "How was it?": Loved it / It was fine / Not for me (liked / fine / disliked). A new plate can get a photo and caption on this step.
-   - "Which plate was better?" against your past plates, binary search within that verdict's group (at most ⌈log₂(n+1)⌉ questions).
+   - "Which plate was better?" against your past plates, binary search within that verdict's group (at most ⌈log₂(n+1)⌉ questions). **Too close to call** ends the questions early and puts the new plate right above the one it was compared with.
    - Saves (`rank_plate`) as soon as the plate's spot is known: on the last answer, or right after the verdict when there's nothing to compare. No separate save step.
    - On the last answer, `logAndRankMealAction` saves the meal and its ranking together (`log_meal`, then `rank_plate`; if ranking fails the meal is soft-deleted), so a plate is never posted unranked.
    - No skip. Leave before the last answer and nothing is saved.
