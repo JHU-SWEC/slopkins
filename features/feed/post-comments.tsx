@@ -240,21 +240,6 @@ export function PostComments({
         {save}
       </div>
 
-      {/* "View all" opens the rest; then the same spot offers to hide them again. */}
-      {(older !== null || roots.length > SHOWN || expanded && !showAll) && (
-        <button
-          type="button"
-          onClick={() => {
-            if (!expanded && page.items.length <= SHOWN && page.nextCursor) void page.load();
-            setExpanded(!expanded);
-          }}
-          aria-expanded={expanded}
-          className="py-1 text-sm font-medium text-slopkins-blue hover:underline"
-        >
-          {expanded ? "Hide comments" : `View all ${count} comments`}
-        </button>
-      )}
-
       {expanded && hasNew && (
         <button type="button" onClick={resetThread} className="block py-1 text-sm font-medium text-slopkins-blue hover:underline">
           Show new comments
@@ -310,6 +295,21 @@ export function PostComments({
           })}
         </ul>
       )}
+      {/* "View all" opens the rest; then the same spot offers to hide them again. */}
+      {(older !== null || roots.length > SHOWN || expanded && !showAll) && (
+        <button
+          type="button"
+          onClick={() => {
+            if (!expanded && page.items.length <= SHOWN && page.nextCursor) void page.load();
+            setExpanded(!expanded);
+          }}
+          aria-expanded={expanded}
+          className="py-1 text-sm font-medium text-slopkins-blue hover:underline"
+        >
+          {expanded ? "Hide comments" : `View all ${count} comments`}
+        </button>
+      )}
+
       {expanded && (page.nextCursor || page.error) && (
         <PageControls list={{ ...page, manual: !page.pending }} reload={resetThread} />
       )}
