@@ -8,7 +8,15 @@ import { Logo } from "./(app)/logo";
 
 // The front door (and /login): the logo, one line, sign in. The one extra is a
 // live line at the bottom naming the best dish being served right now.
-export default async function SignIn() {
+export default function SignIn() {
+  return (
+    <Suspense fallback={<div className="min-h-dvh" aria-busy="true" />}>
+      <SignInContent />
+    </Suspense>
+  );
+}
+
+async function SignInContent() {
   // The home page doubles as the sign-in page. If this browser already has a
   // valid Supabase session cookie, skip the sign-in screen and open the feed.
   const supabase = await createClient();
