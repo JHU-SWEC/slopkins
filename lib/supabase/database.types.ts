@@ -1245,6 +1245,7 @@ export type Database = {
           p_caption?: string
           p_dining_hall_id: number
           p_dish_ids: number[]
+          p_eaten_on?: string
           p_meal: Database["public"]["Enums"]["meal_type"]
           p_photo_path?: string
           p_rank?: boolean

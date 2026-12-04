@@ -7,6 +7,7 @@ Log a meal, then rank the plate as a whole. Schema: [docs/database-schema.md](..
 
 1. **Log** (`/dining/[slug]`, picked from the campus map or the list at `/dining`, or the hall tabs on a hall's page). Tap what you had (or scan your plate); the bar lists them back. Any plate can be ranked, sides and all.
    - The arrow opens `/rank` with the meal as an unsaved draft (`draft.ts`, in sessionStorage). Nothing is written yet. There's no "log only": every plate gets ranked.
+   - Any day the menu can be browsed for, up to today, can be logged: last week and this week, so 7 to 13 days back (`canLogOn` in `lib/dates.ts`, mirrored by `log_meal`). That covers a late dinner ranked after midnight or a forgotten meal. The meal is saved on the menu's day (`meals.eaten_on`, from the draft's `serviceDate`), not the day it's ranked. Later days are browse-only; scanning is today only.
    - The menu lists the day's mains best-first ("Best today", by `dish_scores`), then the rest, then "Always here": dishes served every day that week (`MenuTab.staples`, from the cached week in `lib/menus.ts`).
 2. **Rank** (`/rank`). The whole plate:
    - "How was it?": Loved it / It was fine / Not for me (liked / fine / disliked). A new plate can get a photo and caption on this step.

@@ -10,9 +10,10 @@ import {
   getNextComparison,
   getSentimentGroup,
 } from "../insertion";
-import { mealDate, mealTitle, plateName } from "../format";
+import { mealTitle, plateName } from "../format";
 import { mealPhotoSrc } from "../photo";
 import type { MealWithDishes, RankPlateInput, RankedPlate, Sentiment } from "../types";
+import { formatDay, todayISO } from "@/lib/dates";
 import { button } from "@/lib/ui";
 import { SENTIMENT_LABELS } from "./styles";
 
@@ -107,7 +108,7 @@ export function RankPlate({
   }, [upcomingKey]);
 
   const names = meal.dishes.map((row) => row.dish.name);
-  const context = `${mealTitle(meal)} · ${isToday(meal.created_at) ? "Today" : mealDate(meal.created_at)}`;
+  const context = `${mealTitle(meal)} · ${eatenDay(meal.eaten_on)}`;
 
   // Step changes run in a transition, so the <ViewTransition>s animate them:
   // your plate's name glides between steps and the rest fades.
@@ -222,7 +223,7 @@ export function RankPlate({
             <Thumb path={opponent.photo_path} />
           </span>
           <span className="text-[13px] text-gray-500">
-            {mealTitle(opponent)} · {isToday(opponent.created_at) ? "Today" : mealDate(opponent.created_at)}
+            {mealTitle(opponent)} · {eatenDay(opponent.eaten_on)}
           </span>
         </button>
         {/* Can't pick? A tie ends the questions and puts your plate right above this one. */}
@@ -266,9 +267,9 @@ export function RankPlate({
   );
 }
 
-function isToday(iso: string) {
-  const day = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-  return day(new Date(iso)) === day(new Date());
+/** "Today", or the day a plate was eaten: "Dec 1". */
+function eatenDay(eatenOn: string) {
+  return eatenOn === todayISO() ? "Today" : formatDay(eatenOn, { weekday: undefined });
 }
 
 /**

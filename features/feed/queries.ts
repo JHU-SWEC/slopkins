@@ -37,6 +37,8 @@ export type FeedComment = {
 export type FeedPost = {
   id: number;
   at: string;
+  /** The day the meal was eaten (YYYY-MM-DD, Baltimore time); earlier than `at`'s day when logged late. */
+  eatenOn?: string;
   person: PersonBasics;
   hall: { slug: string; name: string } | null;
   meal: string | null;

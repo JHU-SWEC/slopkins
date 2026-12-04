@@ -58,6 +58,15 @@ export function menuSnapshotDays(today = todayISO()) {
   return [...new Set([...menuDetailDays(today), ...menuDetailDays(addDays(today, 1))])];
 }
 
+/**
+ * Whether a meal eaten on a YYYY-MM-DD date can be logged: any day up to today
+ * that the menu can be browsed for (from last week's Sunday), so a late dinner
+ * or a forgotten meal can still go in. Mirrored by public.log_meal; change both together.
+ */
+export function canLogOn(date: string, today = todayISO()) {
+  return date <= today && menuDays(today).includes(date);
+}
+
 /** The requested date if it's one of the browsable days, otherwise today. */
 export function pickMenuDate(requested: unknown, today = todayISO()) {
   return typeof requested === "string" && menuDays(today).includes(requested) ? requested : today;

@@ -49,6 +49,8 @@ export type Meal = {
   hall_slug: HallSlug;
   meal: MealType | null;
   created_at: string;
+  /** The day it was eaten (YYYY-MM-DD, Baltimore time); can be before created_at's day. */
+  eaten_on: string;
   /** Path in the meal-photos bucket, or null if the meal has no photo. */
   photo_path: string | null;
 };
