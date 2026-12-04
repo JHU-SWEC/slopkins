@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type RefObject } from "react";
 import { dishCandidates, unambiguousDishes } from "@/features/plate-scan/candidates";
 import type { ScanSummary } from "@/features/plate-scan/scan-plate";
 import { useMealPhoto } from "@/features/ranking/components/meal-photo-picker";
@@ -24,6 +24,7 @@ import { DayMenu, type MenuDay } from "./day-switcher";
 import { MacrosMenu } from "./macros-menu";
 import { NutritionFacts } from "./nutrition-facts";
 import { setShowMacros, useShowMacros } from "../use-macros";
+import { CloseMealLogGuide, StartMealLogButton, useEntryPulse, useMealLogGuide } from "../../meal-log-guide";
 
 // The plate scanner's UI, loaded only once the camera button is tapped.
 const ScanPlate = dynamic(() => import("@/features/plate-scan/scan-plate"), { ssr: false });
@@ -97,6 +98,10 @@ export function MenuPicker({
 }) {
   const router = useRouter();
   const [going, startGoing] = useTransition();
+  const { active: guideActive, scanPulsePending, checkboxFlashPending } = useMealLogGuide();
+  const pulse = useEntryPulse();
+  const dishGuideRef = useRef<HTMLDivElement>(null);
+  const scanRevealRef = useRef<HTMLDivElement>(null);
   const photo = useMealPhoto();
   const [tabIndex, setTabIndex] = useState(firstTab);
   // Your plates: one per meal tab, so looking at dinner doesn't lose your lunch
@@ -118,7 +123,6 @@ export function MenuPicker({
     setStationFilter(null);
     setSearchQuery(value);
   }
-  const [searching, setSearching] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>("menu");
   const [basis, setBasis] = useState<Basis>("serving");
   const [sheetDish, setSheetDish] = useState<MenuDish | null>(null);
@@ -135,7 +139,6 @@ export function MenuPicker({
     setSaved(savedFoodIds ? new Set(savedFoodIds) : null);
     setFavorites(favoriteFoodIds ? new Set(favoriteFoodIds) : null);
   }
-  const searchBox = useRef<HTMLInputElement>(null);
   // The draft this plate went to /rank as (its createdAt), until it's ranked.
   const sentDraft = useRef<string | null>(null);
 
@@ -309,6 +312,64 @@ export function MenuPicker({
     () => buildSections(tab, scores, query, activeSort, basis, dayWord, stationFilter),
     [tab, scores, query, activeSort, basis, dayWord, stationFilter],
   );
+  const showDishGuide = guideActive && canPick;
+
+  useEffect(() => {
+    const menu = dishGuideRef.current;
+    if (!menu || !showDishGuide || !checkboxFlashPending.current ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    let frame: number | undefined;
+    let visibility: IntersectionObserver | undefined;
+    let rows: MutationObserver | undefined;
+    const flash = () => {
+      if (!checkboxFlashPending.current) return;
+      checkboxFlashPending.current = false;
+      visibility?.disconnect();
+      rows?.disconnect();
+      const start = performance.now();
+      const flashDuration = 650;
+      const draw = (now: number) => {
+        const elapsed = now - start;
+        if (elapsed >= 3 * flashDuration) {
+          menu.style.removeProperty("--meal-guide-checkbox-opacity");
+          return;
+        }
+        const progress = (elapsed % flashDuration) / flashDuration;
+        const opacity = (1 - Math.cos(2 * Math.PI * progress)) / 2;
+        menu.style.setProperty("--meal-guide-checkbox-opacity", String(opacity));
+        frame = requestAnimationFrame(draw);
+      };
+      frame = requestAnimationFrame(draw);
+    };
+    const stopWaiting = afterScanReveal(scanRevealRef.current, () => {
+      if (typeof IntersectionObserver === "undefined") {
+        flash();
+        return;
+      }
+      const plateBar = menu.querySelector('[data-tour="review-meal"]')?.getBoundingClientRect();
+      const bottom = plateBar?.height ? Math.max(0, window.innerHeight - plateBar.top) : 0;
+      visibility = new IntersectionObserver((entries) => {
+        if (entries.some((entry) => entry.intersectionRatio >= 0.5)) flash();
+      }, { rootMargin: `0px 0px -${bottom}px 0px`, threshold: 0.5 });
+      const observeCheckboxes = () => {
+        visibility?.disconnect();
+        for (const checkbox of menu.querySelectorAll("[data-meal-guide-checkbox]")) {
+          visibility?.observe(checkbox);
+        }
+      };
+      rows = new MutationObserver(observeCheckboxes);
+      rows.observe(menu, { childList: true, subtree: true });
+      observeCheckboxes();
+    });
+    return () => {
+      stopWaiting();
+      visibility?.disconnect();
+      rows?.disconnect();
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      menu.style.removeProperty("--meal-guide-checkbox-opacity");
+    };
+  }, [checkboxFlashPending, showDishGuide]);
   const sort = SORTS.find((s) => s.key === activeSort)!;
   const staples = useMemo(() => new Set(tab.staples), [tab.staples]);
   // The best-liked everyday main (7+), for the folded "Always here" line. Mains
@@ -414,7 +475,8 @@ export function MenuPicker({
   return (
     // Wide screens: the menu, with your plate in a column beside it. Not
     // relative there, so the column lines up with the page's top (dining layout).
-    <div className="relative pb-40 xl:static xl:pb-8">
+    <div ref={dishGuideRef}
+      className="relative pb-40 xl:static xl:pb-32">
       <div className="min-w-0">
       {/* Meals (or Levering's kitchens): plain words under the hall, the current one in ink. */}
       <div className="-mx-4 mt-3 flex gap-5 overflow-x-auto px-4 [scrollbar-width:none]">
@@ -455,51 +517,19 @@ export function MenuPicker({
         {signedIn && hasNutrition && (
           <MacrosMenu on={showMacros} onToggle={setShowMacros} options={SORTS} value={sortKey} onChange={setSortKey} />
         )}
-        {tab.dishes.length > 0 && (
-          <button
-            type="button"
-            onClick={() => {
-              setSearching(true);
-              requestAnimationFrame(() => searchBox.current?.focus());
-            }}
-            aria-label="Search this menu"
-            className="-mr-2 grid size-9 place-items-center rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-foreground"
-          >
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" aria-hidden="true" className="size-[18px]">
-              <circle cx="11" cy="11" r="7" />
-              <path d="m20 20-4-4" />
-            </svg>
-          </button>
-        )}
-        {/* Phones scan from "Scan your plate" on the plate bar, as you start a plate. */}
-        {scanMeal !== null && scannable && (
-          <button
-            type="button"
-            onClick={openScan}
-            aria-label="Scan your plate"
-            aria-haspopup="dialog"
-            className="-mr-2 hidden h-9 shrink-0 items-center justify-center gap-2 rounded-full px-2 text-gray-500 transition hover:bg-gray-100 hover:text-foreground md:mr-0 md:inline-flex md:border md:border-gray-300 md:px-3"
-          >
-            <CameraIcon className="size-[19px]" />
-            <span className="hidden text-sm font-medium md:inline">Scan your plate</span>
-          </button>
-        )}
         </div>
       </div>
 
-      {(searching || query) && (
+      {tab.dishes.length > 0 && (
         <div className="relative mt-3">
           <input
-            ref={searchBox}
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            onBlur={() => !query && setSearching(false)}
             onKeyDown={(event) => {
               if (event.key !== "Escape") return;
               event.preventDefault();
               setQuery("");
-              setSearching(false);
               event.currentTarget.blur();
             }}
             placeholder={`Search ${tab.label.toLowerCase()}`}
@@ -509,16 +539,24 @@ export function MenuPicker({
           {query && (
             <button
               type="button"
-              onClick={() => {
-                setQuery("");
-                setSearching(false);
-              }}
+              onClick={() => setQuery("")}
               aria-label="Clear search"
               className="absolute inset-y-0 right-1 grid w-9 place-items-center text-gray-400 hover:text-foreground"
             >
               ×
             </button>
           )}
+        </div>
+      )}
+
+      {guideActive && scanMeal !== null && scannable && !minimizedScan && (
+        <div ref={scanRevealRef} className="meal-guide-scan-reveal grid grid-rows-[1fr]">
+          <div className="min-h-0">
+            <div className="flex flex-col items-center gap-2 pt-2">
+              <span className="text-xs text-gray-500">or</span>
+              <ScanGuideButton onScan={openScan} pulsePending={scanPulsePending} revealRef={scanRevealRef} />
+            </div>
+          </div>
         </div>
       )}
 
@@ -542,14 +580,15 @@ export function MenuPicker({
               const on = plate.has(dish.id);
               const isFirst = sectionIndex === 0 && index === 0;
               return (
-                <li key={dish.id} {...tourTarget(dish)} className="flex items-center gap-2 border-b border-gray-200/80 transition-colors hover:bg-gray-50 md:-mx-3 md:px-3 md:rounded-none">
+                <li key={dish.id} {...tourTarget(dish)}
+                  className="flex items-center gap-2 border-b border-gray-200/80 transition-colors hover:bg-gray-50 md:-mx-3 md:px-3 md:rounded-none">
                   <button type="button" {...rowProps(dish)} className="flex min-w-0 flex-1 items-center gap-3.5 py-3.5 text-left">
                     <span className="min-w-0 flex-1">
                       <span className="block font-serif text-[1.12rem] leading-[1.1]">{dish.name}</span>
                       <span className="mt-1 block text-[13px] text-gray-500">{metaFor(dish, !section.byStation && !oneStation)}</span>
                     </span>
                     {scores[dish.id] && <Score score={scores[dish.id]} />}
-                    {canPick && <PickMark on={on} />}
+                    {canPick && guideActive && <PickMark on={on} />}
                   </button>
                   {moreButton(dish, isFirst)}
                 </li>
@@ -628,7 +667,7 @@ export function MenuPicker({
         busyLabel={photo.uploading ? "Uploading photo…" : null}
         onNext={() => next()}
         onRemove={toggle}
-        onScan={scanMeal !== null && scannable && !minimizedScan ? openScan : null}
+        pulse={pulse}
         scanStrip={minimizedScan && <ScanStrip summary={minimizedScan} onOpen={openScan} />}
       />
 
@@ -666,7 +705,6 @@ export function MenuPicker({
               setScanView("minimized");
               setStationFilter(station);
               setSearchQuery(stationLabel(station, tab.meal));
-              setSearching(true);
               requestAnimationFrame(() => menuResults.current?.scrollIntoView({ block: "start" }));
             }}
             onUsePhoto={photo.pick}
@@ -929,12 +967,17 @@ function PickMark({ on }: { on: boolean }) {
   return (
     <span
       aria-hidden="true"
-      className={`grid size-5 shrink-0 place-items-center rounded-full transition ${
+      data-meal-guide-checkbox
+      className={`relative grid size-5 shrink-0 place-items-center rounded-full transition ${
         on ? "bg-foreground text-background" : "border border-gray-300"
       }`}
     >
+      <span
+        className="pointer-events-none absolute inset-0.5 rounded-full bg-slopkins-blue"
+        style={{ opacity: "var(--meal-guide-checkbox-opacity, 0)" }}
+      />
       {on && (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" className="size-3">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" className="relative size-3">
           <path d="M5 12.5l4.5 4.5L19 7.5" />
         </svg>
       )}
@@ -948,6 +991,77 @@ export function plateSentence(names: string[]) {
   const more = names.length - shown.length;
   const list = more > 0 ? [...shown, `${more} more`] : shown;
   return list.length === 1 ? list[0] : `${list.slice(0, -1).join(", ")} & ${list.at(-1)}`;
+}
+
+function afterScanReveal(reveal: HTMLDivElement | null, run: () => void) {
+  let canceled = false;
+  const animations = reveal?.getAnimations() ?? [];
+  void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
+    if (!canceled) run();
+  });
+  return () => { canceled = true; };
+}
+
+function ScanGuideButton({ onScan, pulsePending, revealRef }: {
+  onScan: () => void;
+  pulsePending: RefObject<boolean>;
+  revealRef: RefObject<HTMLDivElement | null>;
+}) {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const button = buttonRef.current;
+    if (!button || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const animations: Animation[] = [];
+    let frame: number | undefined;
+    const play = () => {
+      if (!pulsePending.current) return;
+      pulsePending.current = false;
+      const blue = getComputedStyle(button).backgroundColor;
+      for (const [delay, strength] of [[0, 30], [650, 22]]) {
+        const color = `color-mix(in srgb, ${blue} ${strength}%, transparent)`;
+        animations.push(button.animate(
+          [
+            { boxShadow: `0 0 0 0 ${color}` },
+            { boxShadow: "0 0 0 32px transparent", offset: 0.75 },
+            { boxShadow: "0 0 0 32px transparent" },
+          ],
+          { delay, duration: 2400, easing: "ease-out", composite: "add" },
+        ));
+      }
+    };
+
+    // The guide can mount while navigation or a scroll still has the button offscreen.
+    const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(([entry]) => {
+      if (!entry || entry.intersectionRatio < 0.75) return;
+      observer?.disconnect();
+      play();
+    }, { threshold: 0.75 });
+    const stopWaiting = afterScanReveal(revealRef.current, () => {
+      if (observer) observer.observe(button);
+      else frame = requestAnimationFrame(play);
+    });
+    return () => {
+      stopWaiting();
+      observer?.disconnect();
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      animations.forEach((animation) => animation.cancel());
+    };
+  }, [pulsePending, revealRef]);
+
+  return (
+    <button
+      ref={buttonRef}
+      type="button"
+      onClick={onScan}
+      aria-haspopup="dialog"
+      className="relative flex min-h-11 items-center gap-2 rounded-full bg-slopkins-blue px-4 text-sm font-medium text-on-slopkins-blue transition hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-slopkins-blue motion-safe:active:scale-95"
+    >
+      <CameraIcon className="size-5" />
+      Scan your plate
+    </button>
+  );
 }
 
 /**
@@ -968,7 +1082,7 @@ function PlateBar({
   busyLabel,
   onNext,
   onRemove,
-  onScan,
+  pulse,
   scanStrip,
 }: {
   hallSlug: HallSlug;
@@ -983,10 +1097,11 @@ function PlateBar({
   busyLabel: string | null;
   onNext: () => void;
   onRemove: (dish: MenuDish) => void;
-  onScan: (() => void) | null;
+  pulse: ReturnType<typeof useEntryPulse>;
   /** A minimized scan, shown above the plate. */
   scanStrip?: React.ReactNode;
 }) {
+  const { active } = useMealLogGuide();
   const empty = picks.length === 0;
   const note = busyLabel ? busyLabel : calories !== null && !empty ? `About ${calories} cal` : null;
   // Another day's menu: just a way back to today.
@@ -1001,23 +1116,15 @@ function PlateBar({
   );
 
   const arrow = <NextButton onNext={onNext} busy={busy} />;
-  const camera = onScan && (
-    <button
-      type="button"
-      onClick={onScan}
-      className="flex h-[52px] shrink-0 items-center gap-2 rounded-full bg-foreground pr-5 pl-4 text-[15px] text-background transition hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground motion-safe:active:scale-[0.97]"
-    >
-      <CameraIcon className="size-[20px]" />
-      Scan your plate
-    </button>
-  );
+
+  if (empty && !active && !scanStrip) return <StartMealLogButton {...pulse} />;
 
   return (
     <>
       {/* Phones and narrower laptops. */}
       <div
         data-tour="review-meal"
-        className="fixed inset-x-0 bottom-16 z-30 border-t border-gray-200 bg-background px-6 py-4 md:bottom-0 md:left-[72px] lg:left-52 xl:hidden"
+        className={`fixed inset-x-0 bottom-16 z-30 border-t px-4 py-3 md:bottom-0 md:left-[72px] lg:left-52 ${empty && active ? "border-slopkins-blue/20 bg-[color-mix(in_srgb,var(--color-slopkins-blue)_12%,var(--background))]" : "border-gray-200 bg-background"} ${empty ? "" : "xl:hidden"}`}
       >
         {scanStrip && <div className="mx-auto mb-3 max-w-[37.5rem]">{scanStrip}</div>}
         <div className="mx-auto flex max-w-[37.5rem] items-center gap-4">
@@ -1037,10 +1144,10 @@ function PlateBar({
               </Link>
             </>
           ) : empty ? (
-            <>
-              <p className="flex-1 font-serif text-[1.09rem] leading-tight text-gray-400">Tap what you had.</p>
-              {camera}
-            </>
+            <div className="min-w-0 flex-1" role="status">
+              <p className="font-serif text-lg font-bold leading-tight">What did you eat?</p>
+              <p className="mt-1 text-sm">Tap dishes on the menu to add them to your plate.</p>
+            </div>
           ) : (
             <>
               <div className="min-w-0 flex-1">
@@ -1052,83 +1159,52 @@ function PlateBar({
               {arrow}
             </>
           )}
+          {empty && active && <CloseMealLogGuide stopPulse={pulse.stopPulse} />}
         </div>
       </div>
 
       {/* Wide screens: the plate sits beside the menu. */}
-      <SideColumn>
-        <aside
-          aria-label="Your plate"
-          className="sticky top-8 flex max-h-[calc(100vh-4rem)] flex-col overflow-y-auto rounded-xl bg-gray-50 p-5"
-        >
-          <p className="text-[13px] text-gray-500">
-            {canLog ? "Your plate" : weekday} · {hallName}
-            {mealLabel ? ` · ${mealLabel}` : ""}
-          </p>
-          {scanStrip && <div className="mt-3">{scanStrip}</div>}
-          {!canLog ? (
-            <>
-              <p className="mt-3 font-serif text-[1.2rem] leading-tight text-gray-500">
-                Just looking. Log it on {weekday}.
-              </p>
-              <div className="mt-6">{todayLink}</div>
-            </>
-          ) : !signedIn ? (
-            <>
-              <p className="mt-3 font-serif text-[1.2rem] leading-tight text-gray-500">Log in to rank what you had.</p>
-              <Link
-                href="/login"
-                className="mt-6 flex h-12 items-center justify-center rounded-full bg-foreground text-[15px] text-background transition hover:opacity-85"
-              >
-                Log in
-              </Link>
-            </>
-          ) : empty ? (
-            <>
-              <p className="mt-3 font-serif text-[1.2rem] leading-tight text-gray-400">Tap what you had.</p>
-              {onScan && (
-                <button
-                  type="button"
-                  onClick={onScan}
-                  className="mt-6 flex items-center gap-2 self-start text-sm text-foreground underline decoration-gray-300 underline-offset-4 hover:decoration-foreground"
-                >
-                  <CameraIcon className="size-4" /> Or scan your plate
-                </button>
-              )}
-            </>
-          ) : (
-            <>
-              <ul className="mt-3">
-                {picks.map((dish) => (
-                  <li key={dish.id} className="flex items-center gap-2 border-b border-gray-300/50 py-2">
-                    <span className="min-w-0 flex-1 text-[15px]">{dish.name}</span>
-                    <button
-                      type="button"
-                      onClick={() => onRemove(dish)}
-                      aria-label={`Take ${dish.name} off your plate`}
-                      className="-mr-2 grid size-8 place-items-center rounded-full text-gray-400 hover:text-foreground"
-                    >
-                      ×
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              {note && <p className="mt-3 text-[13px] text-gray-500">{note}</p>}
-              <button
-                type="button"
-                onClick={onNext}
-                disabled={busy}
-                className="mt-6 flex h-12 items-center justify-center gap-2 rounded-full bg-foreground text-[15px] text-background transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-30"
-              >
-                How was it?
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
-                  <path d="M5 12h14M13 6l6 6-6 6" />
-                </svg>
-              </button>
-            </>
-          )}
-        </aside>
-      </SideColumn>
+      {!empty && (
+        <SideColumn>
+          <aside
+            aria-label="Your plate"
+            className="sticky top-8 flex max-h-[calc(100vh-4rem)] flex-col overflow-y-auto rounded-xl bg-gray-50 p-5"
+          >
+            <p className="text-[13px] text-gray-500">
+              {canLog ? "Your plate" : weekday} · {hallName}
+              {mealLabel ? ` · ${mealLabel}` : ""}
+            </p>
+            {scanStrip && <div className="mt-3">{scanStrip}</div>}
+            <ul className="mt-3">
+              {picks.map((dish) => (
+                <li key={dish.id} className="flex items-center gap-2 border-b border-gray-300/50 py-2">
+                  <span className="min-w-0 flex-1 text-[15px]">{dish.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => onRemove(dish)}
+                    aria-label={`Take ${dish.name} off your plate`}
+                    className="-mr-2 grid size-8 place-items-center rounded-full text-gray-400 hover:text-foreground"
+                  >
+                    ×
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {note && <p className="mt-3 text-[13px] text-gray-500">{note}</p>}
+            <button
+              type="button"
+              onClick={onNext}
+              disabled={busy}
+              className="mt-6 flex h-12 items-center justify-center gap-2 rounded-full bg-foreground text-[15px] text-background transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-30"
+            >
+              How was it?
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
+                <path d="M5 12h14M13 6l6 6-6 6" />
+              </svg>
+            </button>
+          </aside>
+        </SideColumn>
+      )}
     </>
   );
 }
