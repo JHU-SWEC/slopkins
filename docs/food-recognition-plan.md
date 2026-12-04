@@ -502,10 +502,6 @@ No changes to `meal-cart.tsx`, `features/ranking/*`, the tour or the feed.
 
 If `plate_scans` shows side dishes being missed (a small scoop next to a big entrée), try 6 crops instead of 2: the whole photo, its center, and a 2×2 grid of tiles. Each dish keeps its **best** score from any one tile instead of the average across crops, so an item that fills one tile can win even if it's small on the whole plate. That's about 3× the image work per scan (roughly 3–4.5 s instead of 1–1.5 s on a phone; not measured yet), no extra download, and a change only in `crops.ts` and `score.ts`. Held for now (Dec 2) to keep scans fast.
 
-### Retraining on JHU photos (added Dec 3)
-
-An automated pipeline fine-tunes CLIP's text half on posted meal photos (image half frozen, so phones download nothing new). It promotes a new model only when it beats the live one on the newest photos. See [scripts/plate-scan/train/README.md](../scripts/plate-scan/train/README.md). It waits for 150 labeled photos before training.
-
 ### Decisions
 
 - **Scope:** suggestions only, dish chips plus station chips. Region splitting and tap-to-identify move to Phase 2.

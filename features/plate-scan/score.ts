@@ -14,7 +14,7 @@ export type Chip = {
 export type ScoreOptions = { priorMain: number; top?: number };
 export const DEFAULT_PRIOR_MAIN = Math.log(1.5);
 /** OpenAI CLIP's logit scale. */
-export const LOGIT_SCALE = 100;
+const LOGIT_SCALE = 100;
 
 /**
  * Softmax over every member for each crop, averaged across crops, plus a

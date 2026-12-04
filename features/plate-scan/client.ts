@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { isStationItem, stationItems, type Group } from "./candidates";
 import type { MenuDish } from "@/lib/menu-parse";
 import { decodeEmbedding, encodeEmbedding } from "./codec";
-import { CLIP_MODEL, CLIP_REVISION, MODEL, TUNED_MODEL, VISION_DTYPE } from "./model";
+import { CLIP_MODEL, CLIP_REVISION, MODEL, VISION_DTYPE } from "./model";
 import { normalizeName, type Meal } from "./names";
 import { PROMPT_VERSION } from "./prompts";
 import type { ScanRequest, ScanResponse, Timings } from "./protocol";
@@ -70,34 +70,19 @@ export function createScanner(onProgress: (loaded: number, total: number) => voi
   };
 }
 
-/**
- * Stored embeddings for these food ids, as unit vectors (missing ids are left
- * out), and which model made them. Without `model`, uses the JHU fine-tuned
- * ones when they cover every dish the original model does, else the original
- * ones: the two never mix in one scan, since their scores aren't comparable.
- */
-export async function fetchEmbeddings(
-  expected: ReadonlyMap<number, string>,
-  { signal, model: only }: { signal?: AbortSignal; model?: string } = {},
-) {
-  if (!expected.size) return { vectors: new Map<number, Float32Array>(), model: only ?? MODEL };
+/** Stored embeddings for these food ids, as unit vectors. Missing ids are left out. */
+export async function fetchEmbeddings(expected: ReadonlyMap<number, string>, signal?: AbortSignal) {
+  if (!expected.size) return new Map<number, Float32Array>();
   const query = createClient()
     .from("dish_embeddings")
-    .select("nutrislice_food_id, name, model, embedding, scale")
+    .select("nutrislice_food_id, name, embedding, scale")
     .in("nutrislice_food_id", [...expected.keys()])
-    .in("model", only ? [only] : [MODEL, TUNED_MODEL])
+    .eq("model", MODEL)
     .eq("prompt_version", PROMPT_VERSION);
   const { data, error } = await (signal ? query.abortSignal(signal) : query);
   if (error) throw new Error(error.message);
-  const current = data.filter((row) => expected.get(row.nutrislice_food_id) === row.name);
-  const tuned = new Set(current.filter((row) => row.model === TUNED_MODEL).map((row) => row.nutrislice_food_id));
-  const model = only ?? (tuned.size > 0 && current.every((row) => tuned.has(row.nutrislice_food_id)) ? TUNED_MODEL : MODEL);
-  const vectors = new Map(
-    current
-      .filter((row) => row.model === model)
-      .map((row) => [row.nutrislice_food_id, decodeEmbedding(row.embedding, row.scale)] as const),
-  );
-  return { vectors, model };
+  return new Map(data.flatMap((row) => expected.get(row.nutrislice_food_id) === row.name
+    ? [[row.nutrislice_food_id, decodeEmbedding(row.embedding, row.scale)] as const] : []));
 }
 
 const MODEL_FILE = VISION_DTYPE === "q4" ? "vision_model_q4.onnx" : "vision_model_quantized.onnx";
@@ -134,7 +119,7 @@ export async function setVectorConsent(allow: boolean) {
 /** Exposed results get exactly one snapshot, even when station work is cancelled. */
 export function recordScan(
   id: string,
-  menu: { hallSlug: string; meal: Meal; date: string; menuTypeSlug: string; model: string },
+  menu: { hallSlug: string; meal: Meal; date: string; menuTypeSlug: string },
   chips: Chip[],
   crops: Float32Array[],
   consent: Promise<string | null>,
@@ -172,7 +157,7 @@ export function recordScan(
         meal: menu.meal,
         menu_type_slug: menu.menuTypeSlug,
         served_on: menu.date,
-        model: menu.model,
+        model: MODEL,
         prompt_version: PROMPT_VERSION,
         chips: chips.map((chip) => item(chip)),
         station_results: {
@@ -201,13 +186,10 @@ export function recordScan(
   };
 }
 
-/**
- * Fetch only items at suggested stations, in small batches for the REST URL.
- * Uses the same embedding model as the scan's first pass.
- */
+/** Fetch only items at suggested stations, in small batches for the REST URL. */
 export async function rankStations(
   dishes: MenuDish[], chips: Chip[], crops: Float32Array[],
-  signal: AbortSignal, model: string,
+  signal: AbortSignal,
 ): Promise<StationResults> {
   const stations = new Set(chips.flatMap((chip) => chip.station ? [chip.station] : []));
   if (!stations.size) return { status: "none", items: {} };
@@ -217,12 +199,12 @@ export async function rankStations(
   const batches: Map<number, string>[] = [];
   for (let offset = 0; offset < entries.length; offset += 80) batches.push(new Map(entries.slice(offset, offset + 80)));
   // Recheck the server read policy even for IDs that were visible in the first pass.
-  const reads = await Promise.allSettled(batches.map((batch) => fetchEmbeddings(batch, { signal, model })));
+  const reads = await Promise.allSettled(batches.map((batch) => fetchEmbeddings(batch, signal)));
   const vectors = new Map<number, Float32Array>();
   let failed = 0;
   for (const read of reads) {
     if (read.status === "rejected") failed++;
-    else for (const [id, vector] of read.value.vectors) vectors.set(id, vector);
+    else for (const [id, vector] of read.value) vectors.set(id, vector);
   }
   const items = Object.fromEntries([...stations].map((station) => [
     station, suggest(stationItems(dishes, station, vectors), crops, { priorMain: 0, top: 6 }),

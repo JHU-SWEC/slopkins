@@ -53,7 +53,3 @@ next-env.d.ts
 /.cache/
 /scripts/plate-scan-data/
 /public/ort/
-
-# plate-scan training (Python)
-__pycache__/
-.venv/

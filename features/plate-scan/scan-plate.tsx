@@ -300,7 +300,7 @@ export default function ScanPlate({
         step(STEPS.model, worker.load()),
       ]);
       if (!current()) return bitmap.close();
-      if (embeddings.vectors.size === 0) {
+      if (embeddings.size === 0) {
         bitmap.close();
         throw new ScanError(
           "Scanning isn't ready for this menu yet. Pick your dishes from the menu.",
@@ -308,7 +308,7 @@ export default function ScanPlate({
         );
       }
       setStatus("processing");
-      const groups = buildCandidates(eligible, meal, embeddings.vectors, STATIONS);
+      const groups = buildCandidates(eligible, meal, embeddings, STATIONS);
       const { chips, crops, timings } = await step(STEPS.analyze, worker.suggest(bitmap, groups, DEFAULT_PRIOR_MAIN));
       if (!current()) return;
       console.info("[plate-scan] timings (ms)", timings);
@@ -323,7 +323,7 @@ export default function ScanPlate({
       scanning.current = false;
       setStatus("suggestions");
       onScanReady(id);
-      const log = recordScan(id, { hallSlug, meal, date, menuTypeSlug, model: embeddings.model }, chips, crops, consent);
+      const log = recordScan(id, { hallSlug, meal, date, menuTypeSlug }, chips, crops, consent);
       recording.current = log;
       const controller = new AbortController();
       if (chips.some((chip) => chip.station)) {
@@ -337,7 +337,7 @@ export default function ScanPlate({
         };
         const timeout = window.setTimeout(() => finish({ status: "timeout", items: {} }), 5000);
         cancelStations.current = () => finish({ status: "cancelled", items: {} });
-        void rankStations(eligible, chips, crops, controller.signal, embeddings.model).then((results) => {
+        void rankStations(eligible, chips, crops, controller.signal).then((results) => {
           if (!controller.signal.aborted) finish(results);
         }).catch(() => {
           if (!controller.signal.aborted) finish({ status: "failed", items: {} });
