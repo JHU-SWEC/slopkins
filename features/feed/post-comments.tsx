@@ -145,7 +145,6 @@ export function PostComments({
   const roots = list.filter((item) => item.parentId === null).sort(compareComments);
   const visible = expanded ? roots : roots.slice(-SHOWN);
   const count = Math.max(total, list.length);
-  const isOpen = (threadId: number) => openThreads.get(threadId) === true;
   const setThreadOpen = (threadId: number, value: boolean) =>
     setOpenThreads((was) => new Map(was).set(threadId, value));
   const openThread = (threadId: number) => setThreadOpen(threadId, true);
@@ -262,7 +261,7 @@ export function PostComments({
         <button
           type="button"
           onClick={() => {
-            if (!expanded && page.items.length <= SHOWN) resetThread();
+            if (!expanded && page.items.length <= SHOWN && page.nextCursor) void page.load();
             setExpanded(!expanded);
           }}
           aria-expanded={expanded}
@@ -277,14 +276,12 @@ export function PostComments({
           Show new comments
         </button>
       )}
-      {expanded && (page.nextCursor || page.error) && (
-        <PageControls list={{ ...page, load: loadOlder }} reload={resetThread} />
-      )}
       {visible.length > 0 && (
         <ul ref={commentsRef} className="mt-1 space-y-3">
           {visible.map((top) => {
             const extras = list.filter((reply) => reply.parentId === top.id);
             const replyCount = Math.max(top.replyCount ?? 0, extras.length);
+            const repliesOpen = openThreads.get(top.id) === true;
             return (
               <li key={top.id}>
                 <CommentRow
@@ -299,7 +296,7 @@ export function PostComments({
                 {replyCount > 0 && (
                   <div className="ml-5">
                     {openThreads.has(top.id) && (
-                      <div hidden={!isOpen(top.id)}>
+                      <div hidden={!repliesOpen}>
                         <PagedReplies
                           mealId={mealId}
                           parentId={top.id}
@@ -315,12 +312,12 @@ export function PostComments({
                     )}
                     <button
                       type="button"
-                      onClick={() => setThreadOpen(top.id, !isOpen(top.id))}
-                      aria-expanded={isOpen(top.id)}
+                      onClick={() => setThreadOpen(top.id, !repliesOpen)}
+                      aria-expanded={repliesOpen}
                       className="mt-1 flex items-center gap-2 py-0.5 text-xs font-semibold text-gray-400 hover:text-gray-600"
                     >
                       <span aria-hidden="true" className="h-px w-6 bg-gray-300 dark:bg-white/20" />
-                      {isOpen(top.id) ? "Hide replies" : `View ${replyCount} ${replyCount === 1 ? "reply" : "replies"}`}
+                      {repliesOpen ? "Hide replies" : `View ${replyCount} ${replyCount === 1 ? "reply" : "replies"}`}
                     </button>
                   </div>
                 )}
@@ -328,6 +325,9 @@ export function PostComments({
             );
           })}
         </ul>
+      )}
+      {expanded && (page.nextCursor || page.error) && (
+        <PageControls list={{ ...page, manual: !page.pending, load: loadOlder }} reload={resetThread} />
       )}
 
       {open && (
@@ -516,10 +516,12 @@ function PagedReplies({ mealId, parentId, extras, deleted, render }: {
     .map((item) => [item.id, item]));
   return (
     <>
-      {(list.nextCursor || list.error) && <PageControls list={list} reload={() => list.reset(initial)} />}
       <ul className="mt-2 space-y-3">
         {[...byId.values()].sort(compareComments).map((item) => <li key={item.id}>{render(item)}</li>)}
       </ul>
+      {(list.nextCursor || list.error) && (
+        <PageControls list={{ ...list, manual: nextCursor !== "first" && !pending }} reload={() => list.reset(initial)} />
+      )}
     </>
   );
 }
