@@ -47,7 +47,7 @@ export function FollowButton({
   const filled =
     tone === "dark"
       ? "bg-white text-heritage-blue hover:bg-white/90"
-      : "bg-brand text-on-brand hover:bg-brand/90";
+      : "bg-slopkins-blue text-on-slopkins-blue hover:bg-slopkins-blue/90";
   const outlined =
     tone === "dark"
       ? "border border-white/40 text-white hover:bg-white/10"

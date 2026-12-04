@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isPlaceholderUsername, type Profile } from "../profile/shared";
 
 /** A person in a list (followers, following, search results). */
-export type Person = Pick<Profile, "id" | "username" | "display_name" | "avatar_url"> & {
+export type Person = PersonBasics & {
   /** You (the viewer) follow them. */
   iFollow: boolean;
   /** They follow you. */
@@ -11,7 +11,7 @@ export type Person = Pick<Profile, "id" | "username" | "display_name" | "avatar_
   detail?: string;
 };
 
-type PersonBasics = Pick<Profile, "id" | "username" | "display_name" | "avatar_url">;
+type PersonBasics = Pick<Profile, "id" | "username" | "display_name" | "avatar_url" | "is_developer">;
 
 const PERSON_COLUMNS = "id, username, display_name, avatar_url";
 const LIST_LIMIT = 200;
@@ -70,13 +70,13 @@ export async function getFollowList(
     kind === "followers"
       ? await supabase
           .from("follows")
-          .select(`person:profiles!follows_follower_id_fkey(${PERSON_COLUMNS})`)
+          .select(`person:profiles!follows_follower_id_fkey(${PERSON_COLUMNS}, is_developer)`)
           .eq("followee_id", profileId)
           .order("created_at", { ascending: false })
           .limit(LIST_LIMIT)
       : await supabase
           .from("follows")
-          .select(`person:profiles!follows_followee_id_fkey(${PERSON_COLUMNS})`)
+          .select(`person:profiles!follows_followee_id_fkey(${PERSON_COLUMNS}, is_developer)`)
           .eq("follower_id", profileId)
           .order("created_at", { ascending: false })
           .limit(LIST_LIMIT);

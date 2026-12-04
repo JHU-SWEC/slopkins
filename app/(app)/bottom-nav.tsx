@@ -17,7 +17,7 @@ import { MenuIcon, SettingsMenu } from "./settings-menu";
 const tabs: { href: string; label: string; laptopOnly?: boolean; icon: React.ReactNode }[] = [
   {
     href: "/feed",
-    label: "Feed",
+    label: "Home",
     // House: the home screen.
     icon: (
       <>
@@ -103,7 +103,7 @@ function Icon({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** The current tab: a small ink dot under its icon (the icon itself turns ink too). */
+/** The current tab: a small dot that matches the icon. */
 function ActiveDot() {
   return <span aria-hidden="true" className="absolute -bottom-2 left-1/2 size-1 -translate-x-1/2 rounded-full bg-current" />;
 }
@@ -139,6 +139,9 @@ export function NavLinks({ pathname }: { pathname?: string }) {
         {tabs.map((tab) => {
           const isBell = tab.href === "/activity";
           const active = isBell ? panelOpen || (!panelOpenOn && pathname?.startsWith(tab.href)) : !panelOpen && pathname?.startsWith(tab.href);
+          const color = active
+            ? "text-slopkins-blue"
+            : "text-gray-400 hover:text-gray-600 md:hover:text-gray-700";
           if (isBell) {
             return (
               <li key={tab.href} className="hidden md:block">
@@ -148,9 +151,7 @@ export function NavLinks({ pathname }: { pathname?: string }) {
                   data-tour={`tab-${tab.label.toLowerCase()}`}
                   aria-label={notificationsLabel(newCount)}
                   aria-expanded={panelOpen}
-                  className={`${ROW} cursor-pointer ${
-                    active ? "text-foreground" : "text-gray-400 hover:text-gray-600 md:hover:text-gray-700"
-                  }`}
+                  className={`${ROW} cursor-pointer ${color}`}
                 >
                   <span className="relative">
                     <Icon>{tab.icon}</Icon>
@@ -171,9 +172,7 @@ export function NavLinks({ pathname }: { pathname?: string }) {
                 data-tour={`tab-${tab.label.toLowerCase()}`}
                 aria-label={tab.label}
                 aria-current={active ? "page" : undefined}
-                className={`${ROW} ${
-                  active ? "text-foreground" : "text-gray-400 hover:text-gray-600 md:hover:text-gray-700"
-                }`}
+                className={`${ROW} ${color}`}
               >
                 <span className="relative">
                   <Icon>{tab.icon}</Icon>

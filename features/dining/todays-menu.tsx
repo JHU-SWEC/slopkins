@@ -11,7 +11,7 @@ import { halls } from "@/lib/halls";
 export function TodaysMenu() {
   return (
     <aside aria-label="Today's menu" className="sticky top-8 mt-2">
-      <h2 className="text-[13px] text-gray-500">Today&apos;s menu</h2>
+      <h2 className="text-[13px] font-bold text-slopkins-blue">Today&apos;s Menu</h2>
       <ul className="mt-2">
         {halls.map((hall) => (
           <li key={hall.slug} className="border-b border-gray-200">

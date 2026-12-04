@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { EmptyState, type EmptyAction } from "@/lib/ui";
+import { DeveloperBadge } from "../profile/developer-badge";
 import { Avatar } from "../profile/avatar";
 import { avatarSrc, shownName } from "../profile/shared";
 import { FollowButton } from "./follow-button";
@@ -34,7 +35,7 @@ export function PeopleList({
         const showFollowsYou = person.followsMe && person.iFollow;
         return (
           <li key={person.id} className="flex items-center gap-3 py-3">
-            <Link href={`/u/${person.username}`} className="flex min-w-0 flex-1 items-center gap-3">
+            <Link href={`/u/${person.username}`} className="group/person flex min-w-0 flex-1 items-center gap-3">
               {/* shrink-0: otherwise a long name squeezes the photo on phones */}
               <span className="shrink-0">
                 <Avatar src={avatarSrc(person.avatar_url)} name={name} size={44} />
@@ -42,7 +43,10 @@ export function PeopleList({
               {/* Name on top; one quiet line under it: the detail ("2 plates this
                   week") when there is one, else @username. */}
               <span className="min-w-0">
-                <span className="block truncate font-semibold leading-snug">{name}</span>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate font-semibold leading-snug">{name}</span>
+                  {person.is_developer && <DeveloperBadge insideLink />}
+                </span>
                 {(sub || showFollowsYou) && (
                   <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-sm leading-snug text-gray-500 dark:text-white/60">
                     {sub && <span className="truncate">{sub}</span>}

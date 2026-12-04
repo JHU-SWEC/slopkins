@@ -1,3 +1,4 @@
+import { DeveloperBadge } from "./developer-badge";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Eatmap } from "@/features/ranking/components/eatmap";
@@ -92,11 +93,7 @@ export function ProfileView({
           {/* Long names wrap to a second line instead of cutting off. */}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h1 className="line-clamp-2 break-words font-serif text-[1.75rem] font-normal leading-none text-foreground md:text-[2rem]">{name}</h1>
-            {profile.is_developer && (
-              <span className="inline-flex items-center rounded-full border border-brand/25 bg-brand/5 px-2 py-1 text-[11px] font-semibold leading-none text-brand">
-                Slopkins Dev
-              </span>
-            )}
+            {profile.is_developer && <DeveloperBadge />}
           </div>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500">
             {/* "@maya · Junior · Computer Science". The name above is the username when there's no display name. */}
