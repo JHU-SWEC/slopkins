@@ -1,9 +1,8 @@
 import { ImageResponse } from "next/og";
 import { getBasicProfile } from "@/features/auth-social/profile/queries";
 import { avatarSrc, shownName } from "@/features/auth-social/profile/shared";
-import { monthBlocks, platesByDay } from "@/features/ranking/eatmap-data";
-import { getRankedPlates } from "@/features/ranking/queries";
-import { todayISO } from "@/lib/dates";
+import { monthBlocks } from "@/features/ranking/eatmap-data";
+import { getEatmap } from "@/features/ranking/pages";
 import { createClient } from "@/lib/supabase/server";
 
 // The picture that shows when someone pastes a profile link into Messages,
@@ -55,17 +54,15 @@ export default async function Image({
     );
   }
 
-  const plates = await getRankedPlates(supabase, profile.id);
-  const today = todayISO();
+  const { today, days, total } = await getEatmap(supabase, profile.id, true);
   const months = monthBlocks(today);
-  const byDay = platesByDay(plates, months, today);
   // Six months span 26 to 31 weeks, so size the squares to fill the width.
   const weeks = months.reduce((n, block) => n + block.weeks, 0);
   const width = size.width - 2 * PADDING_X - (months.length - 1) * MONTH_GAP;
   const cell = Math.floor((width + GAP) / weeks) - GAP;
   // Nothing to show (e.g. a new account inviting friends): skip the gray grid
   // and center the name instead.
-  const showMap = byDay.size > 0;
+  const showMap = Object.keys(days).length > 0;
   const name = shownName(profile);
   const photo = avatarSrc(profile.avatar_url);
 
@@ -135,11 +132,11 @@ export default async function Image({
           >
             {[
               profile.display_name ? `@${profile.username}` : null,
-              plates.length === 0
+              !total
                 ? null
-                : plates.length === 1
+                : total === 1
                   ? "1 plate ranked"
-                  : `${plates.length} plates ranked`,
+                  : `${total} plates ranked`,
             ]
               .filter(Boolean)
               .join(" · ") || "on Slopkins"}
@@ -182,7 +179,7 @@ export default async function Image({
                     {Array.from({ length: 7 }, (_, row) => {
                       const i = week * 7 + row - block.offset;
                       const day = block.days[i];
-                      const count = day ? (byDay.get(day)?.length ?? 0) : 0;
+                      const count = day ? (days[day] ?? 0) : 0;
                       return (
                         <div
                           key={row}

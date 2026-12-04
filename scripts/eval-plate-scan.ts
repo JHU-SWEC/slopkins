@@ -21,7 +21,7 @@ import sharp from "sharp";
 import type { MenuDish } from "@/lib/menu-parse";
 import { buildCandidates, dishCandidates, type Group } from "@/features/plate-scan/candidates";
 import { decodeEmbedding } from "@/features/plate-scan/codec";
-import { PAD_RGB, plateCrops, LONG_SIDE } from "@/features/plate-scan/crops";
+import { CROP_LAYOUT, PAD_RGB, plateCrops, LONG_SIDE } from "@/features/plate-scan/crops";
 import { MODEL, VISION_DTYPE, type VisionDtype } from "@/features/plate-scan/model";
 import { isComposite, normalizeName, SKIP_STATIONS, type Meal } from "@/features/plate-scan/names";
 import { PROMPT_VERSION } from "@/features/plate-scan/prompts";
@@ -184,7 +184,7 @@ function baseline(groups: Group[], dishes: MenuDish[]): Chip[] {
 
 // Crop embeddings per photo, cached on disk per model file.
 async function photoVectors(photos: Photo[], dtype: VisionDtype) {
-  const cacheFile = path.join(DATA, `.vectors-${dtype}.json`);
+  const cacheFile = path.join(DATA, `.vectors-${dtype}-${CROP_LAYOUT}.json`);
   const cache: Record<string, { mtime: number; crops: number[][] }> = existsSync(cacheFile)
     ? JSON.parse(await readFile(cacheFile, "utf8"))
     : {};

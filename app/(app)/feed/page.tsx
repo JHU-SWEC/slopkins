@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { Post } from "@/features/feed/post";
-import { getFeed } from "@/features/feed/queries";
+import { PagedPosts } from "@/features/feed/paged-posts";
+import { getPostPage } from "@/features/feed/pages";
 import { Logo } from "../logo";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { EmptyState, PAGE_TITLE } from "@/lib/ui";
@@ -44,8 +44,8 @@ async function Feed() {
     );
   }
 
-  const { posts, now, viewer } = await getFeed(supabase);
-  if (posts.length === 0) {
+  const page = await getPostPage(supabase, user.id, null);
+  if (page.items.length === 0) {
     return (
       <EmptyState className="mt-6" action={{ label: "Find people to follow", href: "/explore" }}>
         Your feed is empty. Follow friends to see what they&apos;re eating, or tap Log to post your own
@@ -56,11 +56,7 @@ async function Feed() {
 
   return (
     <section className="mt-4 md:mt-6" aria-label="Posts">
-      <ul>
-        {posts.map((post) => (
-          <Post key={post.id} post={post} now={now} mine={post.person.id === user.id} viewer={viewer} />
-        ))}
-      </ul>
+      <PagedPosts key={user.id} initial={page} endpoint="/feed/more" signedIn viewerId={user.id} automatic />
     </section>
   );
 }

@@ -5,7 +5,8 @@ import {
   getBasicProfile,
   getProfileData,
   getPlateCount,
-  getProfileTabsData,
+  getProfileTab,
+  profileSelection,
 } from "@/features/auth-social/profile/queries";
 import { getRelationships } from "@/features/auth-social/social/queries";
 import { ProfileView } from "@/features/auth-social/profile/profile-view";
@@ -27,17 +28,17 @@ export async function generateMetadata({ params }: PageProps<"/u/[username]">): 
 }
 
 // /u/<username> — anyone's profile. This is the link the Share button gives out.
-export default function UserProfilePage({ params }: PageProps<"/u/[username]">) {
+export default function UserProfilePage({ params, searchParams }: PageProps<"/u/[username]">) {
   return (
     <Suspense fallback={<ProfileSkeleton />}>
       {params.then(({ username }) => (
-        <UserProfile username={decodeURIComponent(username)} />
+        <UserProfile username={decodeURIComponent(username)} searchParams={searchParams} />
       ))}
     </Suspense>
   );
 }
 
-async function UserProfile({ username }: { username: string }) {
+async function UserProfile({ username, searchParams }: { username: string } & Pick<PageProps<"/u/[username]">, "searchParams">) {
   // Wait for the real request: the sign-in check reads the clock, which Next.js
   // doesn't allow while it's preparing pages ahead of time.
   await connection();
@@ -63,7 +64,8 @@ async function UserProfile({ username }: { username: string }) {
   const viewerId = user?.id ?? null;
   const isOwner = data.profile.id === viewerId;
   // Start everything under the header now; it streams in on its own.
-  const tabs = getProfileTabsData(supabase, data.profile.id);
+  const selection = profileSelection(await searchParams);
+  const tabs = getProfileTab(supabase, data.profile.id, viewerId, selection);
   // The header still needs their plate count and whether you follow each other.
   const [plates, { iFollow, followsMe }] = await Promise.all([
     getPlateCount(supabase, data.profile.id),
@@ -74,6 +76,9 @@ async function UserProfile({ username }: { username: string }) {
     <ProfileView
       data={{ ...data, plates }}
       tabs={tabs}
+      selection={selection}
+      path={`/u/${encodeURIComponent(data.profile.username)}`}
+      viewerId={viewerId}
       isOwner={isOwner}
       viewer={{
         signedIn: viewerId !== null,

@@ -1,9 +1,9 @@
-// The plate scanner's Web Worker: runs CLIP's image encoder on two crops of
+// The plate scanner's Web Worker: runs CLIP's image encoder on overlapping crops of
 // the photo and ranks the tab's candidates (score.ts). The only file in the
 // app that loads Transformers.js, so it stays out of every page bundle.
 import { AutoProcessor, CLIPVisionModelWithProjection, RawImage, env } from "@huggingface/transformers";
 import { normalize } from "./codec";
-import { PAD_RGB, plateCrops } from "./crops";
+import { OVERVIEW_CROPS, PAD_RGB, plateCrops, type Crop } from "./crops";
 import { CLIP_MODEL, CLIP_REVISION, ORT_WASM_PATHS, VISION_DTYPE } from "./model";
 import type { ScanRequest, ScanResponse, Timings } from "./protocol";
 import { suggest } from "./score";
@@ -49,8 +49,8 @@ function load() {
 }
 
 // Each crop padded to a gray square, so CLIP's center crop doesn't cut it.
-function cropImages(bitmap: ImageBitmap) {
-  return plateCrops(bitmap.width, bitmap.height).map((crop) => {
+function cropImages(bitmap: ImageBitmap, regions: Crop[]) {
+  return regions.map((crop) => {
     const canvas = new OffscreenCanvas(crop.size, crop.size);
     const context = canvas.getContext("2d")!;
     context.fillStyle = `rgb(${PAD_RGB.join(",")})`;
@@ -67,15 +67,21 @@ self.onmessage = async (event: MessageEvent<ScanRequest>) => {
     if (request.type === "load") return post({ type: "loaded", id: request.id });
 
     const start = performance.now();
-    const inputs = await processor(cropImages(request.bitmap));
-    request.bitmap.close();
-    const { image_embeds } = await model(inputs);
-    const [count, dim] = image_embeds.dims as number[];
-    const data = image_embeds.data as Float32Array;
-    const crops = Array.from({ length: count }, (_, i) => normalize(data.slice(i * dim, (i + 1) * dim)));
+    const regions = plateCrops(request.bitmap.width, request.bitmap.height);
+    const crops: Float32Array[] = [];
+    // Keep the original two-image inference batch size on phones.
+    for (let offset = 0; offset < regions.length; offset += OVERVIEW_CROPS) {
+      const inputs = await processor(cropImages(request.bitmap, regions.slice(offset, offset + OVERVIEW_CROPS)));
+      const { image_embeds } = await model(inputs);
+      const [count, dim] = image_embeds.dims as number[];
+      const data = image_embeds.data as Float32Array;
+      for (let i = 0; i < count; i++) crops.push(normalize(data.slice(i * dim, (i + 1) * dim)));
+    }
     const chips = suggest(request.groups, crops, { priorMain: request.priorMain });
     post({ type: "suggestions", id: request.id, chips, crops, timings: { ...timings, inference: performance.now() - start } });
   } catch (error) {
     post({ type: "error", id: request.id, message: error instanceof Error ? error.message : String(error) });
+  } finally {
+    if (request.type === "suggest") request.bitmap.close();
   }
 };

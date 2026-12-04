@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { PageControls, usePagedList } from "@/lib/use-paged-list";
 import { getHall } from "@/lib/halls";
-import { addDays, formatDay } from "@/lib/dates";
-import { MONTHS, monthBlocks, platesByDay } from "../eatmap-data";
-import type { RankedPlate } from "../types";
+import { addDays, formatDay, todayISO } from "@/lib/dates";
+import { MONTHS, monthBlocks } from "../eatmap-data";
+import type { EatmapData, EatmapPlate, RankingPage } from "../pages";
 import { SerifScore } from "./serif-score";
 
 /** Largest a square gets on wide screens, in px (smaller on phones). */
@@ -23,12 +25,12 @@ const LEVELS = ["bg-gray-100", "bg-jhu-blue/30", "bg-jhu-blue/65", "bg-jhu-blue"
  * Sits at the top of the profile's Activity tab and hides itself when there's
  * nothing in that time.
  */
-export function Eatmap({ plates, today }: { plates: RankedPlate[]; today: string }) {
+export function Eatmap({ data, endpoint }: { data: EatmapData; endpoint: string }) {
+  const router = useRouter();
+  const { today, firstDay: start } = data;
   const months = monthBlocks(today);
-  const start = months[0].days[0];
-  // Plates in range, grouped by the day they were eaten.
-  const byDay = platesByDay(plates, months, today);
-
+  const [updatedCounts, setUpdatedCounts] = useState<Record<string, number>>({});
+  const counts = { ...data.days, ...updatedCounts };
   const [open, setOpen] = useState<string | null>(null);
   // Roving focus: the map is one tab stop; arrow keys move between days.
   const [focused, setFocused] = useState(today);
@@ -50,15 +52,27 @@ export function Eatmap({ plates, today }: { plates: RankedPlate[]; today: string
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [open]);
 
-  if (byDay.size === 0) return null;
+  useEffect(() => {
+    const check = () => {
+      if (todayISO() !== today) router.refresh();
+    };
+    const timer = window.setInterval(check, 15_000);
+    document.addEventListener("visibilitychange", check);
+    check();
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [router, today]);
 
-  // Days with at least one plate, and the longest run of them in a row.
-  const activeDays = byDay.size;
+  const activeDays = Object.values(counts).filter((count) => count > 0).length;
+  if (activeDays === 0) return null;
+
   let longest = 0;
   let run = 0;
   for (const block of months) {
     for (const day of block.days) {
-      run = byDay.has(day) ? run + 1 : 0;
+      run = (counts[day] ?? 0) > 0 ? run + 1 : 0;
       longest = Math.max(longest, run);
     }
   }
@@ -73,7 +87,6 @@ export function Eatmap({ plates, today }: { plates: RankedPlate[]; today: string
 
   const totalWeeks = months.reduce((n, block) => n + block.weeks, 0);
   const maxWidth = totalWeeks * (MAX_CELL + GAP) + (MONTHS - 1) * MONTH_GAP;
-  const openPlates = open ? (byDay.get(open) ?? []) : [];
 
   return (
     <section aria-label="Dining activity" className="mb-6">
@@ -115,7 +128,7 @@ export function Eatmap({ plates, today }: { plates: RankedPlate[]; today: string
               }}
             >
               {block.days.map((day, i) => {
-                const count = byDay.get(day)?.length ?? 0;
+                const count = counts[day] ?? 0;
                 const label = `${formatDay(day, { weekday: "long" })}, ${
                   count === 0 ? "no plates" : count === 1 ? "1 plate" : `${count} plates`
                 }`;
@@ -162,7 +175,7 @@ export function Eatmap({ plates, today }: { plates: RankedPlate[]; today: string
               <p>
                 {formatDay(open)}{" "}
                 <span className="font-normal text-gray-500">
-                  · {openPlates.length === 0 ? "no plates" : openPlates.length === 1 ? "1 plate" : `${openPlates.length} plates`}
+                  · {(counts[open] ?? 0) === 0 ? "no plates" : counts[open] === 1 ? "1 plate" : `${counts[open]} plates`}
                 </span>
               </p>
               <button
@@ -177,24 +190,74 @@ export function Eatmap({ plates, today }: { plates: RankedPlate[]; today: string
                 ×
               </button>
             </div>
-            {openPlates.length === 0 ? (
-              <p className="mt-1 text-sm text-gray-500">Nothing ranked this day.</p>
-            ) : (
-              <ul className="mt-2 space-y-2">
-                {openPlates.map((plate) => (
-                  <li key={plate.meal_id} className="flex min-w-0 items-center gap-2.5 text-sm">
-                    <SerifScore score={plate.score} sentiment={plate.sentiment} className="min-w-7 text-[0.95rem]" />
-                    <span className="min-w-0 flex-1 truncate">{plate.dish_names.join(", ") || "A plate"}</span>
-                    <span className="shrink-0 text-xs text-gray-500">
-                      {[plate.hall_slug && getHall(plate.hall_slug)?.name, plate.meal].filter(Boolean).join(" · ")}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <EatmapDay key={open} url={`${endpoint}?day=${open}&window=${today}`}
+              onWindowChange={() => { setOpen(null); router.refresh(); }}
+              onCount={(total) => setUpdatedCounts((days) => ({ ...days, [open]: total }))} />
           </div>
         )}
       </div>
     </section>
+  );
+}
+
+const plateKey = (plate: EatmapPlate) => plate.meal_id;
+
+function EatmapDay({ url, onCount, onWindowChange }: {
+  url: string; onCount: (total: number) => void; onWindowChange: () => void;
+}) {
+  const [generation, setGeneration] = useState(0);
+  const [result, setResult] = useState<{ data?: RankingPage<EatmapPlate>; error?: true } | null>(null);
+  const callbacks = useRef({ onCount, onWindowChange });
+  useEffect(() => { callbacks.current = { onCount, onWindowChange }; }, [onCount, onWindowChange]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function read() {
+      try {
+        const response = await fetch(url, { cache: "no-store", signal: controller.signal });
+        if (controller.signal.aborted) return;
+        if (response.status === 409) {
+          callbacks.current.onWindowChange();
+          return;
+        }
+        if (!response.ok) throw new Error("Day request failed");
+        const data = await response.json() as RankingPage<EatmapPlate>;
+        if (controller.signal.aborted) return;
+        setResult({ data });
+        callbacks.current.onCount(data.total);
+      } catch {
+        if (!controller.signal.aborted) setResult({ error: true });
+      }
+    }
+    void read();
+    return () => controller.abort();
+  }, [generation, url]);
+
+  const reload = () => { setResult(null); setGeneration((value) => value + 1); };
+  if (result?.error) return <button type="button" onClick={reload} className="mt-2 text-sm underline">Retry loading plates</button>;
+  if (!result?.data) return <p role="status" className="mt-2 text-sm text-gray-500">Loading plates…</p>;
+  return <EatmapDayRows key={generation} initial={result.data} url={url} reload={reload} />;
+}
+
+function EatmapDayRows({ initial, url, reload }: {
+  initial: RankingPage<EatmapPlate>; url: string; reload: () => void;
+}) {
+  const list = usePagedList({ initial, url, itemKey: plateKey });
+  if (!list.items.length) return <p className="mt-1 text-sm text-gray-500">Nothing ranked this day.</p>;
+  return (
+    <>
+      <ul className="mt-2 space-y-2">
+        {list.items.map((plate) => (
+          <li key={plate.meal_id} className="flex min-w-0 items-center gap-2.5 text-sm">
+            <SerifScore score={plate.score} sentiment={plate.sentiment} className="min-w-7 text-[0.95rem]" />
+            <span className="min-w-0 flex-1 truncate">{plate.dish_names.join(", ") || "A plate"}</span>
+            <span className="shrink-0 text-xs text-gray-500">
+              {[plate.hall_slug && getHall(plate.hall_slug)?.name, plate.meal].filter(Boolean).join(" · ")}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <PageControls list={list} reload={reload} />
+    </>
   );
 }

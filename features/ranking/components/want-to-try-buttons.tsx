@@ -81,13 +81,16 @@ function CloseIcon() {
 }
 
 /** "Remove" (×) on the profile's Want to try list. */
-export function RemoveWantToTry({ dishId, name }: { dishId: number; name: string }) {
+export function RemoveWantToTry({ dishId, name, onRemoved }: { dishId: number; name: string; onRemoved?: (total?: number) => void }) {
   const [pending, startTransition] = useTransition();
   return (
     <button
       type="button"
       disabled={pending}
-      onClick={() => startTransition(async () => void (await removeWantToTryAction(dishId)))}
+      onClick={() => startTransition(async () => {
+        const result = await removeWantToTryAction(dishId);
+        if (!result.error) onRemoved?.(result.total);
+      })}
       aria-label={`Remove ${name} from want to try`}
       title="Remove"
       className={REMOVE_BUTTON}
@@ -115,13 +118,16 @@ export function RemoveFavorite({ dishId, name }: { dishId: number; name: string 
 }
 
 /** "Remove" (×) on a plate saved from someone's post. */
-export function RemoveSavedPlate({ plateId }: { plateId: number }) {
+export function RemoveSavedPlate({ plateId, onRemoved }: { plateId: number; onRemoved?: (total?: number) => void }) {
   const [pending, startTransition] = useTransition();
   return (
     <button
       type="button"
       disabled={pending}
-      onClick={() => startTransition(async () => void (await removeSavedPlate(plateId)))}
+      onClick={() => startTransition(async () => {
+        const result = await removeSavedPlate(plateId);
+        if (!result.error) onRemoved?.(result.total);
+      })}
       aria-label="Remove this plate from want to try"
       title="Remove"
       className={REMOVE_BUTTON}

@@ -6,9 +6,9 @@ import {
   type Profile,
   type ProfileData,
 } from "./shared";
-import { getUserPosts, type PostList } from "@/features/feed/queries";
-import { getRankedPlates, getWantToTryTab } from "@/features/ranking/queries";
-import type { RankedPlate, SavedPlate, WantToTryItem } from "@/features/ranking/types";
+import { getPostPage } from "@/features/feed/pages";
+import { getBookmarkPage, getEatmap, getRankingPage, type RankingOrder } from "@/features/ranking/pages";
+import type { ProfileTab } from "./profile-tabs";
 
 type BasicProfile = Omit<Profile, "grade" | "major" | "bio">;
 
@@ -18,10 +18,11 @@ export async function getBasicProfile(
   by: { username: string } | { id: string },
 ): Promise<BasicProfile | null> {
   const query = supabase.from("profiles").select(BASIC_PROFILE_COLUMNS);
-  const { data } = await ("username" in by
+  const { data, error } = await ("username" in by
     ? query.eq("username", by.username.toLowerCase())
     : query.eq("id", by.id)
   ).maybeSingle<BasicProfile>();
+  if (error) throw error;
   return data;
 }
 
@@ -74,32 +75,29 @@ export async function getProfileData(
 
 /** How many plates they've ranked (not counting deleted posts). */
 export async function getPlateCount(supabase: SupabaseClient, id: string): Promise<number> {
-  // profile_rank's dishes_ranked counts plates since ranking became per plate.
-  const { data } = await supabase
-    .rpc("profile_rank", { target: id })
-    .maybeSingle<{ dishes_ranked: number }>();
-  return data?.dishes_ranked ?? 0;
+  const { data, error } = await supabase.rpc("count_profile_plates", { p_profile: id });
+  if (error) throw error;
+  return Number(data ?? 0);
 }
 
-export type ProfileTabsData = {
-  /** Their logged meals, shown like the feed (Activity tab). */
-  posts: PostList;
-  /** Every plate they ranked, best first (Activity's eatmap and the Rankings tab). */
-  rankedPlates: RankedPlate[];
-  /** Dishes they bookmarked on menus, and plates saved from posts (Want to Try tab). */
-  wantToTry: WantToTryItem[];
-  savedPlates: SavedPlate[];
-};
+export function profileSelection(search: Record<string, string | string[] | undefined>) {
+  const tab: ProfileTab = search.tab === "rankings" || search.tab === "want-to-try" ? search.tab : "activity";
+  const order: RankingOrder = search.order === "worst" ? "worst" : "best";
+  return { tab, order };
+}
 
-/** Everything under the profile header. Only needs the id, so it can start right away. */
-export async function getProfileTabsData(
-  supabase: SupabaseClient,
-  id: string,
-): Promise<ProfileTabsData> {
-  const [posts, rankedPlates, { wantToTry, savedPlates }] = await Promise.all([
-    getUserPosts(supabase, id),
-    getRankedPlates(supabase, id),
-    getWantToTryTab(supabase, id),
-  ]);
-  return { posts, rankedPlates, wantToTry, savedPlates };
+export async function getProfileTab(
+  supabase: SupabaseClient, id: string, viewer: string | null,
+  { tab, order }: ReturnType<typeof profileSelection>,
+) {
+  if (tab === "rankings") return { tab, order, rankings: await getRankingPage(supabase, id, viewer, order) };
+  if (tab === "want-to-try") {
+    const [dishes, plates] = await Promise.all([
+      getBookmarkPage(supabase, id, viewer, "dishes"),
+      getBookmarkPage(supabase, id, viewer, "plates"),
+    ]);
+    return { tab, dishes, plates };
+  }
+  const [posts, eatmap] = await Promise.all([getPostPage(supabase, viewer, id), getEatmap(supabase, id)]);
+  return { tab, posts, eatmap };
 }

@@ -3,6 +3,7 @@
 import { useOptimistic, useState, useTransition } from "react";
 import { ActionSlot } from "./action-count";
 import { setPlateSaved } from "./actions";
+import { publishPostMutation } from "./post-mutation";
 
 // Bookmark on someone else's post: saves the whole plate to your Want to Try
 // list as one entry, with how many people have saved it. Flips the moment you
@@ -10,7 +11,7 @@ import { setPlateSaved } from "./actions";
 export function SavePlateButton({ mealId, saved, saves }: { mealId: number; saved: boolean; saves: number }) {
   const [optimistic, setOptimistic] = useOptimistic({ saved, saves });
   const shown = optimistic.saved;
-  const [, startTransition] = useTransition();
+  const [pending, startTransition] = useTransition();
   const [error, setError] = useState("");
 
   function toggle() {
@@ -19,6 +20,7 @@ export function SavePlateButton({ mealId, saved, saves }: { mealId: number; save
     startTransition(async () => {
       setOptimistic({ saved: next, saves: Math.max(0, optimistic.saves + (next ? 1 : -1)) });
       const result = await setPlateSaved(mealId, next);
+      publishPostMutation(mealId, result);
       if (result.error) setError(result.error);
     });
   }
@@ -37,6 +39,7 @@ export function SavePlateButton({ mealId, saved, saves }: { mealId: number; save
         <button
           type="button"
           onClick={toggle}
+          disabled={pending}
           aria-pressed={shown}
           aria-label={(shown ? "Remove from Want to Try" : "Save plate to Want to Try") + savedBy(optimistic.saves)}
           title={shown ? "Saved to Want to Try" : "Save to Want to Try"}
