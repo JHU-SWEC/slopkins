@@ -48,16 +48,20 @@ export async function getProfileData(
 ): Promise<Omit<ProfileData, "plates"> | null> {
   // follows: follower_id follows followee_id. Counting the rows that point at
   // this profile through each foreign key gives followers and following.
-  const query = supabase
-    .from("profiles")
-    .select(
-      `${BASIC_PROFILE_COLUMNS}, ${DETAIL_PROFILE_COLUMNS}, followers:follows!follows_followee_id_fkey(count), following:follows!follows_follower_id_fkey(count)`,
-    );
   type Row = Profile & { followers: { count: number }[]; following: { count: number }[] };
-  const { data } = await ("username" in by
-    ? query.eq("username", by.username.toLowerCase())
-    : query.eq("id", by.id)
-  ).maybeSingle<Row>();
+  function fetchProfile(badgeColumn: string) {
+    const query = supabase.from("profiles").select(
+      `${BASIC_PROFILE_COLUMNS}, ${DETAIL_PROFILE_COLUMNS}${badgeColumn}, followers:follows!follows_followee_id_fkey(count), following:follows!follows_follower_id_fkey(count)`,
+    );
+    return ("username" in by
+      ? query.eq("username", by.username.toLowerCase())
+      : query.eq("id", by.id)
+    ).maybeSingle<Row>();
+  }
+
+  const result = await fetchProfile(", is_developer");
+  // Keep profile reads available before the badge migration reaches this database.
+  const { data } = result.error?.code === "42703" ? await fetchProfile("") : result;
   if (!data) return null;
 
   const { followers, following, ...profile } = data;
