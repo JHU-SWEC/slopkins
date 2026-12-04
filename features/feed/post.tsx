@@ -91,6 +91,20 @@ export function Post({
           )}
         </div>
 
+        {post.photoPath && (
+          // Every photo shows in the same square frame, cropped to fit: upright
+          // and sideways phone photos both keep the plate in the middle.
+          <div className="relative mt-4 aspect-square w-full max-w-sm overflow-hidden rounded-[14px] bg-gray-100">
+            <Image
+              src={mealPhotoSrc(post.photoPath)}
+              alt={`${name}'s meal${post.hall ? ` at ${post.hall.name}` : ""}`}
+              fill
+              sizes="(max-width: 480px) calc(100vw - 84px), 384px"
+              className="object-cover"
+            />
+          </div>
+        )}
+
         {/* What was on the plate, as one line: a short generated title. */}
         {post.dishes.length > 0 && (
           <div className="mt-2">
@@ -122,20 +136,6 @@ export function Post({
 
         {post.caption && (
           <p className="mt-3 break-words whitespace-pre-line text-[15px] leading-relaxed text-gray-600">{post.caption}</p>
-        )}
-
-        {post.photoPath && (
-          // Every photo shows in the same square frame, cropped to fit: upright
-          // and sideways phone photos both keep the plate in the middle.
-          <div className="relative mt-4 aspect-square w-full max-w-sm overflow-hidden rounded-[14px] bg-gray-100">
-            <Image
-              src={mealPhotoSrc(post.photoPath)}
-              alt={`${name}'s meal${post.hall ? ` at ${post.hall.name}` : ""}`}
-              fill
-              sizes="(max-width: 480px) calc(100vw - 84px), 384px"
-              className="object-cover"
-            />
-          </div>
         )}
 
         {/* Like, comment (and your ⋯ menu) on the left; the bookmark on the right. */}
