@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
+import { useDismiss } from "@/lib/use-dismiss";
 import { addDays, formatDay, weekStart } from "@/lib/dates";
 
 export type MenuDay = {
@@ -30,20 +31,7 @@ export function DayMenu({ days, date, onLeave }: { days: MenuDay[]; date: string
   const today = days.find((day) => day.isToday) ?? days[0];
   const current = days.find((day) => day.date === date) ?? today;
 
-  // Close on a tap outside or Escape.
-  useEffect(() => {
-    if (!open) return;
-    const outside = (event: PointerEvent) => {
-      if (!box.current?.contains(event.target as Node)) setOpen(false);
-    };
-    const escape = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
-    document.addEventListener("pointerdown", outside);
-    document.addEventListener("keydown", escape);
-    return () => {
-      document.removeEventListener("pointerdown", outside);
-      document.removeEventListener("keydown", escape);
-    };
-  }, [open]);
+  useDismiss(open, box, () => setOpen(false));
 
   function go(day: MenuDay) {
     setOpen(false);

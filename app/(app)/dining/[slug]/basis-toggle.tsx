@@ -3,6 +3,7 @@
 import type { Basis } from "@/lib/nutrition";
 
 // Per serving, or scaled to 100 g so different serving sizes compare fairly.
+// Two pills, the chosen one in ink, like the Macros pill on the menu.
 export function BasisToggle({
   basis,
   onChange,
@@ -17,15 +18,17 @@ export function BasisToggle({
     { value: "100g", label: "Per 100 g" },
   ];
   return (
-    <div role="group" aria-label="Nutrition basis" className={`flex rounded-md bg-gray-100 p-0.5 ${className}`}>
+    <div role="group" aria-label="Nutrition basis" className={`flex gap-2 ${className}`}>
       {options.map((option) => (
         <button
           key={option.value}
           type="button"
           aria-pressed={basis === option.value}
           onClick={() => onChange(option.value)}
-          className={`rounded px-2.5 py-1 text-sm font-medium transition ${
-            basis === option.value ? "bg-brand text-on-brand" : "text-gray-600 hover:bg-gray-200"
+          className={`h-8 rounded-full border px-3 text-sm transition ${
+            basis === option.value
+              ? "border-foreground bg-foreground text-background"
+              : "border-gray-300 text-gray-500 hover:border-gray-400 hover:text-foreground"
           }`}
         >
           {option.label}
