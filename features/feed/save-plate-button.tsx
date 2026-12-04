@@ -41,7 +41,7 @@ export function SavePlateButton({ mealId, saved, saves }: { mealId: number; save
           aria-label={(shown ? "Remove from Want to Try" : "Save plate to Want to Try") + savedBy(optimistic.saves)}
           title={shown ? "Saved to Want to Try" : "Save to Want to Try"}
           className={`grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-gray-100 ${
-            shown ? "text-spirit-blue" : "text-gray-500 hover:text-gray-700"
+            shown ? "text-slopkins-blue" : "text-gray-500 hover:text-gray-700"
           }`}
         >
           <BookmarkIcon filled={shown} />

@@ -60,7 +60,7 @@ export function WantToTryToggle({
       aria-label={saved ? `Remove ${name} from want to try` : `Save ${name} to want to try`}
       title={error ?? (saved ? "On your Want to try list" : "Save to Want to try")}
       className={`rounded-full p-1.5 transition hover:bg-spirit-blue/10 ${
-        error ? "text-red-500" : saved ? "text-spirit-blue" : "text-gray-300 hover:text-spirit-blue"
+        error ? "text-red-500" : saved ? "text-slopkins-blue" : "text-gray-300 hover:text-spirit-blue"
       }`}
     >
       <BookmarkIcon filled={saved} />

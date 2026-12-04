@@ -41,6 +41,8 @@
    text on Spirit Blue, since white text on light blue is hard to read). */
 @theme {
   --color-spirit-blue: #68ace5;
+  --color-slopkins-blue: #102abf;
+  --color-on-slopkins-blue: #ffffff;
   /* Headings used to be navy; the redesign is ink on paper, so the name now
      means "ink". The logo keeps the real JHU blue. */
   --color-heritage-blue: #1a1917;
@@ -71,34 +73,36 @@
  */
 [data-theme="dark"] {
   color-scheme: dark;
-  /* Warm near-black, not blue-black. */
-  --background: #121110;
-  --foreground: #ece9e3;
-  --panel: #1d1b19;
+  /* Muted navy surfaces. */
+  --background: #19232e;
+  --foreground: #edf2f7;
+  --panel: #202d3a;
   --liked: #5cc497;
   --fine: #e0b25a;
   --disliked: #e5788e;
-  /* Heritage Blue disappears on near-black; Spirit Blue reads. */
+  /* Use the lighter Eatmap blue on dark surfaces. */
   --jhu-blue: #68ace5;
 
-  --color-heritage-blue: #ece9e3;
-  --color-brand: #ece9e3;
-  --color-on-brand: #121110;
+  --color-heritage-blue: #edf2f7;
+  --color-brand: #edf2f7;
+  --color-on-brand: #19232e;
+  --color-slopkins-blue: color-mix(in srgb, var(--jhu-blue) 68%, white);
+  --color-on-slopkins-blue: #19232e;
 
-  --color-black: #ece9e3;
+  --color-black: #edf2f7;
 
-  /* The warm scale, flipped. */
-  --color-gray-50: #191816;
-  --color-gray-100: #211f1c;
-  --color-gray-200: #2c2a26;
-  --color-gray-300: #3d3a35;
-  --color-gray-400: #6a665f;
-  --color-gray-500: #9d988f;
-  --color-gray-600: #b5b0a7;
-  --color-gray-700: #d2cdc4;
-  --color-gray-800: #e3dfd8;
-  --color-gray-900: #ece9e3;
-  --color-gray-950: #f6f3ee;
+  /* Cool neutrals for dark surfaces, borders, and text. */
+  --color-gray-50: #1d2935;
+  --color-gray-100: #253340;
+  --color-gray-200: #304050;
+  --color-gray-300: #415466;
+  --color-gray-400: #7b8da0;
+  --color-gray-500: #a4b2c2;
+  --color-gray-600: #bdc9d5;
+  --color-gray-700: #d1dbe5;
+  --color-gray-800: #e0e7ef;
+  --color-gray-900: #edf2f7;
+  --color-gray-950: #f6f8fb;
 
   /* Tinted badges: -50 backgrounds go dark (950), -700 text goes light (300). */
   --color-blue-50: oklch(28.2% 0.091 267.935);

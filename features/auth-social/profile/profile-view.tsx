@@ -1,3 +1,4 @@
+import { DeveloperBadge } from "./developer-badge";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Eatmap } from "@/features/ranking/components/eatmap";
@@ -92,26 +93,7 @@ export function ProfileView({
           {/* Long names wrap to a second line instead of cutting off. */}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h1 className="line-clamp-2 break-words font-serif text-[1.75rem] font-normal leading-none text-foreground md:text-[2rem]">{name}</h1>
-            {profile.is_developer && (
-              <span
-                tabIndex={0}
-                role="img"
-                aria-label="Slopkins Dev"
-                className="group/dev relative inline-flex size-6 shrink-0 align-middle focus-visible:rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-              >
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-y-0 left-0 z-10 flex w-6 items-center overflow-hidden rounded-full border-2 border-[#102abf] text-[#102abf] transition-[width] duration-200 ease-out group-hover/dev:w-24 group-focus/dev:w-24 motion-reduce:transition-none"
-                >
-                  <span className="absolute inset-0 grid place-items-center text-[11px] leading-none group-hover/dev:invisible group-focus/dev:invisible">
-                    ★
-                  </span>
-                  <span className="invisible w-24 shrink-0 whitespace-nowrap text-center font-sans text-xs font-medium leading-none group-hover/dev:visible group-focus/dev:visible">
-                    Slopkins Dev
-                  </span>
-                </span>
-              </span>
-            )}
+            {profile.is_developer && <DeveloperBadge />}
           </div>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500">
             {/* "@maya · Junior · Computer Science". The name above is the username when there's no display name. */}

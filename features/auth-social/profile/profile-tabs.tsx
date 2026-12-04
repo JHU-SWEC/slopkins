@@ -57,7 +57,7 @@ export function ProfileTabs({ tabs }: { tabs: ProfileTab[] }) {
                 // Underline tabs that share the width, like most social apps.
                 className={`-mb-px flex-1 cursor-pointer whitespace-nowrap border-b-2 px-2 py-3 transition ${
                   selected
-                    ? "border-gray-900 text-gray-900"
+                    ? "border-slopkins-blue text-gray-900"
                     : "border-transparent text-gray-400 hover:text-gray-600"
                 }`}
               >
