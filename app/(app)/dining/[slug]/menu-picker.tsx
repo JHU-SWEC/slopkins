@@ -1133,7 +1133,7 @@ function PlateBar({
                 disabled={busy}
                 className="mt-6 flex h-12 items-center justify-center gap-2 rounded-full bg-foreground text-[15px] text-background transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-30"
               >
-                How was it?
+                Rate
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
                   <path d="M5 12h14M13 6l6 6-6 6" />
                 </svg>
@@ -1146,17 +1146,22 @@ function PlateBar({
   );
 }
 
-/** The round ink arrow to /rank, on the plate bar and the scan sheet. */
+/**
+ * "Rate →", the ink pill to /rank on the plate bar and the scan sheet (the
+ * laptop plate column's button says the same). Words, not a bare arrow, so it
+ * says what's next: nothing is saved until you rate.
+ */
 function NextButton({ onNext, busy }: { onNext: () => void; busy: boolean }) {
   return (
     <button
       type="button"
       onClick={onNext}
       disabled={busy}
-      aria-label="Next: rate this plate"
-      className="grid size-[52px] shrink-0 place-items-center rounded-full bg-foreground text-background transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-30"
+      aria-label="Rate this plate"
+      className="flex h-[52px] shrink-0 items-center gap-2 rounded-full bg-foreground pl-5 pr-4 text-[15px] text-background transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-30"
     >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-[21px]">
+      Rate
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-[18px]">
         <path d="M5 12h14M13 6l6 6-6 6" />
       </svg>
     </button>
