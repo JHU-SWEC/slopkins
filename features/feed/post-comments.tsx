@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { PageControls, usePagedList } from "@/lib/use-paged-list";
 import type { CommentFocus } from "./pages";
 import { timeAgo } from "@/features/auth-social/activity/shared";
@@ -63,7 +63,7 @@ export function PostComments({
   const [deleted, setDeleted] = useState<Set<number>>(new Set());
   const page = usePagedList({
     initial: { items: comments, nextCursor: older },
-    url: `/post/${mealId}/comments`, itemKey: commentKey, prepend: true,
+    url: `/post/${mealId}/comments`, itemKey: commentKey,
   });
   const recent = new Map(comments.map((comment) => [comment.id, comment]));
   const base = expanded ? page.items.map((comment) => recent.get(comment.id) ?? comment) : comments;
@@ -76,22 +76,6 @@ export function PostComments({
   const [openThreads, setOpenThreads] = useState(() => new Map(focus ? [[focus.root.id, true]] : []));
   const focusCommentId = focus?.reply?.id ?? focus?.root.id ?? null;
   const [flashId, setFlashId] = useState(focusCommentId);
-  const commentsRef = useRef<HTMLUListElement>(null);
-  const scrollAnchor = useRef<{ element: Element; top: number }>(null);
-  useLayoutEffect(() => {
-    const anchor = scrollAnchor.current;
-    if (!anchor || page.pending) return;
-    scrollAnchor.current = null;
-    if (anchor.element.isConnected) window.scrollBy(0, anchor.element.getBoundingClientRect().top - anchor.top);
-  }, [page.pending, page.items]);
-
-  async function loadOlder() {
-    if (page.pending) return;
-    const anchor = commentsRef.current?.firstElementChild;
-    if (anchor) scrollAnchor.current = { element: anchor, top: anchor.getBoundingClientRect().top };
-    await page.load();
-  }
-
   function resetThread() {
     page.reset({ items: comments, nextCursor: older });
   }
@@ -142,8 +126,8 @@ export function PostComments({
     };
   }, [open]);
 
-  const roots = list.filter((item) => item.parentId === null).sort(compareComments);
-  const visible = expanded ? roots : roots.slice(-SHOWN);
+  const roots = list.filter((item) => item.parentId === null).sort((a, b) => compareComments(b, a));
+  const visible = expanded ? roots : roots.slice(0, SHOWN);
   const count = Math.max(total, list.length);
   const setThreadOpen = (threadId: number, value: boolean) =>
     setOpenThreads((was) => new Map(was).set(threadId, value));
@@ -256,28 +240,13 @@ export function PostComments({
         {save}
       </div>
 
-      {/* "View all" opens the rest; then the same spot offers to hide them again. */}
-      {(older !== null || roots.length > SHOWN || expanded && !showAll) && (
-        <button
-          type="button"
-          onClick={() => {
-            if (!expanded && page.items.length <= SHOWN && page.nextCursor) void page.load();
-            setExpanded(!expanded);
-          }}
-          aria-expanded={expanded}
-          className="py-1 text-sm font-medium text-slopkins-blue hover:underline"
-        >
-          {expanded ? "Hide comments" : `View all ${count} comments`}
-        </button>
-      )}
-
       {expanded && hasNew && (
         <button type="button" onClick={resetThread} className="block py-1 text-sm font-medium text-slopkins-blue hover:underline">
           Show new comments
         </button>
       )}
       {visible.length > 0 && (
-        <ul ref={commentsRef} className="mt-1 space-y-3">
+        <ul className="mt-1 space-y-3">
           {visible.map((top) => {
             const extras = list.filter((reply) => reply.parentId === top.id);
             const replyCount = Math.max(top.replyCount ?? 0, extras.length);
@@ -326,8 +295,23 @@ export function PostComments({
           })}
         </ul>
       )}
+      {/* "View all" opens the rest; then the same spot offers to hide them again. */}
+      {(older !== null || roots.length > SHOWN || expanded && !showAll) && (
+        <button
+          type="button"
+          onClick={() => {
+            if (!expanded && page.items.length <= SHOWN && page.nextCursor) void page.load();
+            setExpanded(!expanded);
+          }}
+          aria-expanded={expanded}
+          className="py-1 text-sm font-medium text-slopkins-blue hover:underline"
+        >
+          {expanded ? "Hide comments" : `View all ${count} comments`}
+        </button>
+      )}
+
       {expanded && (page.nextCursor || page.error) && (
-        <PageControls list={{ ...page, manual: !page.pending, load: loadOlder }} reload={resetThread} />
+        <PageControls list={{ ...page, manual: !page.pending }} reload={resetThread} />
       )}
 
       {open && (
