@@ -1173,6 +1173,14 @@ export type Database = {
         }
         Returns: Json
       }
+      get_comment_focus: {
+        Args: { p_comment: number; p_meal: number }
+        Returns: Json
+      }
+      get_comment_replies: {
+        Args: { p_before_at?: string; p_before_id?: number; p_meal: number; p_parent: number }
+        Returns: Json
+      }
       get_comments_page: {
         Args: { p_before_at?: string; p_before_id?: number; p_meal: number }
         Returns: Json

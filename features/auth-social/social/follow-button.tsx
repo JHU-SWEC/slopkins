@@ -75,7 +75,10 @@ export function FollowButton({
       const result = await setFollowing(targetId, next);
       startTransition(() => {
         if (result.error) setError(result.error);
-        else setConfirmed(next);
+        else {
+          setConfirmed(next);
+          window.dispatchEvent(new CustomEvent("slopkins:following", { detail: { id: targetId, following: next } }));
+        }
       });
     });
   }

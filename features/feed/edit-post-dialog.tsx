@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { timeAgo } from "@/features/auth-social/activity/shared";
 import { mealPhotoSrc } from "@/features/ranking/photo";
 import { editPostAction } from "./actions";
+import { publishPostMutation } from "./post-mutation";
 import type { FeedPost } from "./queries";
 import { button } from "@/lib/ui";
 
@@ -50,6 +51,7 @@ export function EditPostDialog({ post, now, onClose }: { post: FeedPost; now: nu
         notes: notesChanged ? draft.trim() : undefined,
         removePhoto,
       });
+      publishPostMutation(mealId, result);
       if (result.error) setError(result.error);
       else onClose();
     });

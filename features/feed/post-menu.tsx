@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { deletePostAction } from "./actions";
+import { publishPostMutation } from "./post-mutation";
 import { EditPostDialog } from "./edit-post-dialog";
 import type { FeedPost } from "./queries";
 import { button } from "@/lib/ui";
@@ -44,6 +45,7 @@ export function PostMenu({ post, now }: { post: FeedPost; now: number }) {
     setError(null);
     startWorking(async () => {
       const result = await deletePostAction(mealId);
+      publishPostMutation(mealId, result);
       if (result.error) setError(result.error);
       else close();
     });

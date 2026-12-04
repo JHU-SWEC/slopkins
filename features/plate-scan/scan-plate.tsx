@@ -178,7 +178,6 @@ export default function ScanPlate({
   const [again, setAgain] = useState(false);
   // Dishes added by hand from the menu, shown as chips after the suggestions.
   const [added, setAdded] = useState<number[]>([]);
-  const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState("");
   // Whether the model is already downloaded, for the button's size note.
   const [cached, setCached] = useState<boolean | null>(null);
@@ -215,7 +214,6 @@ export default function ScanPlate({
     setResult(null);
     setUsedPhoto(false);
     setAdded([]);
-    setAdding(false);
     setQuery("");
   }, []);
 
@@ -528,7 +526,7 @@ export default function ScanPlate({
             <div className="min-w-0 flex-1">
               <p className="font-serif text-[1.09rem] leading-tight">From your photo</p>
               <p className="mt-0.5 text-[13px] text-gray-500">
-                {result.chips.length ? "Tap a dish to add it, or open a station to see its items." : "No suggestions. Pick your dishes from the menu."}
+                {result.chips.length ? "Tap a dish to add it. Open options or a bar to choose its items." : "No suggestions. Pick your dishes from the menu."}
               </p>
             </div>
           </div>
@@ -544,7 +542,7 @@ export default function ScanPlate({
                     onClick={() => showStation(chip)}
                     className={`${STATION_ROW} justify-between rounded-lg px-3 transition-colors ${openStation === chip.station ? "bg-brand/10 text-brand" : "text-gray-500 hover:bg-brand/5"}`}
                   >
-                    <span className="min-w-0 flex-1">Something from {stationLabel(chip.label, meal)}</span>
+                    <span className="min-w-0 flex-1 text-slopkins-blue">Something from {stationLabel(chip.label, meal)}</span>
                     <span aria-hidden="true" className="hidden shrink-0 text-sm font-medium md:inline">
                       {openStation === chip.station ? "Hide items" : "Show items"}
                     </span>
@@ -583,14 +581,40 @@ export default function ScanPlate({
                     </section>
                   )}
                 </li>
+              ) : chip.alternates.length > 0 ? (
+                <li key={`dish:${chip.ids[0]}:${result.thumb}`}>
+                  <details className="group border-t border-gray-300/60">
+                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-slopkins-blue [&::-webkit-details-marker]:hidden">
+                      <span className="min-w-0 flex-1 text-[17px]">{chip.label}</span>
+                      <span className="shrink-0 text-sm font-medium text-slopkins-blue">
+                        {chip.alternates.length + 1} options
+                      </span>
+                      <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" className="size-4 shrink-0 group-open:rotate-180">
+                        <path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                    </summary>
+                    <ul aria-label={`${chip.label} options`} className="mb-2 space-y-1 pl-3">
+                      {[chip, ...chip.alternates.map((option): Chip => ({ ...option, kind: "dish", alternates: [] }))].map((option) => (
+                        <li key={option.ids[0]}>
+                          <button
+                            type="button"
+                            aria-pressed={isPicked(option.ids)}
+                            onClick={() => toggleSuggestion(option)}
+                            className="flex min-h-11 w-full items-center gap-3 rounded-lg px-2 py-1 text-left hover:bg-gray-100"
+                          >
+                            <span className="min-w-0 flex-1">{option.label}</span>
+                            <PickMark on={isPicked(option.ids)} />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                </li>
               ) : (
                 <li key={`dish:${chip.ids[0]}`}>
                   <button type="button" aria-pressed={isPicked(chip.ids)} onClick={() => toggleSuggestion(chip)} className={ROW}>
                     <span className="min-w-0 flex-1">
                       <span className="block text-[17px]">{chip.label}</span>
-                      {chip.alternates.length > 0 && (
-                        <span className="mt-0.5 block text-[13px] text-gray-500">or {chip.alternates.join(", ")}</span>
-                      )}
                     </span>
                     <PickMark on={isPicked(chip.ids)} />
                   </button>
@@ -608,45 +632,37 @@ export default function ScanPlate({
             ))}
           </ul>
 
-          {(adding || result.chips.length === 0) && (
-            <div className="mt-3">
-              <input
-                type="search"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search this menu"
-                aria-label="Search this menu for a dish to add"
-                autoFocus={adding}
-                className="w-full rounded-full border border-gray-300 bg-background px-4 py-2 text-[15px] placeholder:text-gray-400 focus:border-foreground focus:outline-none"
-              />
-              {search && (
-                <ul className="mt-2 flex flex-wrap gap-2">
-                  {matches.length === 0 ? (
-                    <li className="text-xs text-gray-500">No dishes on this menu match &ldquo;{query.trim()}&rdquo;.</li>
-                  ) : (
-                    matches.map((dish) => (
-                      <li key={dish.id}>
-                        <button
-                          type="button"
-                          onClick={() => addFromMenu(dish.id)}
-                          className="rounded-full border border-gray-300 px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-background"
-                        >
-                          + {dish.name}
-                        </button>
-                      </li>
-                    ))
-                  )}
-                </ul>
-              )}
-            </div>
-          )}
+          <div className="mt-3">
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Missing something?"
+              aria-label="Search this menu for a dish to add"
+              className="w-full rounded-full border border-gray-300 bg-background px-4 py-2 text-[15px] placeholder:text-gray-400 focus:border-foreground focus:outline-none"
+            />
+            {search && (
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {matches.length === 0 ? (
+                  <li className="text-xs text-gray-500">No dishes on this menu match &ldquo;{query.trim()}&rdquo;.</li>
+                ) : (
+                  matches.map((dish) => (
+                    <li key={dish.id}>
+                      <button
+                        type="button"
+                        onClick={() => addFromMenu(dish.id)}
+                        className="rounded-full border border-gray-300 px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-background"
+                      >
+                        + {dish.name}
+                      </button>
+                    </li>
+                  ))
+                )}
+              </ul>
+            )}
+          </div>
 
           <div className="mt-2 flex flex-wrap items-center gap-x-[18px]">
-            {!adding && result.chips.length > 0 && (
-              <button type="button" onClick={() => setAdding(true)} className={LINK}>
-                Add from menu
-              </button>
-            )}
             <button
               type="button"
               disabled={usedPhoto}

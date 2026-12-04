@@ -382,7 +382,7 @@ export async function setWantToTryAction(input: {
 }
 
 /** Take a dish off Want to try (from the profile). */
-export async function removeWantToTryAction(dishId: number): Promise<ActionResult> {
+export async function removeWantToTryAction(dishId: number): Promise<ActionResult & { total?: number }> {
   const { supabase, user } = await signedIn();
   if (!user) return { error: "Log in to change your list." };
   if (!isId(dishId)) return { error: "Couldn't remove that." };
@@ -390,8 +390,9 @@ export async function removeWantToTryAction(dishId: number): Promise<ActionResul
   const { error } = await supabase.from("dish_alerts").delete().eq("user_id", user.id).eq("dish_id", dishId);
   if (error) return { error: "Couldn't remove that. Please try again." };
 
+  const { count } = await supabase.from("dish_alerts").select("dish_id", { count: "exact", head: true }).eq("user_id", user.id);
   refresh();
-  return {};
+  return count === null ? {} : { total: count };
 }
 
 /**

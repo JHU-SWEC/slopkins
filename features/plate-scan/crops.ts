@@ -19,16 +19,27 @@ export type Crop = {
   dy: number;
 };
 
-/** The whole photo and its center 60%, each padded to a square. */
+export const CROP_LAYOUT = "full-center-60-grid-56-v2";
+export const OVERVIEW_CROPS = 2;
+
+/** Whole photo, center, and four overlapping tiles. Overview crops stay first. */
 export function plateCrops(width: number, height: number): Crop[] {
-  return [rect(0, 0, width, height), rect(width * 0.2, height * 0.2, width * 0.6, height * 0.6)];
+  const tile = 0.56;
+  const offset = 1 - tile;
+  return [
+    rect(0, 0, width, height),
+    rect(width * 0.2, height * 0.2, width * 0.6, height * 0.6),
+    ...[0, offset].flatMap((y) => [0, offset].map((x) =>
+      rect(width * x, height * y, width * tile, height * tile),
+    )),
+  ];
 }
 
 function rect(x: number, y: number, w: number, h: number): Crop {
   const sx = Math.round(x);
   const sy = Math.round(y);
-  const sw = Math.round(w);
-  const sh = Math.round(h);
+  const sw = Math.max(1, Math.round(x + w) - sx);
+  const sh = Math.max(1, Math.round(y + h) - sy);
   const size = Math.max(sw, sh);
   return { sx, sy, sw, sh, size, dx: Math.floor((size - sw) / 2), dy: Math.floor((size - sh) / 2) };
 }
@@ -36,5 +47,5 @@ function rect(x: number, y: number, w: number, h: number): Crop {
 /** Scale so the long side is LONG_SIDE (never upscales). */
 export function scaledSize(width: number, height: number) {
   const scale = Math.min(1, LONG_SIDE / Math.max(width, height));
-  return { width: Math.round(width * scale), height: Math.round(height * scale) };
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }

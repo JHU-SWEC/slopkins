@@ -1,5 +1,5 @@
-import { Post } from "@/features/feed/post";
-import type { PostList } from "@/features/feed/queries";
+import { PagedPosts } from "@/features/feed/paged-posts";
+import type { PostPage } from "@/features/feed/pages";
 import { EmptyState } from "@/lib/ui";
 
 /**
@@ -9,15 +9,15 @@ import { EmptyState } from "@/lib/ui";
 export function ProfilePosts({
   list,
   isOwner,
-  signedIn,
+  viewerId,
+  username,
 }: {
-  list: PostList;
+  list: PostPage;
   isOwner: boolean;
-  signedIn: boolean;
+  viewerId: string | null;
+  username: string;
 }) {
-  const { posts, now, viewer } = list;
-
-  if (posts.length === 0) {
+  if (list.items.length === 0) {
     return isOwner ? (
       <EmptyState action={{ label: "Log a meal", href: "/dining" }}>Meals you log will show up here.</EmptyState>
     ) : (
@@ -27,10 +27,7 @@ export function ProfilePosts({
 
   return (
     // The profile header is blue text; posts use the feed's colors.
-    <ul className="space-y-4 text-gray-900">
-      {posts.map((post) => (
-        <Post key={post.id} post={post} now={now} mine={isOwner} viewer={viewer} signedIn={signedIn} />
-      ))}
-    </ul>
+    <PagedPosts key={`${username}:${viewerId}`} initial={list} endpoint={`/u/${encodeURIComponent(username)}/posts/more`}
+      viewerId={viewerId} signedIn={viewerId !== null} className="space-y-4 text-gray-900" />
   );
 }

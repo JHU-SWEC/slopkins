@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Post } from "@/features/feed/post";
-import { getPost } from "@/features/feed/queries";
+import { getPostDetail } from "@/features/feed/pages";
+import { isBigintId } from "@/lib/page-cursor";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { EmptyState, PAGE_TITLE } from "@/lib/ui";
 
 export const metadata: Metadata = { title: "Post · Slopkins" };
 
-// /post/<meal id> — one post on its own, with all its comments. Notifications
+// /post/<meal id> — one post with a paginated comment thread. Notifications
 // about a post (likes, comments, bookmarks) open it; ?comment=<id> (from a
 // comment, reply or mention notification) scrolls to that comment.
 export default function PostPage({ params, searchParams }: PageProps<"/post/[id]">) {
@@ -28,14 +29,10 @@ async function SinglePost({ id, comment }: { id: string; comment?: string }) {
   // Wait for the real request: the sign-in check reads cookies, which Next.js
   // doesn't allow while it's preparing pages ahead of time.
   await connection();
-  const mealId = /^\d{1,15}$/.test(id) ? Number(id) : null;
   const supabase = await createClient();
-  const [
-    {
-      data: { user },
-    },
-    result,
-  ] = await Promise.all([getSignedInUser(supabase), mealId ? getPost(supabase, mealId) : null]);
+  const { data: { user } } = await getSignedInUser(supabase);
+  const focus = comment && isBigintId(comment) ? comment : undefined;
+  const result = isBigintId(id) ? await getPostDetail(supabase, id, user?.id ?? null, focus) : null;
 
   if (!result?.post) {
     return (
@@ -48,13 +45,14 @@ async function SinglePost({ id, comment }: { id: string; comment?: string }) {
   return (
     <ul>
       <Post
+        key={`${id}:${focus ?? ""}`}
         post={result.post}
         now={result.now}
         mine={result.post.person.id === user?.id}
         viewer={result.viewer}
         signedIn={!!user}
         showAllComments
-        focusCommentId={comment && /^\d{1,15}$/.test(comment) ? Number(comment) : null}
+        focus={result.focus}
       />
     </ul>
   );

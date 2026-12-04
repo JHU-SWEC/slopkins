@@ -1,13 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { PageControls, usePagedList } from "@/lib/use-paged-list";
 import { mealDate, mealTitle } from "../format";
 import type { RankedPlate } from "../types";
+import type { RankingOrder, RankingPage } from "../pages";
 import { EmptyState } from "@/lib/ui";
 import { LIST_BOX, ListCount, ListRow, PlateThumb, RowText, plateNameFrom } from "./list-row";
 import { SerifScore } from "./serif-score";
 
-type Order = "best" | "worst";
+const plateKey = (plate: RankedPlate) => plate.meal_id;
 
 /**
  * The profile's Rankings tab: every ranked plate as one numbered list, like
@@ -15,13 +18,15 @@ type Order = "best" | "worst";
  * the list (#1 = best), whichever way it's shown. Activity is the separate tab
  * for posts in time order.
  *
- * `plates` is the whole list from getRankedPlates (best first, with ranks), not
- * the profile's posts, which stop at the 30 newest.
+ * The server keeps global best-first ranks in either display order.
  */
-export function RankingsList({ plates, isOwner }: { plates: RankedPlate[]; isOwner: boolean }) {
-  const [order, setOrder] = useState<Order>("best");
+export function RankingsList({ initial, isOwner, order, endpoint, switchHref }: {
+  initial: RankingPage; isOwner: boolean; order: RankingOrder; endpoint: string; switchHref: string;
+}) {
+  const router = useRouter();
+  const list = usePagedList({ initial, url: endpoint, itemKey: plateKey });
 
-  if (plates.length === 0) {
+  if (list.items.length === 0) {
     return isOwner ? (
       <EmptyState action={{ label: "Log a meal", href: "/dining" }}>Plates you rank will show up here, best first.</EmptyState>
     ) : (
@@ -29,17 +34,16 @@ export function RankingsList({ plates, isOwner }: { plates: RankedPlate[]; isOwn
     );
   }
 
-  const shown = order === "best" ? plates : [...plates].reverse();
-
   return (
     <>
       <div className="mb-3 flex items-center justify-between gap-3">
-        <ListCount count={plates.length} one="plate" many="plates" />
+        <ListCount count={initial.total} one="plate" many="plates" />
         {/* A quiet text sort, like Letterboxd's or Spotify's: tap to flip the order. */}
-        {plates.length > 1 && (
-          <button
-            type="button"
-            onClick={() => setOrder(order === "best" ? "worst" : "best")}
+        {initial.total > 1 && (
+          <Link
+            href={switchHref}
+            scroll={false}
+            prefetch={false}
             aria-label={`Showing ${order === "best" ? "best" : "worst"} first. Show ${order === "best" ? "worst" : "best"} first`}
             className="-mr-1 flex items-center gap-1.5 rounded-md px-1 py-1 text-sm text-gray-500 transition hover:text-gray-800"
           >
@@ -51,12 +55,12 @@ export function RankingsList({ plates, isOwner }: { plates: RankedPlate[]; isOwn
               <path d="M5 13V3M2.5 5.5 5 3l2.5 2.5" className={order === "worst" ? "text-gray-800" : "text-gray-300"} />
               <path d="M11 3v10M8.5 10.5 11 13l2.5-2.5" className={order === "best" ? "text-gray-800" : "text-gray-300"} />
             </svg>
-          </button>
+          </Link>
         )}
       </div>
       {/* One list; each row opens the plate's post, like a Notifications row. */}
       <ol className={LIST_BOX}>
-        {shown.map((plate) => (
+        {list.items.map((plate) => (
           <li
             key={plate.meal_id}
             // The guided tour points at your #1 plate.
@@ -76,6 +80,7 @@ export function RankingsList({ plates, isOwner }: { plates: RankedPlate[]; isOwn
           </li>
         ))}
       </ol>
+      <PageControls list={list} reload={() => { list.reset(initial); router.refresh(); }} />
     </>
   );
 }

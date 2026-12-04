@@ -24,6 +24,7 @@ export type FeedComment = {
   body: string;
   /** The top-level comment this replies to, or null. Threads are one level deep. */
   parentId: number | null;
+  replyCount?: number;
   /** Usernames this comment @mentions (accounts that existed when it was posted). */
   mentions: string[];
   person: PersonBasics;
@@ -52,6 +53,8 @@ export type FeedPost = {
   saves: number;
   /** Oldest first. */
   comments: FeedComment[];
+  commentCount?: number;
+  olderComments?: string | null;
   /** You've saved this plate to your Want to Try list. */
   savedByMe: boolean;
 };

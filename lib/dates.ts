@@ -5,8 +5,8 @@
 export const MENU_WEEKS = 3;
 
 /** Today's date as YYYY-MM-DD in Baltimore. */
-export function todayISO() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+export function todayISO(now = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(now);
 }
 
 /** When a YYYY-MM-DD day starts in Baltimore, as an ISO timestamp. */

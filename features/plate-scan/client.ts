@@ -1,3 +1,4 @@
+import { OVERVIEW_CROPS } from "./crops";
 // Page side of the plate scanner: starts the worker, reads dish embeddings
 // from Supabase, checks the model cache, and logs which chips a scan showed.
 import "client-only";
@@ -177,7 +178,8 @@ export function recordScan(
           p_vector: {
             model: CLIP_MODEL, revision: CLIP_REVISION, dtype: VISION_DTYPE,
             preprocessing: "oriented-long-side-768-gray-square-v1", layout: "full-center-60-v1",
-            codec: "int8-scale-base64-v1", crops: crops.map(encodeEmbedding),
+            // Preserve the existing two-vector payload and its storage limit.
+            codec: "int8-scale-base64-v1", crops: crops.slice(0, OVERVIEW_CROPS).map(encodeEmbedding),
           },
         });
         if (error) console.warn("[plate-scan] couldn't save optional vectors", error.message);

@@ -132,11 +132,17 @@ export function buildCandidates(
 
 // Connected groups of dishes whose vectors are closer than groupCos.
 function groupLookalikes(members: Member[], groupCos: number): Group[] {
+  // Protein and shape can change the wording without making sausage variants
+  // distinct visual guesses. Exclude dishes like sausage pizza and sandwiches.
+  const sausages = members.map(({ key }) => /\bsausages?(?: (?:links?|patt(?:y|ies)))?$/.test(key));
   const parent = members.map((_, i) => i);
   const root = (i: number): number => (parent[i] === i ? i : (parent[i] = root(parent[i])));
   for (let i = 0; i < members.length; i++) {
     for (let j = i + 1; j < members.length; j++) {
-      if (dot(members[i].vector, members[j].vector) > groupCos) parent[root(i)] = root(j);
+      if (
+        (sausages[i] && sausages[j]) ||
+        dot(members[i].vector, members[j].vector) > groupCos
+      ) parent[root(i)] = root(j);
     }
   }
   const groups = new Map<number, Group>();
