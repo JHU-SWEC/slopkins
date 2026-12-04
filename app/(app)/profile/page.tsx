@@ -5,7 +5,8 @@ import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import {
   getProfileData,
   getPlateCount,
-  getProfileTabsData,
+  getProfileTab,
+  profileSelection,
 } from "@/features/auth-social/profile/queries";
 import { ProfileView } from "@/features/auth-social/profile/profile-view";
 import { ProfileMessage, ProfileSkeleton } from "@/features/auth-social/profile/profile-shell";
@@ -14,15 +15,15 @@ import { connection } from "next/server";
 export const metadata: Metadata = { title: "Your profile · Slopkins" };
 
 // /profile — your own profile. Sends you to log in if you aren't.
-export default function MyProfilePage() {
+export default function MyProfilePage({ searchParams }: PageProps<"/profile">) {
   return (
     <Suspense fallback={<ProfileSkeleton />}>
-      <MyProfile />
+      <MyProfile searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function MyProfile() {
+async function MyProfile({ searchParams }: Pick<PageProps<"/profile">, "searchParams">) {
   // Wait for the real request: the sign-in check reads the clock, which Next.js
   // doesn't allow while it's preparing pages ahead of time.
   await connection();
@@ -33,7 +34,8 @@ async function MyProfile() {
   if (!user) redirect("/login");
 
   // Your id is known already, so the tabs start loading alongside the header.
-  const tabs = getProfileTabsData(supabase, user.id);
+  const selection = profileSelection(await searchParams);
+  const tabs = getProfileTab(supabase, user.id, user.id, selection);
   const [data, plates] = await Promise.all([
     getProfileData(supabase, { id: user.id }),
     getPlateCount(supabase, user.id),
@@ -49,5 +51,5 @@ async function MyProfile() {
     );
   }
 
-  return <ProfileView data={{ ...data, plates }} tabs={tabs} isOwner />;
+  return <ProfileView data={{ ...data, plates }} tabs={tabs} selection={selection} path="/profile" viewerId={user.id} isOwner />;
 }

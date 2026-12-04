@@ -60,7 +60,7 @@ Suggestions only help if they beat what the menu already shows without a photo. 
 - **Not counted:** labels from skipped stations.
 - **Dropped by the condiment/topping rule:** still counted, as misses for both the scanner and the baseline. That doesn't change the gain, but it keeps recall honest and makes wrong drops visible.
 - **Composite stations:** all labels from one composite station (e.g. lettuce, tomato and ranch from Salad Bar) count as **one unit**. That unit is found if its station chip is shown.
-- **Any other label:** found if it's in a shown dish chip's `ids`. Lookalike alternates don't count (see Candidates, step 5).
+- **Any other label:** found if it's in a shown dish chip's `ids`. This headline metric counts the leading suggestion only. Expandable options are available to the user but do not count toward that metric.
 - **Excluded:** photos with no countable unit, and photos from station-only tabs (Nolan's weekend breakfast, where scanner and baseline are identical and Scan plate is hidden anyway).
 - **Decision photos:** photos with at least one label in the `ids` of `dishCandidates()` output (rules 1, 3 and 4: before grouping, so the set is the same for every configuration). That excludes hot-line labels that are dropped condiments, which neither side can win. A photo can beat the baseline only here, and the decision uses only these.
 - **Lookalikes:** a label whose group is shown through a different member counts as a miss, for the scanner and the baseline alike.
@@ -188,8 +188,8 @@ Built from the active tab's `MenuDish[]` (stations are correct since PR #46):
    - Dishes with the same normalized name become one candidate whose `ids` holds them all, de-duplicated. It's `isMain` if any of them is.
    - This only happens about 6 times across 84 menu-days. In each case it's the same food id listed at two stations (e.g. Basmati Rice at Root and Classics).
 5. **Group lookalikes** (only to reduce repeats):
-   - **Dish** candidates whose text-vector cosine is above `GROUP_COS` (0.9) are linked into connected groups; station candidates are never grouped. `buildCandidates` returns groups; each member keeps its own `ids`, `label`, `isMain` and vector.
-   - **Scanner:** every member is a separate entry in the softmax. Each group is then shown as its best-scoring member, and the other members become that chip's `alternates`, never toggled or counted.
+   - **Dish** candidates whose text-vector cosine is above `GROUP_COS` (0.9) are linked into connected groups. Sausage variants ending in sausage, links, or patties also share one group. Stations stay separate. `buildCandidates` returns groups; each member keeps its own `ids`, `label`, `isMain` and vector.
+   - **Scanner:** every member is a separate entry in the softmax. Each group takes one slot and uses its highest-scoring member as its label. The expanded row lets diners select one or several members independently.
    - **Baseline:** each group is shown as its first member in menu order.
    - Measured at 0.9: FFC Lunch 12-01 groups Hamburger with Turkey Burger, and Indian Style Basmati Rice with Basmati Rice. Black Bean and Plant Based burgers stay separate.
 
@@ -218,16 +218,16 @@ The job's report (§3) lists every kept and dropped name each run, so new misses
 The worker runs this, and the eval script runs the same shared code.
 
 1. **Prepare the photo** (page side): `createImageBitmap(file, { imageOrientation: "from-image" })`, long side 768 px, transferred to the worker.
-2. **Make two crops, each padded to a square** with gray `rgb(128,128,128)`:
-   - the whole photo;
-   - its center 60%.
+2. **Make six crops, each padded to a square** with gray `rgb(128,128,128)`:
+   - the whole photo and its center 60%;
+   - four overlapping 56%-width and 56%-height tiles arranged in a 2×2 grid.
 
    CLIP's processor resizes the short side to 224 and center-crops, which would cut off the sides of a non-square crop. The rectangles and padding come from `crops.ts`.
-3. **Embed** both crops in one batch and L2-normalize.
+3. **Embed** in batches of two and L2-normalize.
 4. **Per crop:** `p = softmax(100 · cos(crop, candidate))` over all candidates. 100 is OpenAI CLIP's logit scale.
-5. **Score:** `log(mean over crops of p) + PRIOR_MAIN · isMain`. Station candidates count as `isMain`.
+5. **Score:** `log(max(mean overview p, 0.5 × strongest tile p)) + PRIOR_MAIN · isMain`. Station candidates count as `isMain`.
    - There's no popularity prior: it would outweigh the image, because the gaps between top candidates are small, and it would reinforce itself.
-6. **Pick each group's best-scoring member, then show the top 8.** There's no cut-off.
+6. **Rank groups by their best member, then show up to eight groups.** Keep the other members inside the expandable option row.
 
 ### Dish embeddings: off the phone, free
 
@@ -498,9 +498,9 @@ No changes to `meal-cart.tsx`, `features/ranking/*`, the tour or the feed.
 - **Vercel:** no new secrets. New variables: the off switch (`NEXT_PUBLIC_PLATE_SCAN`) and `ONNXRUNTIME_NODE_INSTALL=skip`.
 - **If Scan plate is hidden or fails,** logging works exactly as it does now.
 
-### First follow-up test: more crops
+### Smaller items and local evidence
 
-If `plate_scans` shows side dishes being missed (a small scoop next to a big entrée), try 6 crops instead of 2: the whole photo, its center, and a 2×2 grid of tiles. Each dish keeps its **best** score from any one tile instead of the average across crops, so an item that fills one tile can win even if it's small on the whole plate. That's about 3× the image work per scan (roughly 3–4.5 s instead of 1–1.5 s on a phone; not measured yet), no extra download, and a change only in `crops.ts` and `score.ts`. Held for now (Dec 2) to keep scans fast.
+The four tiles give a small item more of the encoder's input. The whole-photo and center scores still protect the wider plate context. This runs three two-image batches with the existing weights. Measure phone latency and small-item recall before assuming an improvement. Tiles are fixed and do not segment the plate. Optional vector sharing keeps the original two overview embeddings and payload format.
 
 ### Decisions
 
@@ -534,8 +534,8 @@ So bar items are ranked **only against each other**, in a second pass, and only 
 
 ### Two-pass ranking
 
-1. **First pass (unchanged):** dish and station candidates, scored and cut to 8 chips as in Phase 1.
-2. **Second pass, per station chip shown:** the page reuses the crop vectors returned by the worker and applies softmax(100 · cos) over that station's items, averaged across crops. The model worker is already disposed.
+1. **First pass:** dish and station candidates, scored and cut to 8 chips as in Phase 1.
+2. **Second pass, per station chip shown:** the page reuses the crop vectors returned by the worker and applies softmax(100 · cos) over that station's items, using the same overview and tile scoring. The model worker is already disposed.
    - Use a station-specific filter for items such as dressings and sauces. Keep visible ingredients such as shredded lettuce, carrot sticks, pickled onions, and cheese that the top-level `isCondiment` rule can drop. Verify the filter against real salad and omelet bar menus. All items remain available through menu search.
    - Merge same-name items, as for dishes.
    - Keep the top 6 for the chip. There's no main prior: every bar item is a part.

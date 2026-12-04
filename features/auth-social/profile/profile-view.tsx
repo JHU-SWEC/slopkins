@@ -3,15 +3,14 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Eatmap } from "@/features/ranking/components/eatmap";
 import { RankingsList } from "@/features/ranking/components/rankings-list";
-import WantToTry from "@/features/ranking/components/WantToTry";
-import { todayISO } from "@/lib/dates";
+import { PaginatedBookmarks } from "@/features/ranking/components/WantToTry";
 import { button } from "@/lib/ui";
 import { ProfileTabs } from "./profile-tabs";
 import { ProfilePosts } from "./profile-posts";
 import { FollowButton } from "../social/follow-button";
 import { Avatar } from "./avatar";
 import { ShareButton } from "./share-button";
-import type { ProfileTabsData } from "./queries";
+import type { getProfileTab, profileSelection } from "./queries";
 import {
   avatarSrc,
   isPlaceholderUsername,
@@ -32,12 +31,18 @@ export type Viewer = { signedIn: boolean; iFollow: boolean; followsMe: boolean }
 export function ProfileView({
   data,
   tabs,
+  selection,
+  path,
+  viewerId,
   isOwner,
   viewer = { signedIn: false, iFollow: false, followsMe: false },
 }: {
   data: ProfileData;
   /** Everything under the header, started before the header was ready. */
-  tabs: Promise<ProfileTabsData>;
+  tabs: ReturnType<typeof getProfileTab>;
+  selection: ReturnType<typeof profileSelection>;
+  path: string;
+  viewerId: string | null;
   isOwner: boolean;
   viewer?: Viewer;
 }) {
@@ -150,7 +155,9 @@ export function ProfileView({
 
       {/* ---------- 2. Tabs: Activity (posts by date), Rankings (your list, best first), Want to Try ---------- */}
       <Suspense fallback={<TabsSkeleton />}>
-        <ProfileTabsSection tabs={tabs} isOwner={isOwner} signedIn={isOwner || viewer.signedIn} />
+        <ProfileTabs active={selection.tab} path={path}>
+          <ProfileTabsSection tabs={tabs} isOwner={isOwner} viewerId={viewerId} username={profile.username} path={path} />
+        </ProfileTabs>
       </Suspense>
     </div>
   );
@@ -159,40 +166,33 @@ export function ProfileView({
 async function ProfileTabsSection({
   tabs,
   isOwner,
-  signedIn,
+  viewerId,
+  username,
+  path,
 }: {
-  tabs: Promise<ProfileTabsData>;
+  tabs: ReturnType<typeof getProfileTab>;
   isOwner: boolean;
-  signedIn: boolean;
+  viewerId: string | null;
+  username: string;
+  path: string;
 }) {
-  const { posts, rankedPlates, wantToTry, savedPlates } = await tabs;
+  const result = await tabs;
+  const endpoint = `/u/${encodeURIComponent(username)}/profile-list`;
+  const scope = `${username}:${viewerId}`;
+  if (result.tab === "rankings") {
+    const nextOrder = result.order === "best" ? "worst" : "best";
+    return <RankingsList key={`${scope}:${result.order}:${result.rankings.revision}`} initial={result.rankings}
+      isOwner={isOwner} order={result.order} endpoint={`${endpoint}?order=${result.order}`}
+      switchHref={`${path}?tab=rankings&order=${nextOrder}`} />;
+  }
+  if (result.tab === "want-to-try") {
+    return <PaginatedBookmarks key={scope} dishes={result.dishes} plates={result.plates} isOwner={isOwner} endpoint={endpoint} />;
+  }
   return (
-    <ProfileTabs
-      tabs={[
-        {
-          id: "activity",
-          label: "Activity",
-          // The last six months at a glance, then the posts themselves.
-          panel: (
-            <>
-              <Eatmap plates={rankedPlates} today={todayISO()} />
-              <ProfilePosts list={posts} isOwner={isOwner} signedIn={signedIn} />
-            </>
-          ),
-        },
-        {
-          id: "rankings",
-          label: "Rankings",
-          panel: <RankingsList plates={rankedPlates} isOwner={isOwner} />,
-        },
-        // Public, like the rest of the profile; only you can remove things.
-        {
-          id: "want-to-try",
-          label: "Want to Try",
-          panel: <WantToTry items={wantToTry} plates={savedPlates} isOwner={isOwner} />,
-        },
-      ]}
-    />
+    <>
+      <Eatmap key={`${scope}:${result.eatmap.today}`} data={result.eatmap} endpoint={endpoint} />
+      <ProfilePosts list={result.posts} isOwner={isOwner} viewerId={viewerId} username={username} />
+    </>
   );
 }
 

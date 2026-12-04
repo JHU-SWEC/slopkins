@@ -1,4 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { decodeCursor, encodeCursor, isTimestamp, isUuid } from "@/lib/page-cursor";
+import type { Page } from "@/lib/pagination";
 import { isPlaceholderUsername, type Profile } from "../profile/shared";
 
 /** A person in a list (followers, following, search results). */
@@ -16,6 +18,23 @@ type PersonBasics = Pick<Profile, "id" | "username" | "display_name" | "avatar_u
 const PERSON_COLUMNS = "id, username, display_name, avatar_url";
 const LIST_LIMIT = 200;
 
+export async function getFollowPage(
+  supabase: SupabaseClient, profile: string, kind: "followers" | "following",
+  viewer: string | null, cursor?: string,
+): Promise<Page<Person>> {
+  const scope = `follows:${profile}:${viewer ?? "anon"}:${kind}`;
+  const [at, id] = cursor === undefined ? [] : decodeCursor(cursor, scope, [isTimestamp, isUuid]);
+  const { data, error } = await supabase.rpc("get_follow_page", {
+    p_profile: profile, p_following: kind === "following", p_before_at: at, p_before_id: id,
+  });
+  if (error) throw error;
+  const result = data as { items: PersonBasics[]; hasMore: boolean; after: { at: string; id: string } | null };
+  return {
+    items: await withRelationships(supabase, viewer, result.items, true),
+    nextCursor: result.hasMore && result.after ? encodeCursor(scope, [result.after.at, result.after.id]) : null,
+  };
+}
+
 // Supabase can return a joined row as an object or a one-item list. Normalize it.
 function one<T>(value: unknown): T | null {
   if (Array.isArray(value)) return (value[0] as T) ?? null;
@@ -30,6 +49,7 @@ export async function getRelationships(
   supabase: SupabaseClient,
   viewerId: string | null,
   ids: string[],
+  strict = false,
 ) {
   const iFollow = new Set<string>();
   const followsMe = new Set<string>();
@@ -39,6 +59,7 @@ export async function getRelationships(
     supabase.from("follows").select("followee_id").eq("follower_id", viewerId).in("followee_id", ids),
     supabase.from("follows").select("follower_id").eq("followee_id", viewerId).in("follower_id", ids),
   ]);
+  if (strict && (mine.error || theirs.error)) throw mine.error ?? theirs.error;
   for (const row of mine.data ?? []) iFollow.add(row.followee_id);
   for (const row of theirs.data ?? []) followsMe.add(row.follower_id);
   return { iFollow, followsMe };
@@ -48,11 +69,13 @@ async function withRelationships(
   supabase: SupabaseClient,
   viewerId: string | null,
   people: PersonBasics[],
+  strict = false,
 ): Promise<Person[]> {
   const { iFollow, followsMe } = await getRelationships(
     supabase,
     viewerId,
     people.map((p) => p.id),
+    strict,
   );
   return people.map((p) => ({ ...p, iFollow: iFollow.has(p.id), followsMe: followsMe.has(p.id) }));
 }
@@ -94,6 +117,7 @@ export async function getFollowCounts(supabase: SupabaseClient, profileId: strin
     supabase.from("follows").select("*", { count: "exact", head: true }).eq("followee_id", profileId),
     supabase.from("follows").select("*", { count: "exact", head: true }).eq("follower_id", profileId),
   ]);
+  if (followers.error || following.error) throw followers.error ?? following.error;
   return { followers: followers.count ?? 0, following: following.count ?? 0 };
 }
 

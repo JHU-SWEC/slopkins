@@ -5,8 +5,10 @@
 // timestamp and the app hides the post, photo, or comment.
 import { refresh } from "next/cache";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
+import type { FeedPost } from "./queries";
 
-export type ActionResult = { error?: string };
+export type PostPatch = Partial<Pick<FeedPost, "caption" | "photoPath" | "likedByMe" | "likes" | "savedByMe" | "saves">>;
+export type ActionResult = { error?: string; patch?: PostPatch; deleted?: true };
 
 /** Same limit as the database column (meals.caption). */
 const MAX_NOTES = 500;
@@ -25,7 +27,7 @@ export async function deletePostAction(mealId: number): Promise<ActionResult> {
     return { error: "Couldn't delete this post. Please try again." };
   }
   refresh();
-  return {};
+  return { deleted: true };
 }
 
 /**
@@ -43,23 +45,27 @@ export async function editPostAction(
   }
 
   const supabase = await createClient();
+  const patch: PostPatch = {};
   if (notes !== undefined) {
     const { error } = await supabase.rpc("set_meal_caption", { p_meal_id: mealId, p_caption: notes });
     if (error) {
       console.error("[feed] set_meal_caption failed", error);
       return { error: "Couldn't save your notes. Please try again." };
     }
+    // Match set_meal_caption's SQL btrim behavior.
+    patch.caption = notes.replace(/^ +| +$/g, "") || null;
   }
   if (removePhoto === true) {
     const { error } = await supabase.rpc("remove_meal_photo", { p_meal_id: mealId });
     if (error) {
       console.error("[feed] remove_meal_photo failed", error);
       refresh(); // the notes may have saved; show them
-      return { error: "Couldn't remove the photo. Please try again." };
+      return { error: "Couldn't remove the photo. Please try again.", patch };
     }
+    patch.photoPath = null;
   }
   refresh();
-  return {};
+  return { patch };
 }
 
 /** Like (liked = true) or unlike a post. You can like your own. */
@@ -80,8 +86,9 @@ export async function setLiked(mealId: number, liked: boolean): Promise<ActionRe
     console.error("[feed] like failed", error);
     return { error: liked ? "Couldn't like this post." : "Couldn't unlike this post." };
   }
+  const { count } = await supabase.from("meal_likes").select("meal_id", { count: "exact", head: true }).eq("meal_id", mealId);
   refresh();
-  return {};
+  return { patch: { likedByMe: liked, ...(count === null ? {} : { likes: count }) } };
 }
 
 /** Like (liked = true) or unlike a comment under a post. */
@@ -167,8 +174,7 @@ export async function setPlateSaved(mealId: number, save: boolean): Promise<Acti
   if (!save) {
     const { error } = await supabase.from("saved_plates").delete().eq("user_id", user.id).eq("meal_id", mealId);
     if (error) return { error: "Couldn't remove that. Please try again." };
-    refresh();
-    return {};
+    return savedPatch(supabase, mealId, save);
   }
 
   const { data: meal } = await supabase
@@ -193,12 +199,17 @@ export async function setPlateSaved(mealId: number, save: boolean): Promise<Acti
     console.error("[feed] saving plate failed", error);
     return { error: "Couldn't save that. Please try again." };
   }
+  return savedPatch(supabase, mealId, save);
+}
+
+async function savedPatch(supabase: Awaited<ReturnType<typeof createClient>>, mealId: number, savedByMe: boolean): Promise<ActionResult> {
+  const { data } = await supabase.rpc("meal_save_counts", { p_meal_ids: [mealId] });
   refresh();
-  return {};
+  return { patch: { savedByMe, ...(data ? { saves: data[0]?.saves ?? 0 } : {}) } };
 }
 
 /** Removes a saved plate by its own id (works even if the original post is gone). */
-export async function removeSavedPlate(plateId: number): Promise<ActionResult> {
+export async function removeSavedPlate(plateId: number): Promise<ActionResult & { total?: number }> {
   if (!isId(plateId)) return { error: "Couldn't remove that." };
   const supabase = await createClient();
   const {
@@ -207,6 +218,7 @@ export async function removeSavedPlate(plateId: number): Promise<ActionResult> {
   if (!user) return { error: "Log in to change your list." };
   const { error } = await supabase.from("saved_plates").delete().eq("user_id", user.id).eq("id", plateId);
   if (error) return { error: "Couldn't remove that. Please try again." };
+  const { count } = await supabase.from("saved_plates").select("id", { count: "exact", head: true }).eq("user_id", user.id);
   refresh();
-  return {};
+  return count === null ? {} : { total: count };
 }

@@ -4,8 +4,8 @@ import { ProfileMessage } from "../profile/profile-shell";
 import { getBasicProfile } from "../profile/queries";
 import { shownName } from "../profile/shared";
 import { FollowTabs } from "./follow-tabs";
-import { PeopleList } from "./people-list";
-import { getFollowCounts, getFollowList } from "./queries";
+import { PagedPeople } from "./paged-people";
+import { getFollowCounts, getFollowPage } from "./queries";
 import { connection } from "next/server";
 import { PAGE_TITLE } from "@/lib/ui";
 
@@ -41,12 +41,9 @@ export async function FollowListPage({
   }
 
   const viewerId = user?.id ?? null;
-  // Both lists at once (each is capped at LIST_LIMIT), so the tabs switch
-  // without going back to the server.
-  const [counts, followers, following] = await Promise.all([
+  const [counts, initial] = await Promise.all([
     getFollowCounts(supabase, profile.id),
-    getFollowList(supabase, profile.id, "followers", viewerId),
-    getFollowList(supabase, profile.id, "following", viewerId),
+    getFollowPage(supabase, profile.id, kind, viewerId),
   ]);
   const isMe = profile.id === viewerId;
 
@@ -61,35 +58,17 @@ export async function FollowListPage({
       <h1 className={`mt-3 truncate ${PAGE_TITLE}`}>{shownName(profile)}</h1>
       {profile.display_name && <p className="text-gray-500">@{profile.username}</p>}
 
-      <FollowTabs
-        username={profile.username}
-        initial={kind}
-        tabs={[
-          {
-            id: "followers",
-            label: `${counts.followers} ${counts.followers === 1 ? "Follower" : "Followers"}`,
-            panel: (
-              <PeopleList
-                people={followers}
-                viewerId={viewerId}
-                empty={isMe ? "No followers yet. Share your profile so friends can find you." : "No followers yet."}
-              />
-            ),
-          },
-          {
-            id: "following",
-            label: `${counts.following} Following`,
-            panel: (
-              <PeopleList
-                people={following}
-                viewerId={viewerId}
-                empty={isMe ? "You aren't following anyone yet." : "Not following anyone yet."}
-                emptyAction={isMe ? { label: "Find people to follow", href: "/explore" } : undefined}
-              />
-            ),
-          },
-        ]}
-      />
+      <FollowTabs username={profile.username} active={kind} counts={counts} />
+      <div className="mt-2">
+        <PagedPeople key={`${profile.id}:${viewerId}:${kind}`} initial={initial}
+          endpoint={`/u/${encodeURIComponent(profile.username)}/profile-list?edges=${kind}`}
+          viewerId={viewerId} ownFollowing={isMe && kind === "following"}
+          empty={kind === "followers"
+            ? isMe ? "No followers yet. Share your profile so friends can find you." : "No followers yet."
+            : isMe ? "You aren't following anyone yet." : "Not following anyone yet."}
+          emptyAction={isMe && kind === "following" ? { label: "Find people to follow", href: "/explore" } : undefined}
+        />
+      </div>
     </div>
   );
 }
