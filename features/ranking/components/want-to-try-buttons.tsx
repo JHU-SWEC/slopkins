@@ -8,7 +8,7 @@ import { removeFavoriteAction, removeWantToTryAction, setWantToTryAction } from 
 function BookmarkIcon({ filled }: { filled: boolean }) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth={2} strokeLinejoin="round">
-      <path d="M6 3h12v18l-6-4-6 4V3z" />
+      <path d="M8.5 3h7A2.5 2.5 0 0 1 18 5.5V20.2a.6.6 0 0 1-.95.5L12 17l-5.05 3.7a.6.6 0 0 1-.95-.5V5.5A2.5 2.5 0 0 1 8.5 3Z" />
     </svg>
   );
 }

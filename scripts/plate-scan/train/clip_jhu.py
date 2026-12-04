@@ -155,6 +155,11 @@ class Supabase:
             res = requests.post(f"{self.url}/rest/v1/{table}", params=params, json=rows[i : i + 200], headers=headers, timeout=60)
             self._check(res, table)
 
+    def rpc(self, function: str, args: dict):
+        res = requests.post(f"{self.url}/rest/v1/rpc/{function}", json=args, headers=self.headers, timeout=120)
+        self._check(res, function)
+        return res.json()
+
     def upload(self, bucket: str, path: str, data: bytes) -> None:
         res = requests.post(
             f"{self.url}/storage/v1/object/{bucket}/{path}",
@@ -173,8 +178,8 @@ class Supabase:
     def _check(res: requests.Response, what: str) -> None:
         if res.ok:
             return
-        if "PGRST205" in res.text or "Bucket not found" in res.text:
-            raise MissingSchema(f"{what} doesn't exist yet; push supabase/migrations/20261203120000_plate_scan_training.sql first.")
+        if "PGRST205" in res.text or "PGRST202" in res.text or "Bucket not found" in res.text:
+            raise MissingSchema(f"{what} doesn't exist yet; push supabase/migrations/20261205120000_plate_scan_training.sql first.")
         raise RuntimeError(f"Supabase {res.status_code} for {what}: {res.text[:300]}")
 
 

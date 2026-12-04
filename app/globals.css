@@ -7,15 +7,33 @@
 @custom-variant rarity (&:where([data-scores="rarity"] *));
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Warm paper and near-black ink. */
+  --background: #faf9f7;
+  --foreground: #1a1917;
+  /* A step off the page: panels, the scanner, the plate on laptops. */
+  --panel: #f0ece4;
+  /* Verdict colors, for scores and the three verdict dots. */
+  --liked: #2f8a62;
+  --fine: #a8741a;
+  --disliked: #b4435a;
+  /* JHU blue, for the eatmap: real Heritage Blue on paper. Not a verdict
+     color, so a busy day doesn't read as "liked". */
+  --jhu-blue: #002d72;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-panel: var(--panel);
+  --color-liked: var(--liked);
+  --color-fine: var(--fine);
+  --color-disliked: var(--disliked);
+  --color-jhu-blue: var(--jhu-blue);
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  /* font-serif is kept as a name for the big text, but it's Geist too: one
+     font everywhere. */
+  --font-serif: var(--font-geist-sans), system-ui, sans-serif;
 }
 
 /* Johns Hopkins brand colors. Use as bg-spirit-blue, text-heritage-blue, etc.
@@ -23,13 +41,27 @@
    text on Spirit Blue, since white text on light blue is hard to read). */
 @theme {
   --color-spirit-blue: #68ace5;
-  --color-heritage-blue: #002d72;
+  /* Headings used to be navy; the redesign is ink on paper, so the name now
+     means "ink". The logo keeps the real JHU blue. */
+  --color-heritage-blue: #1a1917;
 
-  /* The app's one accent color: buttons, selected tabs, links, active icons,
-     focus outlines. Heritage Blue here; Spirit Blue in dark mode (below), where
-     navy would disappear. Text on a bg-brand button uses text-on-brand. */
-  --color-brand: #002d72;
-  --color-on-brand: #ffffff;
+  /* The app's one accent: buttons, selected tabs, active icons, focus
+     outlines. Ink here, paper in dark mode. Text on bg-brand uses text-on-brand. */
+  --color-brand: #1a1917;
+  --color-on-brand: #faf9f7;
+
+  /* Warm grays (paper, not blue-gray). 500 passes 4.5:1 on the page. */
+  --color-gray-50: #f5f2ec;
+  --color-gray-100: #eeeae3;
+  --color-gray-200: #e3dfd8;
+  --color-gray-300: #cfcac1;
+  --color-gray-400: #a3a09a;
+  --color-gray-500: #6f6c66;
+  --color-gray-600: #57544f;
+  --color-gray-700: #3b3833;
+  --color-gray-800: #2a2824;
+  --color-gray-900: #1a1917;
+  --color-gray-950: #111110;
 }
 
 /*
@@ -39,27 +71,34 @@
  */
 [data-theme="dark"] {
   color-scheme: dark;
-  --background: #0a0a0a;
-  --foreground: #ededed;
+  /* Warm near-black, not blue-black. */
+  --background: #121110;
+  --foreground: #ece9e3;
+  --panel: #1d1b19;
+  --liked: #5cc497;
+  --fine: #e0b25a;
+  --disliked: #e5788e;
+  /* Heritage Blue disappears on near-black; Spirit Blue reads. */
+  --jhu-blue: #68ace5;
 
-  --color-brand: #68ace5;
-  --color-on-brand: #002d72;
+  --color-heritage-blue: #ece9e3;
+  --color-brand: #ece9e3;
+  --color-on-brand: #121110;
 
-  --color-black: #ededed;
+  --color-black: #ece9e3;
 
-  --color-gray-50: oklch(13% 0.028 261.692);
-  --color-gray-100: oklch(21% 0.034 264.665);
-  --color-gray-200: oklch(27.8% 0.033 256.848);
-  --color-gray-300: oklch(37.3% 0.034 259.733);
-  --color-gray-400: oklch(44.6% 0.03 256.802);
-  /* The middle of the flip, so it isn't swapped, but the light-mode value is
-     too dim on black (4.1:1). Lifted to pass WCAG AA for body text. */
-  --color-gray-500: oklch(63% 0.026 259);
-  --color-gray-600: oklch(70.7% 0.022 261.325);
-  --color-gray-700: oklch(87.2% 0.01 258.338);
-  --color-gray-800: oklch(92.8% 0.006 264.531);
-  --color-gray-900: oklch(96.7% 0.003 264.542);
-  --color-gray-950: oklch(98.5% 0.002 247.839);
+  /* The warm scale, flipped. */
+  --color-gray-50: #191816;
+  --color-gray-100: #211f1c;
+  --color-gray-200: #2c2a26;
+  --color-gray-300: #3d3a35;
+  --color-gray-400: #6a665f;
+  --color-gray-500: #9d988f;
+  --color-gray-600: #b5b0a7;
+  --color-gray-700: #d2cdc4;
+  --color-gray-800: #e3dfd8;
+  --color-gray-900: #ece9e3;
+  --color-gray-950: #f6f3ee;
 
   /* Tinted badges: -50 backgrounds go dark (950), -700 text goes light (300). */
   --color-blue-50: oklch(28.2% 0.091 267.935);
@@ -83,6 +122,10 @@
  * utilities in specificity.
  */
 @layer utilities {
+  /* Surfaces sit on the paper itself, not on white cards. */
+  .bg-white {
+    background-color: var(--background);
+  }
   :where([data-theme="dark"]) .bg-white {
     background-color: var(--background);
   }
@@ -119,7 +162,7 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans);
 }
 
 /*
@@ -146,6 +189,15 @@ body {
     opacity: 0;
   }
 }
+
+/* The scan sheet rising from the plate bar (motion-safe only, see ScanSheet). */
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(*),
   ::view-transition-new(*),
@@ -153,4 +205,9 @@ body {
     animation-duration: 0s !important;
     animation-delay: 0s !important;
   }
+}
+
+/* Big text in Geist sits a touch tighter. */
+.font-serif {
+  letter-spacing: -0.02em;
 }

@@ -2,17 +2,18 @@
 // from Supabase, checks the model cache, and logs which chips a scan showed.
 import "client-only";
 import { createClient } from "@/lib/supabase/client";
-import type { Group } from "./candidates";
-import { decodeEmbedding } from "./codec";
+import { isStationItem, stationItems, type Group } from "./candidates";
+import type { MenuDish } from "@/lib/menu-parse";
+import { decodeEmbedding, encodeEmbedding } from "./codec";
 import { CLIP_MODEL, CLIP_REVISION, MODEL, TUNED_MODEL, VISION_DTYPE } from "./model";
-import type { Meal } from "./names";
+import { normalizeName, type Meal } from "./names";
 import { PROMPT_VERSION } from "./prompts";
 import type { ScanRequest, ScanResponse, Timings } from "./protocol";
-import type { Chip } from "./score";
+import { suggest, type Chip } from "./score";
 
 export type Scanner = {
   load(): Promise<void>;
-  suggest(bitmap: ImageBitmap, groups: Group[], priorMain: number): Promise<{ chips: Chip[]; timings: Timings }>;
+  suggest(bitmap: ImageBitmap, groups: Group[], priorMain: number): Promise<{ chips: Chip[]; crops: Float32Array[]; timings: Timings }>;
   /** Stops the worker (freeing the model's memory) and rejects anything pending. */
   dispose(): void;
 };
@@ -59,7 +60,7 @@ export function createScanner(onProgress: (loaded: number, total: number) => voi
     async suggest(bitmap, groups, priorMain) {
       const response = await send({ type: "suggest", id: nextId++, bitmap, groups, priorMain }, [bitmap]);
       if (response.type !== "suggestions") throw new Error("Unexpected scanner response");
-      return { chips: response.chips, timings: response.timings };
+      return { chips: response.chips, crops: response.crops, timings: response.timings };
     },
     dispose() {
       worker.terminate();
@@ -71,25 +72,30 @@ export function createScanner(onProgress: (loaded: number, total: number) => voi
 
 /**
  * Stored embeddings for these food ids, as unit vectors (missing ids are left
- * out), and which model made them. Uses the JHU fine-tuned ones when they
- * cover every dish the original model does, else the original ones: the two
- * never mix in one scan, since their scores aren't comparable.
+ * out), and which model made them. Without `model`, uses the JHU fine-tuned
+ * ones when they cover every dish the original model does, else the original
+ * ones: the two never mix in one scan, since their scores aren't comparable.
  */
-export async function fetchEmbeddings(ids: number[]) {
-  const { data, error } = await createClient()
+export async function fetchEmbeddings(
+  expected: ReadonlyMap<number, string>,
+  { signal, model: only }: { signal?: AbortSignal; model?: string } = {},
+) {
+  if (!expected.size) return { vectors: new Map<number, Float32Array>(), model: only ?? MODEL };
+  const query = createClient()
     .from("dish_embeddings")
-    .select("nutrislice_food_id, model, embedding, scale")
-    .in("nutrislice_food_id", ids)
-    .in("model", [MODEL, TUNED_MODEL])
+    .select("nutrislice_food_id, name, model, embedding, scale")
+    .in("nutrislice_food_id", [...expected.keys()])
+    .in("model", only ? [only] : [MODEL, TUNED_MODEL])
     .eq("prompt_version", PROMPT_VERSION);
+  const { data, error } = await (signal ? query.abortSignal(signal) : query);
   if (error) throw new Error(error.message);
-  const tunedIds = new Set(data.filter((row) => row.model === TUNED_MODEL).map((row) => row.nutrislice_food_id));
-  const model =
-    tunedIds.size > 0 && data.every((row) => tunedIds.has(row.nutrislice_food_id)) ? TUNED_MODEL : MODEL;
+  const current = data.filter((row) => expected.get(row.nutrislice_food_id) === row.name);
+  const tuned = new Set(current.filter((row) => row.model === TUNED_MODEL).map((row) => row.nutrislice_food_id));
+  const model = only ?? (tuned.size > 0 && current.every((row) => tuned.has(row.nutrislice_food_id)) ? TUNED_MODEL : MODEL);
   const vectors = new Map(
-    data
+    current
       .filter((row) => row.model === model)
-      .map((row) => [row.nutrislice_food_id, decodeEmbedding(row.embedding, row.scale)]),
+      .map((row) => [row.nutrislice_food_id, decodeEmbedding(row.embedding, row.scale)] as const),
   );
   return { vectors, model };
 }
@@ -115,18 +121,114 @@ export function requestPersist() {
   navigator.storage?.persist?.().catch(() => {});
 }
 
-/** Records which chips a scan showed, to compare with the meal logged later. Best effort. */
-export function logScan(hallSlug: string, meal: Meal, chips: Chip[], model: string) {
-  void createClient()
-    .from("plate_scans")
-    .insert({
-      dining_hall_slug: hallSlug,
-      meal,
-      model,
-      prompt_version: PROMPT_VERSION,
-      chips: chips.map(({ kind, ids }) => ({ kind, ids })),
-    })
-    .then(({ error }) => {
-      if (error) console.warn("[plate-scan] couldn't log scan:", error.message);
-    });
+
+type StationStatus = "loading" | "none" | "ready" | "partial" | "empty" | "failed" | "timeout" | "cancelled";
+export type StationResults = { status: StationStatus; items: Record<string, Chip[]> };
+
+export async function setVectorConsent(allow: boolean) {
+  const { data, error } = await createClient().rpc("set_plate_scan_vector_consent", { p_allow: allow });
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/** Exposed results get exactly one snapshot, even when station work is cancelled. */
+export function recordScan(
+  id: string,
+  menu: { hallSlug: string; meal: Meal; date: string; menuTypeSlug: string; model: string },
+  chips: Chip[],
+  crops: Float32Array[],
+  consent: Promise<string | null>,
+) {
+  const supabase = createClient();
+  let saved: Promise<boolean> | undefined;
+  let sequence = 0;
+  const pending: (() => void)[] = [];
+  function item(chip: Chip, station = chip.station) {
+    return { kind: chip.kind, ids: chip.ids, name: normalizeName(chip.label), station: station ?? null };
+  }
+
+  return {
+    event(action: "open" | "add" | "remove", chip: Chip, station?: string) {
+      if (sequence >= 1000) return;
+      const eventId = ++sequence;
+      const send = () => {
+        void saved?.then(async (ok) => {
+          if (!ok) return;
+          const { error } = await supabase.rpc("add_plate_scan_event", {
+            p_scan: id, p_sequence: eventId, p_action: action,
+            p_item: { ...item(chip, station), ids: chip.ids.slice(0, 1) },
+          });
+          if (error) console.warn("[plate-scan] couldn't record interaction", error.message);
+        });
+      };
+      if (saved) send();
+      else pending.push(send);
+    },
+    finalize(results: StationResults) {
+      if (saved) return;
+      saved = Promise.resolve(supabase.from("plate_scans").insert({
+        scan_uuid: id,
+        dining_hall_slug: menu.hallSlug,
+        meal: menu.meal,
+        menu_type_slug: menu.menuTypeSlug,
+        served_on: menu.date,
+        model: menu.model,
+        prompt_version: PROMPT_VERSION,
+        chips: chips.map((chip) => item(chip)),
+        station_results: {
+          status: results.status,
+          items: Object.fromEntries(Object.entries(results.items).map(([station, items]) => [station, items.map((chip) => item(chip, station))])),
+        },
+      })).then(({ error }) => {
+        if (!error || error.code === "23505") return true;
+        console.warn("[plate-scan] couldn't log scan:", error.message);
+        return false;
+      }).catch(() => false);
+      pending.splice(0).forEach((send) => send());
+      void Promise.all([saved, consent]).then(async ([ok, token]) => {
+        if (!ok || !token || crops.length === 0) return;
+        const { error } = await supabase.rpc("save_plate_scan_vector", {
+          p_scan: id, p_token: token,
+          p_vector: {
+            model: CLIP_MODEL, revision: CLIP_REVISION, dtype: VISION_DTYPE,
+            preprocessing: "oriented-long-side-768-gray-square-v1", layout: "full-center-60-v1",
+            codec: "int8-scale-base64-v1", crops: crops.map(encodeEmbedding),
+          },
+        });
+        if (error) console.warn("[plate-scan] couldn't save optional vectors", error.message);
+      }).catch(() => {});
+    },
+  };
+}
+
+/**
+ * Fetch only items at suggested stations, in small batches for the REST URL.
+ * Uses the same embedding model as the scan's first pass.
+ */
+export async function rankStations(
+  dishes: MenuDish[], chips: Chip[], crops: Float32Array[],
+  signal: AbortSignal, model: string,
+): Promise<StationResults> {
+  const stations = new Set(chips.flatMap((chip) => chip.station ? [chip.station] : []));
+  if (!stations.size) return { status: "none", items: {} };
+  const expected = new Map(dishes.filter((dish) => stations.has(dish.station) && isStationItem(dish.name))
+    .map((dish) => [dish.id, dish.name]));
+  const entries = [...expected];
+  const batches: Map<number, string>[] = [];
+  for (let offset = 0; offset < entries.length; offset += 80) batches.push(new Map(entries.slice(offset, offset + 80)));
+  // Recheck the server read policy even for IDs that were visible in the first pass.
+  const reads = await Promise.allSettled(batches.map((batch) => fetchEmbeddings(batch, { signal, model })));
+  const vectors = new Map<number, Float32Array>();
+  let failed = 0;
+  for (const read of reads) {
+    if (read.status === "rejected") failed++;
+    else for (const [id, vector] of read.value.vectors) vectors.set(id, vector);
+  }
+  const items = Object.fromEntries([...stations].map((station) => [
+    station, suggest(stationItems(dishes, station, vectors), crops, { priorMain: 0, top: 6 }),
+  ]));
+  const status = Object.values(items).some((list) => list.length > 0)
+    ? failed || entries.some(([id]) => !vectors.has(id)) ? "partial" : "ready"
+    : failed ? "failed" : "empty";
+  return { status, items };
 }

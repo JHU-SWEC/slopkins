@@ -102,7 +102,7 @@ python scripts/plate-scan/train/train.py --dry-run --force     # trains, prints 
   left out of every later run. Weights trained earlier aren't un-trained, but
   they store no photos. Mention this use in the privacy policy before launch.
 - **Set up once:**
-  - push `supabase/migrations/20261203120000_plate_scan_training.sql`
+  - push `supabase/migrations/20261205120000_plate_scan_training.sql`
     (from `main`, after merge);
   - the workflow uses the same `NEXT_PUBLIC_SUPABASE_URL` variable and
     `SUPABASE_SECRET_KEY` secret as **Embed dishes**.

@@ -1,3 +1,4 @@
+import type { PlateDish } from "./plate-title";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Profile } from "@/features/auth-social/profile/shared";
 import type { Sentiment } from "@/features/ranking/types";
@@ -5,10 +6,7 @@ import type { Sentiment } from "@/features/ranking/types";
 type PersonBasics = Pick<Profile, "id" | "username" | "display_name" | "avatar_url">;
 
 /** One dish in a feed post. */
-export type FeedDish = {
-  id: number;
-  name: string;
-};
+export type FeedDish = PlateDish;
 
 /** The poster's ranking of the whole plate. */
 export type PlateRanking = {
@@ -84,6 +82,18 @@ export async function getUserPosts(supabase: SupabaseClient, userId: string): Pr
     await supabase.rpc("get_posts", { p_author_ids: [userId], p_limit: MAX_POSTS }),
     "get_posts",
   );
+}
+
+/**
+ * One meal by id, for its own page (/post/[id]), as whoever is signed in on
+ * `supabase` sees it. `post` is null if it doesn't exist or was deleted.
+ */
+export async function getPost(
+  supabase: SupabaseClient,
+  mealId: number,
+): Promise<Omit<PostList, "posts"> & { post: FeedPost | null }> {
+  const { posts, ...rest } = toPostList(await supabase.rpc("get_post", { p_meal_id: mealId }), "get_post");
+  return { post: posts[0] ?? null, ...rest };
 }
 
 // The functions return { viewer, posts } already shaped like PostList.

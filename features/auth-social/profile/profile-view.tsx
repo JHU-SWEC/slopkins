@@ -2,9 +2,9 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Eatmap } from "@/features/ranking/components/eatmap";
 import { RankingsList } from "@/features/ranking/components/rankings-list";
-import Favorites from "@/features/ranking/components/Favorites";
 import WantToTry from "@/features/ranking/components/WantToTry";
 import { todayISO } from "@/lib/dates";
+import { button } from "@/lib/ui";
 import { ProfileTabs } from "./profile-tabs";
 import { ProfilePosts } from "./profile-posts";
 import { FollowButton } from "../social/follow-button";
@@ -46,7 +46,7 @@ export function ProfileView({
   return (
     // On phones the ?, settings, and bell buttons float at the top right
     // (top-3, 36px tall, so they end 48px down). Main's py-8 starts the page at
-    // 32px; pt-6 pushes it to 56px so edit and share sit just below them.
+    // 32px; pt-6 pushes it to 56px so the header starts just below them.
     // Laptops have no floating buttons (they're in the sidebar).
     <div className="pt-6 text-heritage-blue md:pt-0 dark:text-white">
       {/* New accounts start with a placeholder username; nudge them to pick a real one. */}
@@ -66,79 +66,85 @@ export function ProfileView({
         </Link>
       )}
 
-      {/* ---------- 1. Header: photo | name, username, stats; then tags, bio, Follow ---------- */}
-      <section className="relative pt-2">
-        {/* Top right: the pencil (your profile) or Follow (anyone else's), then share. */}
-        <div data-tour="profile-actions" className="absolute right-0 top-0 flex items-center gap-1">
-          {isOwner ? (
-            <Link href="/profile/edit" aria-label="Edit profile" title="Edit profile" className="grid h-10 w-10 cursor-pointer place-items-center rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-gray-900">
-              {/* Pencil */}
-              <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z" />
-                <path d="m15 5 4 4" />
-              </svg>
-            </Link>
-          ) : (
-            <FollowButton
-              targetId={profile.id}
-              username={profile.username}
-              following={viewer.iFollow}
-              followsMe={viewer.followsMe}
-              signedIn={viewer.signedIn}
-              size="compact"
-            />
-          )}
-          <ShareButton username={profile.username} className="grid h-10 w-10 cursor-pointer place-items-center rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-gray-900" />
+      {/* ---------- 1. Header ----------
+          Phones (like Instagram's app):    Laptops (like Instagram and X on the web):
+            photo  name                        photo  name ............ [Edit] [Share]
+                   @username                          @username
+            bio                                       48 plates  212 followers  …
+            48 plates  212 followers  …               bio
+            [ Edit profile ] [ Share ]
+          One set of elements, placed by grid areas, so nothing renders twice.
+          Margins rather than row gaps, so a missing bio leaves no hole. */}
+      <section
+        className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 pt-2 [grid-template-areas:'photo_name'_'bio_bio'_'stats_stats'_'actions_actions'] md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-start md:gap-x-8 md:[grid-template-areas:'photo_name_actions'_'photo_stats_stats'_'photo_bio_bio']"
+      >
+        <div className="rounded-full ring-1 ring-gray-200 [grid-area:photo]">
+          <Avatar
+            src={avatarSrc(profile.avatar_url)}
+            name={name}
+            size={128}
+            eager
+            className="size-20 text-[2rem] md:size-32 md:text-[3.25rem]"
+          />
         </div>
 
-        {/* Photo on the left; name, username, and stats on the right. */}
-        <div className="flex items-center gap-4 sm:gap-6">
-          <div className="shrink-0 rounded-full ring-1 ring-gray-200">
-            <Avatar src={avatarSrc(profile.avatar_url)} name={name} size={80} eager />
-          </div>
-          <div className="min-w-0 flex-1">
-            {/* pr keeps a long name from running under the buttons on the right. */}
-            <div className={isOwner ? "pr-20" : "pr-36"}>
-              {/* Long names wrap to a second line instead of cutting off. */}
-              <h1 className="line-clamp-2 break-words text-xl font-bold leading-tight tracking-tight text-gray-900">{name}</h1>
-              <p className="flex flex-wrap items-center gap-2 text-sm text-gray-500">
-                {profile.display_name && <span className="truncate">@{profile.username}</span>}
-                {/* Only once you follow back: until then the button says "Follow back". */}
-                {!isOwner && viewer.followsMe && viewer.iFollow && (
-                  <span className="rounded-md bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-600">
-                    Follows you
-                  </span>
-                )}
-              </p>
-            </div>
-
-            {/* Stats, like the counts on an Instagram profile. */}
-            <div aria-label="Stats" className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-              <Stat
-                value={data.followers}
-                label={data.followers === 1 ? "follower" : "followers"}
-                href={`/u/${profile.username}/followers`}
-              />
-              <Stat value={data.following} label="following" href={`/u/${profile.username}/following`} />
-              {/* "#3 rank". Hidden until they've ranked a dish. */}
-              {data.rank && <Stat value={`#${data.rank.position}`} label="rank" />}
-            </div>
-          </div>
+        <div className="min-w-0 [grid-area:name] md:pt-1">
+          {/* Long names wrap to a second line instead of cutting off. */}
+          <h1 className="line-clamp-2 break-words font-serif text-[1.75rem] font-normal leading-none text-foreground md:text-[2rem]">{name}</h1>
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500">
+            {/* "@maya · Junior · Computer Science". The name above is the username when there's no display name. */}
+            {(profile.display_name || profile.grade || profile.major) && (
+              <span className="truncate">
+                {[profile.display_name && `@${profile.username}`, profile.grade, profile.major].filter(Boolean).join(" · ")}
+              </span>
+            )}
+            {/* Only once you follow back: until then the button says "Follow back". */}
+            {!isOwner && viewer.followsMe && viewer.iFollow && (
+              <span className="rounded-md bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-600">
+                Follows you
+              </span>
+            )}
+          </p>
         </div>
-
-        {(profile.grade || profile.major) && (
-          <div className="mt-4 flex flex-wrap gap-2 text-sm">
-            {profile.grade && <span className="rounded-full bg-gray-100 px-3 py-1 text-gray-700">{profile.grade}</span>}
-            {profile.major && <span className="rounded-full bg-gray-100 px-3 py-1 text-gray-700">{profile.major}</span>}
-          </div>
-        )}
 
         {/* Only if they've written one. */}
-        {profile.bio && <p className="mt-4 whitespace-pre-line text-sm text-gray-700">{profile.bio}</p>}
+        {profile.bio && <p className="mt-4 whitespace-pre-line text-sm text-gray-700 [grid-area:bio] md:mt-3">{profile.bio}</p>}
 
+        {/* Stats, like the counts on an Instagram profile. */}
+        <div aria-label="Stats" className="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-sm [grid-area:stats] md:mt-3">
+          <Stat value={data.plates} label={data.plates === 1 ? "plate" : "plates"} />
+          <Stat
+            value={data.followers}
+            label={data.followers === 1 ? "follower" : "followers"}
+            href={`/u/${profile.username}/followers`}
+          />
+          <Stat value={data.following} label="following" href={`/u/${profile.username}/following`} />
+        </div>
+
+        {/* Edit profile (yours) or Follow (anyone else's), then Share. Two equal
+            halves on phones; sized to their labels beside the name on laptops. */}
+        <div data-tour="profile-actions" className="mt-4 flex gap-3 [grid-area:actions] md:mt-0 md:gap-2 md:pt-1 [&>*]:flex-1 md:[&>*]:flex-none">
+          {isOwner ? (
+            <Link href="/profile/edit" className={button("secondary", { size: "sm" })}>
+              Edit profile
+            </Link>
+          ) : (
+            <div className="md:min-w-28">
+              <FollowButton
+                targetId={profile.id}
+                username={profile.username}
+                following={viewer.iFollow}
+                followsMe={viewer.followsMe}
+                signedIn={viewer.signedIn}
+                size="block"
+              />
+            </div>
+          )}
+          <ShareButton username={profile.username} className={`w-full cursor-pointer ${button("secondary", { size: "sm" })}`} />
+        </div>
       </section>
 
-      {/* ---------- 2. Tabs: Activity (posts by date), Rankings (your list, best first), Want to Try, Favorites (yours only) ---------- */}
+      {/* ---------- 2. Tabs: Activity (posts by date), Rankings (your list, best first), Want to Try ---------- */}
       <Suspense fallback={<TabsSkeleton />}>
         <ProfileTabsSection tabs={tabs} isOwner={isOwner} signedIn={isOwner || viewer.signedIn} />
       </Suspense>
@@ -155,7 +161,7 @@ async function ProfileTabsSection({
   isOwner: boolean;
   signedIn: boolean;
 }) {
-  const { posts, rankedPlates, wantToTry, savedPlates, favorites } = await tabs;
+  const { posts, rankedPlates, wantToTry, savedPlates } = await tabs;
   return (
     <ProfileTabs
       tabs={[
@@ -181,10 +187,6 @@ async function ProfileTabsSection({
           label: "Want to Try",
           panel: <WantToTry items={wantToTry} plates={savedPlates} isOwner={isOwner} />,
         },
-        // Private: only on your own profile.
-        ...(isOwner && favorites
-          ? [{ id: "favorites", label: "Favorites", panel: <Favorites favorites={favorites} /> }]
-          : []),
       ]}
     />
   );

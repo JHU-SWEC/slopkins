@@ -14,7 +14,7 @@ import { PAGE_TITLE } from "@/lib/ui";
 
 export const metadata: Metadata = { title: "Edit profile · Slopkins" };
 
-// /profile/edit — change your photo, name, username, grade, major, and bio.
+// /profile/edit — change your photo, name, username, major, and bio.
 export default function EditProfilePage() {
   return (
     <>
@@ -66,12 +66,11 @@ async function EditProfile() {
       // Next.js keeps this page alive when you leave it, and a saved form
       // resets its boxes to their starting values. Keying on what's saved
       // rebuilds the form whenever the profile changed, so it always opens
-      // with your latest bio, name, grade, and so on.
+      // with your latest bio, name, major, and so on.
       key={JSON.stringify([
         profile.username,
         profile.display_name,
         profile.avatar_url,
-        profile.grade,
         profile.major,
         profile.bio,
       ])}

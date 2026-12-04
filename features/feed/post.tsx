@@ -3,10 +3,11 @@ import Link from "next/link";
 import { Avatar } from "@/features/auth-social/profile/avatar";
 import { avatarSrc, shownName } from "@/features/auth-social/profile/shared";
 import { timeAgo } from "@/features/auth-social/activity/shared";
-import { ScoreCircle } from "@/features/ranking/components/score-circle";
+import { SerifScore } from "@/features/ranking/components/serif-score";
 import { mealPhotoSrc } from "@/features/ranking/photo";
 import { LikeButton } from "./like-button";
 import { PostComments } from "./post-comments";
+import { plateTitle } from "./plate-title";
 import { PostMenu } from "./post-menu";
 import type { FeedComment, FeedPost } from "./queries";
 import { SaveCount, SavePlateButton } from "./save-plate-button";
@@ -43,13 +44,13 @@ export function Post({
   const profileHref = `/u/${post.person.username}`;
 
   return (
-    <li className="rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_4px_16px_rgb(0_0_0/0.06)] dark:ring-1 dark:ring-white/10">
+    <li className="border-b border-gray-200 py-6 first:pt-2">
       <div className="flex items-center gap-3">
         <Link href={profileHref} className="shrink-0">
           <Avatar src={avatarSrc(post.person.avatar_url)} name={name} size={40} />
         </Link>
         <div className="min-w-0 flex-1">
-          <Link href={profileHref} className="font-semibold hover:underline">
+          <Link href={profileHref} className="font-medium hover:underline">
             {name}
           </Link>
           <p className="text-sm text-gray-500">
@@ -65,30 +66,60 @@ export function Post({
             <time dateTime={post.at}>{timeAgo(post.at, now)}</time>
           </p>
         </div>
-        {/* The plate's score: a light gray circle with the number in its
-            sentiment color, in the same spot on every post. Your own unranked plate gets a nudge to rank it instead. */}
+        {/* The plate's score in its verdict color, in the same spot on every post.
+            Your own unranked plate gets a nudge to rank it instead. */}
         {post.ranking ? (
-          <ScoreCircle score={post.ranking.score} sentiment={post.ranking.sentiment} size="sm" look="ring" />
+          <SerifScore score={post.ranking.score} sentiment={post.ranking.sentiment} />
         ) : (
           mine && (
             <Link
               href={`/rank?meal=${post.id}`}
-              className="grid size-11 shrink-0 place-items-center rounded-full border-2 border-dashed border-brand/40 text-xs font-semibold text-brand transition hover:border-brand hover:bg-brand/5"
+              className="shrink-0 text-sm text-foreground underline decoration-gray-300 underline-offset-4 hover:decoration-foreground"
             >
-              Rank
+              Rank it
             </Link>
           )
         )}
       </div>
 
+      {/* What was on the plate, as one line: a short generated title. */}
+      {post.dishes.length > 0 && (
+        <div className="mt-4">
+          <p className="break-words font-serif text-[1.2rem] leading-[1.12] text-pretty">
+            {plateTitle(post.dishes, post.meal)}
+          </p>
+          <details className="group mt-2 text-sm">
+            <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-gray-500 transition hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground [&::-webkit-details-marker]:hidden">
+              All Items
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 16 16"
+                fill="none"
+                className="size-3.5 transition-transform group-open:rotate-180"
+              >
+                <path d="m3.5 6 4.5 4 4.5-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </summary>
+            <ul className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-gray-600">
+              {post.dishes.map((dish) => (
+                <li key={dish.id} className="after:ml-2 after:text-gray-400 after:content-['·'] last:after:content-none">
+                  {dish.name}
+                </li>
+              ))}
+            </ul>
+          </details>
+        </div>
+      )}
+
       {post.photoPath && (
-        // Every photo shows as the same 200×200 square, cropped to fit.
-        <div className="relative mt-3 size-[200px] overflow-hidden rounded-xl bg-gray-100">
+        // Every photo shows in the same square frame, cropped to fit: upright
+        // and sideways phone photos both keep the plate in the middle.
+        <div className="relative mt-4 aspect-square w-full max-w-sm overflow-hidden rounded-[14px] bg-gray-100">
           <Image
             src={mealPhotoSrc(post.photoPath)}
             alt={`${name}'s meal${post.hall ? ` at ${post.hall.name}` : ""}`}
             fill
-            sizes="200px"
+            sizes="(max-width: 640px) 100vw, 384px"
             className="object-cover"
           />
         </div>
@@ -96,20 +127,7 @@ export function Post({
 
       {/* What they thought, under the photo. Editable from your ⋯ menu. */}
       {post.caption && (
-        <p className="mt-3 whitespace-pre-line text-sm text-gray-800">
-          <span className="font-semibold text-gray-900">Notes:</span> {post.caption}
-        </p>
-      )}
-
-      {/* What was on the plate. */}
-      {post.dishes.length > 0 && (
-        <ul className="mt-3 flex flex-wrap gap-2">
-          {post.dishes.map((dish) => (
-            <li key={dish.id} className="rounded-full bg-gray-100 px-3 py-1 text-sm text-gray-700">
-              {dish.name}
-            </li>
-          ))}
-        </ul>
+        <p className="mt-3 whitespace-pre-line text-[15px] leading-relaxed text-gray-600">{post.caption}</p>
       )}
 
       {/* Like, comment (and your ⋯ menu) on the left; the bookmark on the right. */}
@@ -125,9 +143,9 @@ export function Post({
           save={rowEnd}
         />
       ) : (
-        <div className="mt-2 flex items-center">
+        <div className="mt-2 flex items-center gap-6">
           <LikeButton mealId={post.id} liked={post.likedByMe} likes={post.likes} />
-          {menu}
+          {menu && <div className="-mx-3">{menu}</div>}
           {rowEnd}
         </div>
       )}

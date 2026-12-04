@@ -10,8 +10,7 @@ import {
 } from "@/features/auth-social/activity/new-count";
 
 // The bell: opens Activity (new followers, likes, comments). On phones it sits
-// in the top right with the tutorial and theme buttons, and matches their
-// look. On laptops it's a sidebar tab instead, so this hides.
+// in the top right next to the settings menu, and matches its look. On laptops it's a sidebar tab instead, so this hides.
 export function NotificationsButton() {
   const pathname = usePathname();
   return <NotificationsLink active={pathname.startsWith("/activity")} />;
@@ -26,8 +25,8 @@ export function NotificationsLink({ active = false }: { active?: boolean }) {
       data-tour="tab-activity"
       aria-label={notificationsLabel(count)}
       aria-current={active ? "page" : undefined}
-      className={`group fixed right-[100px] top-3 z-50 grid h-9 w-9 place-items-center rounded-full border border-gray-200 bg-white shadow-sm transition hover:bg-gray-100 md:hidden ${
-        active ? "text-heritage-blue dark:text-white" : "text-gray-600"
+      className={`group fixed right-14 top-3 z-50 grid h-9 w-9 place-items-center rounded-full bg-background transition hover:bg-gray-100 md:hidden ${
+        active ? "text-heritage-blue dark:text-white" : "text-gray-700"
       }`}
     >
       <svg

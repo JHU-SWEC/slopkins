@@ -10,7 +10,8 @@ export type ProfileData = {
   profile: Profile;
   followers: number;
   following: number;
-  rank: { position: number } | null;
+  /** How many plates they have ranked. */
+  plates: number;
 };
 
 // Columns from the team's initial schema: always there.

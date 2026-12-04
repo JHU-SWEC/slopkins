@@ -1,8 +1,10 @@
+import Image from "next/image";
 import Link from "next/link";
+import { mealPhotoSrc } from "@/features/ranking/photo";
 import { Avatar } from "../profile/avatar";
 import { avatarSrc, shownName } from "../profile/shared";
 import { FollowButton } from "../social/follow-button";
-import type { ActivityItem, FavoriteOnMenuItem } from "./queries";
+import type { ActivityItem, FavoriteOnMenuItem, PostRef } from "./queries";
 import { timeAgo } from "./shared";
 
 // Two groups: New (since your last visit) and Earlier (everything else).
@@ -47,19 +49,32 @@ function Row({ item, highlighted, now }: { item: ActivityItem; highlighted: bool
   if (item.kind === "favorite") return <FavoriteRow item={item} highlighted={highlighted} now={now} />;
   const name = shownName(item.person);
   const profileHref = `/u/${item.person.username}`;
+  const post = item.kind === "follow" ? null : item.post;
 
   return (
-    <li className={`${ROW} ${highlighted ? HIGHLIGHT : ""}`}>
-      <Link href={profileHref} className="shrink-0">
+    <li
+      className={`${ROW} relative ${
+        highlighted ? HIGHLIGHT : post ? "transition hover:bg-gray-50 dark:hover:bg-white/5" : ""
+      }`}
+    >
+      {/* A row about one of your posts opens it wherever you tap, like
+          Instagram. The link covers the whole row; the people links sit
+          above it (relative), so tapping a name still opens their profile. */}
+      {post && (
+        <Link
+          href={`/post/${post.id}`}
+          aria-label={`Open your ${post.meal ?? "meal"}${post.hall ? ` at ${post.hall.name}` : ""}`}
+          className="absolute inset-0 rounded-2xl"
+        />
+      )}
+
+      <Link href={profileHref} className="relative shrink-0">
         <Avatar src={avatarSrc(item.person.avatar_url)} name={name} size={44} />
       </Link>
 
       <div className="min-w-0 flex-1 text-sm leading-snug">
         <p>
-          <Link href={profileHref} className="font-semibold hover:underline">
-            {name}
-          </Link>{" "}
-          <Sentence item={item} />{" "}
+          <People item={item} /> <Sentence item={item} />{" "}
           <time dateTime={item.at} className="whitespace-nowrap text-gray-400">
             {timeAgo(item.at, now)}
           </time>
@@ -76,7 +91,43 @@ function Row({ item, highlighted, now }: { item: ActivityItem; highlighted: bool
           className="shrink-0"
         />
       )}
+
+      {post?.photoPath && (
+        <div className="relative size-11 shrink-0 overflow-hidden rounded-lg bg-gray-100">
+          <Image src={mealPhotoSrc(post.photoPath)} alt="" fill sizes="44px" className="object-cover" />
+        </div>
+      )}
     </li>
+  );
+}
+
+/** "Sam", or for likes "Sam and Alex" / "Sam, Alex and 3 others", newest first. */
+function People({ item }: { item: Exclude<ActivityItem, FavoriteOnMenuItem> }) {
+  const others = item.kind === "like" ? item.others : [];
+  const rest = others.length - 1;
+  return (
+    <>
+      <PersonLink person={item.person} />
+      {others.length === 1 && (
+        <>
+          {" "}
+          and <PersonLink person={others[0]} />
+        </>
+      )}
+      {others.length > 1 && (
+        <>
+          , <PersonLink person={others[0]} /> and {rest} other{rest === 1 ? "" : "s"}
+        </>
+      )}
+    </>
+  );
+}
+
+function PersonLink({ person }: { person: Extract<ActivityItem, { kind: "like" }>["person"] }) {
+  return (
+    <Link href={`/u/${person.username}`} className="relative font-semibold hover:underline">
+      {shownName(person)}
+    </Link>
   );
 }
 
@@ -120,50 +171,35 @@ function Sentence({ item }: { item: Exclude<ActivityItem, FavoriteOnMenuItem> })
       return (
         <>
           commented: <span className="italic text-gray-500 dark:text-white/60">{item.body}</span> on your{" "}
-          {item.meal ?? "meal"}
-          {item.hall && (
-            <>
-              {" "}
-              at{" "}
-              <Link href={`/dining/${item.hall.slug}`} className="font-semibold hover:underline">
-                {item.hall.name}
-              </Link>
-            </>
-          )}
-          .
+          <PostName post={item.post} />.
         </>
       );
     case "like":
       return (
         <>
-          liked your {item.meal ?? "meal"}
-          {item.hall && (
-            <>
-              {" "}
-              at{" "}
-              <Link href={`/dining/${item.hall.slug}`} className="font-semibold hover:underline">
-                {item.hall.name}
-              </Link>
-            </>
-          )}
-          .
+          liked your <PostName post={item.post} />.
         </>
       );
     case "save":
       return (
         <>
-          bookmarked your {item.meal ?? "meal"}
-          {item.hall && (
-            <>
-              {" "}
-              at{" "}
-              <Link href={`/dining/${item.hall.slug}`} className="font-semibold hover:underline">
-                {item.hall.name}
-              </Link>
-            </>
-          )}
-          .
+          bookmarked your <PostName post={item.post} />.
         </>
       );
   }
+}
+
+/** "lunch at FFC". Plain text: the whole row already opens the post. */
+function PostName({ post }: { post: PostRef }) {
+  return (
+    <>
+      {post.meal ?? "meal"}
+      {post.hall && (
+        <>
+          {" "}
+          at <span className="font-semibold">{post.hall.name}</span>
+        </>
+      )}
+    </>
+  );
 }

@@ -25,11 +25,22 @@ export function FollowButton({
   signedIn: boolean;
   /** "dark" = on the blue profile header. */
   tone?: "light" | "dark";
-  /** "compact" = a small, softly rounded button (like Instagram's) for the top right of a profile. */
-  size?: "regular" | "compact";
+  /** "block" = a full-width pill, for the button row under a profile's stats. */
+  size?: "regular" | "block";
   className?: string;
 }) {
-  const [shown, setShown] = useOptimistic(following);
+  // What the server last confirmed. Kept here rather than read straight from
+  // `following`, because some parents never re-render after the write (the
+  // notifications panel loads with fetch, so refresh() doesn't reach it), and
+  // the optimistic value would snap back to the stale prop.
+  const [confirmed, setConfirmed] = useState(following);
+  // A new prop from the server (e.g. after refresh()) still wins.
+  const [prevFollowing, setPrevFollowing] = useState(following);
+  if (following !== prevFollowing) {
+    setPrevFollowing(following);
+    setConfirmed(following);
+  }
+  const [shown, setShown] = useOptimistic(confirmed);
   const [, startTransition] = useTransition();
   const [error, setError] = useState("");
 
@@ -41,7 +52,10 @@ export function FollowButton({
     tone === "dark"
       ? "border border-white/40 text-white hover:bg-white/10"
       : "border border-gray-300 bg-white text-heritage-blue hover:bg-gray-50 dark:border-white/30 dark:bg-transparent dark:text-white dark:hover:bg-white/10";
-  const shape = size === "compact" ? "inline-flex h-9 items-center rounded-xl px-4" : "rounded-xl px-4 py-2";
+  const shape =
+    size === "block"
+      ? "flex h-10 w-full items-center justify-center rounded-full px-4"
+      : "rounded-xl px-4 py-2";
   const base = `group ${shape} text-sm font-semibold whitespace-nowrap transition ${className}`;
 
   // Signed-out visitors get sent to log in first.
@@ -59,12 +73,15 @@ export function FollowButton({
     startTransition(async () => {
       setShown(next);
       const result = await setFollowing(targetId, next);
-      if (result.error) setError(result.error);
+      startTransition(() => {
+        if (result.error) setError(result.error);
+        else setConfirmed(next);
+      });
     });
   }
 
   return (
-    <span className="inline-flex flex-col items-end">
+    <span className={`inline-flex flex-col items-end ${size === "block" ? "w-full" : ""}`}>
       <button
         type="button"
         onClick={toggle}

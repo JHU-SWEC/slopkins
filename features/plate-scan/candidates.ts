@@ -28,6 +28,18 @@ export type Member = Candidate & { vector: Float32Array };
 /** Lookalike candidates; a station is always a group of one. */
 export type Group = Member[];
 
+/** Filter before grouping, since looking up an ID alone loses conflicting names. */
+export function unambiguousDishes(dishes: MenuDish[], observedConflicts: readonly number[]) {
+  const blocked = new Set(observedConflicts);
+  const names = new Map<number, string>();
+  for (const dish of dishes) {
+    const previous = names.get(dish.id);
+    if (previous !== undefined && previous !== dish.name) blocked.add(dish.id);
+    names.set(dish.id, dish.name);
+  }
+  return dishes.filter((dish) => !blocked.has(dish.id));
+}
+
 /** Dish candidates only (no stations, no vectors). Empty means Scan plate is hidden. */
 export function dishCandidates(dishes: MenuDish[], meal: Meal): DishCandidate[] {
   const byKey = new Map<string, DishCandidate>();
@@ -63,6 +75,32 @@ export function stationCandidates(dishes: MenuDish[], meal: Meal): StationCandid
       });
   }
   return [...byStation.values()];
+}
+
+/** Keep visible station ingredients that the top-level condiment rule excludes. */
+export function isStationItem(name: string) {
+  return !/\b(dressing|sauce|syrup|ketchup|mayonnaise|mustard)\b/i.test(name);
+}
+
+export function stationItems(dishes: MenuDish[], station: string, embeddings: ReadonlyMap<number, Float32Array>): Group[] {
+  const candidates = new Map<string, DishCandidate>();
+  for (const dish of dishes) {
+    if (dish.station !== station || !isStationItem(dish.name)) continue;
+    const key = normalizeName(dish.name);
+    const existing = candidates.get(key);
+    if (!existing) {
+      candidates.set(key, { kind: "dish", key, label: dish.name, ids: [dish.id], isMain: false });
+    } else if (!existing.ids.includes(dish.id)) {
+      existing.ids.push(dish.id);
+    }
+  }
+
+  const groups: Group[] = [];
+  for (const candidate of candidates.values()) {
+    const id = candidate.ids.find((id) => embeddings.has(id));
+    if (id !== undefined) groups.push([{ ...candidate, vector: embeddings.get(id)! }]);
+  }
+  return groups;
 }
 
 export type BuildOptions = { groupCos: number };

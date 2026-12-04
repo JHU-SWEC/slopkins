@@ -4,7 +4,7 @@ import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import {
   getBasicProfile,
   getProfileData,
-  getProfileRank,
+  getPlateCount,
   getProfileTabsData,
 } from "@/features/auth-social/profile/queries";
 import { getRelationships } from "@/features/auth-social/social/queries";
@@ -63,16 +63,16 @@ async function UserProfile({ username }: { username: string }) {
   const viewerId = user?.id ?? null;
   const isOwner = data.profile.id === viewerId;
   // Start everything under the header now; it streams in on its own.
-  const tabs = getProfileTabsData(supabase, data.profile.id, { isOwner });
-  // The header still needs their rank and whether you follow each other.
-  const [rank, { iFollow, followsMe }] = await Promise.all([
-    getProfileRank(supabase, data.profile.id),
+  const tabs = getProfileTabsData(supabase, data.profile.id);
+  // The header still needs their plate count and whether you follow each other.
+  const [plates, { iFollow, followsMe }] = await Promise.all([
+    getPlateCount(supabase, data.profile.id),
     getRelationships(supabase, viewerId, [data.profile.id]),
   ]);
 
   return (
     <ProfileView
-      data={{ ...data, rank }}
+      data={{ ...data, plates }}
       tabs={tabs}
       isOwner={isOwner}
       viewer={{

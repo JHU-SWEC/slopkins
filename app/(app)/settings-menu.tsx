@@ -6,9 +6,10 @@ import { logOut } from "@/features/auth-social/actions";
 import { createClient } from "@/lib/supabase/client";
 import { toggleTheme } from "@/app/theme-toggle";
 import { toggleRarityScores } from "@/features/ranking/rarity";
+import { startTour } from "@/features/tour/Tour";
 
-// Gear outline.
-export function GearIcon({ className = "h-5 w-5" }: { className?: string }) {
+// Three lines (like Instagram's settings button).
+export function MenuIcon({ className = "h-5 w-5" }: { className?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -20,15 +21,14 @@ export function GearIcon({ className = "h-5 w-5" }: { className?: string }) {
       aria-hidden="true"
       className={`shrink-0 ${className}`}
     >
-      <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
-      <circle cx="12" cy="12" r="3" />
+      <path d="M4 6h16M4 12h16M4 18h16" />
     </svg>
   );
 }
 
 // Signed in? The layout is shared by signed-out pages too, so ask the browser
 // client (it reads the session cookie) and keep up with logins and logouts.
-// Null until it knows. Also used by the macro toggle.
+// Null until it knows.
 export function useSignedIn() {
   const [signedIn, setSignedIn] = useState<boolean | null>(null);
   useEffect(() => {
@@ -44,8 +44,9 @@ const ITEM =
   "flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition hover:bg-gray-100";
 
 /**
- * Settings: a gear that opens a small menu with dark mode, loot rarity scores and log out.
- * `children` is what's inside the gear button; `menuClassName` places the menu.
+ * More: three lines that open a small menu with the tutorial (phones only: laptops have
+ * it in the sidebar), dark mode, loot rarity scores and log out.
+ * `children` is what's inside the button; `menuClassName` places the menu.
  */
 export function SettingsMenu({
   className,
@@ -84,7 +85,7 @@ export function SettingsMenu({
       <button
         type="button"
         onClick={() => setOpen((was) => !was)}
-        aria-label="Settings"
+        aria-label="More"
         aria-expanded={open}
         aria-haspopup="menu"
         className={buttonClassName}
@@ -95,9 +96,20 @@ export function SettingsMenu({
       {open && (
         <div
           role="menu"
-          aria-label="Settings"
+          aria-label="More"
           className={`z-50 w-52 rounded-2xl border border-gray-200 bg-white p-1.5 text-gray-900 shadow-xl dark:bg-gray-100 ${menuClassName}`}
         >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              startTour();
+            }}
+            className={`${ITEM} text-gray-700 md:hidden`}
+          >
+            Tutorial
+          </button>
           {/* Stays open, so you can see the change and flip back. */}
           <button type="button" role="menuitem" onClick={toggleTheme} className={`${ITEM} text-gray-700`}>
             <span className="dark:hidden">Dark Mode</span>

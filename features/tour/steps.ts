@@ -16,14 +16,14 @@ const COMMON_STEPS: TourStep[] = [
     route: "/feed",
     target: "tabs",
     title: "Welcome to Slopkins",
-    body: "Rank the food at JHU's dining halls and see what your friends are eating. The house is your Feed, the magnifying glass finds people, the plus is Log (pick your hall and log a meal), and the person is you. The bell shows your notifications.",
+    body: "Rank the food at JHU's dining halls and see what your friends are eating. The house is your Feed, the magnifying glass finds people, the fork and knife is Menus (today's menus, where you log a meal), and the person is you. The bell shows your notifications.",
   },
   {
     // Ranking happens here, right after logging, so it's explained here too.
     route: `/dining/${halls[0].slug}`,
     target: "menu-list",
     title: "Log and rank what you ate",
-    body: "Tap Log, pick your hall, and check off your dishes. Tap Review meal, then Log & rank: say if you liked your plate and answer a few “which plate was better?” questions.",
+    body: "The best-rated dishes are at the top. Tap what you had (or tap the camera to scan your plate), then the arrow: say how it was and answer a few “which plate was better?” questions.",
   },
 ];
 
@@ -32,11 +32,11 @@ const FAVORITE_STEP: TourStep = {
   route: `/dining/${halls[0].slug}`,
   target: "favorite-dish",
   title: "Favorite your go-tos",
-  body: "Tap the heart next to a dish to favorite it. When it's on a hall's menu, you'll get a notification under the bell that day.",
+  body: "Tap ••• next to a dish to favorite it or save it to try. When a favorite is on a hall's menu, you'll get a notification under the bell that day.",
 };
 
-// The laptop sidebar and the phone's top corner both have the ? button.
-const REPLAY = "Tap ? to see this tour again.";
+// Laptops: a Tutorial row in the sidebar. Phones: Tutorial in the ☰ menu.
+const REPLAY = "Tap Tutorial (in the ☰ menu on phones) to see this tour again.";
 
 // /profile sends signed-out people to /login, outside the app, so they get a
 // pointer to the Profile tab instead of a visit.
@@ -45,13 +45,13 @@ const SIGNED_IN_STEPS: TourStep[] = [
     route: "/profile",
     target: "profile-tabs",
     title: "Your lists",
-    body: "Your profile keeps everything you rank. Activity shows every meal you've logged, Rankings lists your plates best first, Want to Try holds dishes and plates you've bookmarked, and Favorites shows your hearted dishes and where they're served today.",
+    body: "Your profile keeps everything you rank. Activity shows every meal you've logged, Rankings lists your plates best first, and Want to Try holds dishes and plates you've bookmarked.",
   },
   {
     route: "/profile",
     target: "profile-actions",
     title: "Make it yours",
-    body: `The pencil edits your photo, name, and bio. The share icon sends a link to your profile. ${REPLAY}`,
+    body: `Edit profile changes your photo, name, and bio. Share sends a link to your profile. ${REPLAY}`,
   },
 ];
 

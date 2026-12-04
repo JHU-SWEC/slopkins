@@ -14,7 +14,6 @@ same environment variables as the other jobs.
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
 from pathlib import Path
 
 import torch
@@ -23,7 +22,7 @@ from clip_jhu import DATA, MissingSchema, Supabase, encode_dishes, encode_int8, 
 
 
 def embed(sb: Supabase, config: dict, model, tokenizer, since: str, everything: bool = False) -> int:
-    """Upserts tuned embeddings for every dish that needs one. Returns how many."""
+    """Writes tuned embeddings for every dish that needs one. Returns how many were stored."""
     version = config["promptVersion"]
     base = sb.select(
         "dish_embeddings",
@@ -49,27 +48,23 @@ def embed(sb: Supabase, config: dict, model, tokenizer, since: str, everything: 
     if not todo:
         return 0
 
-    now = datetime.now(timezone.utc).isoformat()
-    rows = []
+    written = 0
     for i in range(0, len(todo), 512):
         chunk = todo[i : i + 512]
         with torch.no_grad():
             vectors = encode_dishes(model, tokenizer, [r["name"] for r in chunk], config["templates"]).cpu().numpy()
+        rows = []
         for row, vector in zip(chunk, vectors):
             embedding, scale = encode_int8(vector)
-            rows.append(
-                {
-                    "nutrislice_food_id": row["nutrislice_food_id"],
-                    "model": config["tunedModel"],
-                    "prompt_version": version,
-                    "name": row["name"],
-                    "embedding": embedding,
-                    "scale": scale,
-                    "updated_at": now,
-                }
+            rows.append({"food_id": row["nutrislice_food_id"], "name": row["name"], "embedding": embedding, "scale": scale})
+        # dish_embeddings takes no direct writes; this RPC checks each row
+        # against the original model's (same food id and name).
+        for j in range(0, len(rows), 200):
+            written += sb.rpc(
+                "write_tuned_dish_embeddings",
+                {"p_model": config["tunedModel"], "p_prompt_version": version, "p_rows": rows[j : j + 200]},
             )
-    sb.insert("dish_embeddings", rows, on_conflict="nutrislice_food_id,model,prompt_version")
-    return len(rows)
+    return written
 
 
 def main() -> None:

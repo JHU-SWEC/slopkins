@@ -14,7 +14,7 @@ export default function FeedPage() {
   return (
     <>
       {/* Phones: the home screen opens with the logo and then the posts, like
-          Instagram. The logo shares a row with the floating bell, ? and
+          Instagram. The logo shares a row with the floating bell and
           settings buttons (top-3, 36px tall, centered 30px down): 40px tall
           and pulled up from main's 32px top padding to start at 10px, so its
           center lines up with theirs. Laptops have the logo at the top of the
@@ -61,7 +61,7 @@ async function Feed() {
 
   return (
     <section className="mt-4 md:mt-6" aria-label="Posts">
-      <ul className="space-y-4">
+      <ul>
         {posts.map((post) => (
           <Post key={post.id} post={post} now={now} mine={post.person.id === user.id} viewer={viewer} />
         ))}
@@ -74,9 +74,9 @@ function FeedSkeleton() {
   return (
     // Same spacing as the loaded feed, so nothing jumps.
     <div className="mt-4 md:mt-6" aria-label="Loading feed">
-      <div className="animate-pulse space-y-4">
+      <div className="animate-pulse">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="rounded-2xl bg-white p-4 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_4px_16px_rgb(0_0_0/0.06)] dark:ring-1 dark:ring-white/10">
+          <div key={i} className="border-b border-gray-200 py-6">
             <div className="flex items-center gap-3">
               <div className="size-10 rounded-full bg-gray-100" />
               <div className="h-4 flex-1 rounded bg-gray-100" />

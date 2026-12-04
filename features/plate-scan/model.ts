@@ -16,6 +16,10 @@ export const MODEL = `clip-vit-b32@${CLIP_REVISION.slice(0, 8)}`;
  */
 export const TUNED_MODEL = `${MODEL}+jhu`;
 
+/** Changing these incompatibly also requires a new prompt lookup version. */
+export const TEXT_DTYPE = "fp32";
+export const TEXT_VECTOR_CODEC = "int8-scale-base64-v1";
+
 /** Image encoder weights on the phone: "q4" (63.6 MB) or "q8" (89.1 MB). */
 export type VisionDtype = "q4" | "q8";
 export const VISION_DTYPE: VisionDtype = "q4";

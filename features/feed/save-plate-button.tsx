@@ -41,7 +41,7 @@ export function SavePlateButton({ mealId, saved, saves }: { mealId: number; save
           aria-label={(shown ? "Remove from Want to Try" : "Save plate to Want to Try") + savedBy(optimistic.saves)}
           title={shown ? "Saved to Want to Try" : "Save to Want to Try"}
           className={`grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-gray-100 ${
-            shown ? "text-spirit-blue" : "text-gray-400 hover:text-gray-600"
+            shown ? "text-spirit-blue" : "text-gray-500 hover:text-gray-700"
           }`}
         >
           <BookmarkIcon filled={shown} />
@@ -63,7 +63,7 @@ export function SaveCount({ saves }: { saves: number }) {
         role="img"
         aria-label={`Saved${savedBy(saves)}`}
         title="Saved to Want to Try"
-        className="grid size-11 shrink-0 place-items-center text-gray-400"
+        className="grid size-11 shrink-0 place-items-center text-gray-500"
       >
         <BookmarkIcon filled={false} />
       </span>
@@ -82,13 +82,14 @@ function BookmarkIcon({ filled }: { filled: boolean }) {
     <svg
       viewBox="0 0 24 24"
       aria-hidden="true"
-      className="size-5"
+      className="size-6"
       fill={filled ? "currentColor" : "none"}
       stroke="currentColor"
-      strokeWidth={1.75}
+      strokeWidth={1.5}
+      strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <path d="M6 3h12v18l-6-4-6 4V3z" />
+      <path d="M8.5 3h7A2.5 2.5 0 0 1 18 5.5V20.2a.6.6 0 0 1-.95.5L12 17l-5.05 3.7a.6.6 0 0 1-.95-.5V5.5A2.5 2.5 0 0 1 8.5 3Z" />
     </svg>
   );
 }

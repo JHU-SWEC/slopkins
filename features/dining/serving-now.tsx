@@ -18,6 +18,22 @@ const PICKS = 2;
  * Render in Suspense.
  */
 export default async function ServingNow({ hall }: { hall: Hall }) {
+  const top = await topPicks(hall, PICKS);
+  if (!top) return null;
+
+  return (
+    <span className="mt-1.5 block text-sm text-gray-500 text-pretty">
+      {top.label}: <span className="text-foreground">{top.picks.map((p) => p.name).join(", ")}</span>
+    </span>
+  );
+}
+
+/**
+ * The hall's best liked-band mains at the meal being served now (or next),
+ * best first, with a label like "Top-rated at lunch". Null when nothing
+ * qualifies or the hall is done for the day. Calls connection().
+ */
+export async function topPicks(hall: Hall, count: number) {
   // "Now" depends on the clock, so render per request; the menu is cached.
   await connection();
   const tabs = await getMenus(hall, todayISO()).catch(() => null);
@@ -36,13 +52,6 @@ export default async function ServingNow({ hall }: { hall: Hall }) {
     .map(([foodId, score]) => ({ name: mains.get(Number(foodId)) ?? "", ...score }))
     .filter((p) => p.name && p.score > SCORE_RANGES.liked.min)
     .sort((a, b) => b.score - a.score || b.plates - a.plates)
-    .slice(0, PICKS);
-  if (picks.length === 0) return null;
-
-  return (
-    <p className="mt-1.5 text-sm text-gray-500 text-pretty">
-      {label}:{" "}
-      <span className="font-medium text-heritage-blue dark:text-white">{picks.map((p) => p.name).join(", ")}</span>
-    </p>
-  );
+    .slice(0, count);
+  return picks.length > 0 ? { label, picks } : null;
 }
