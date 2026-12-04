@@ -1,26 +1,19 @@
-import { cookies } from "next/headers";
-import { NextResponse } from "next/server";
-import { countNewActivity, getActivitySeenAt } from "@/features/auth-social/activity/queries";
-import { ACTIVITY_SEEN_COOKIE } from "@/features/auth-social/activity/shared";
+import { connection } from "next/server";
+import { getActivityBadge } from "@/features/auth-social/activity/pages";
+import { paginationErrorResponse, paginationResponse } from "@/lib/pagination";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 
-// GET /activity/count: how many notifications came in since you last opened
-// Activity (activity_seen), for the badge on the bell. Unlike
-// /activity/panel it doesn't mark anything seen.
+// Older clients expect one count. Evaluate each source against its own watermark.
 export async function GET() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await getSignedInUser(supabase);
-  const headers = { "Cache-Control": "private, no-store" };
-  if (!user) return NextResponse.json({ count: 0 }, { headers });
-
+  await connection();
   try {
-    const legacyCookie = (await cookies()).get(ACTIVITY_SEEN_COOKIE)?.value ?? null;
-    const lastSeen = await getActivitySeenAt(supabase, user.id, legacyCookie);
-    return NextResponse.json({ count: await countNewActivity(supabase, user.id, lastSeen) }, { headers });
+    const supabase = await createClient();
+    const { data: { user } } = await getSignedInUser(supabase);
+    if (!user) return paginationResponse({ count: 0 });
+    const badge = await getActivityBadge(supabase, user.id);
+    if (badge.social.count === null) return paginationResponse({ error: "Couldn't count notifications." }, 503);
+    return paginationResponse({ count: badge.social.count + (badge.favorites.count ?? 0) });
   } catch (error) {
-    console.warn("[activity count]", (error as Error).message);
-    return NextResponse.json({ error: "Couldn't count notifications" }, { status: 502, headers });
+    return paginationErrorResponse(error);
   }
 }

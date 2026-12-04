@@ -50,6 +50,7 @@ export type ActivityItem =
       person: PersonBasics;
       /** Everyone else who liked it, newest first. */
       others: PersonBasics[];
+      remaining?: number;
       post: PostRef;
     }
   | FavoriteOnMenuItem;

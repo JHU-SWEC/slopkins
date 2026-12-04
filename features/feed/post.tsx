@@ -6,6 +6,7 @@ import { timeAgo } from "@/features/auth-social/activity/shared";
 import { SerifScore } from "@/features/ranking/components/serif-score";
 import { mealPhotoSrc } from "@/features/ranking/photo";
 import { LikeButton } from "./like-button";
+import type { CommentFocus } from "./pages";
 import { PostComments } from "./post-comments";
 import { plateTitle } from "./plate-title";
 import { PostMenu } from "./post-menu";
@@ -23,7 +24,7 @@ export function Post({
   viewer,
   signedIn = true,
   showAllComments = false,
-  focusCommentId = null,
+  focus = null,
 }: {
   post: FeedPost;
   now: number;
@@ -32,10 +33,10 @@ export function Post({
   viewer: FeedComment["person"] | null;
   /** Signed-out visitors (on a shared profile link) can't like, comment, or save. */
   signedIn?: boolean;
-  /** Every comment and reply open from the start (the post's own page). */
+  /** The comment traversal opens on the post detail page. */
   showAllComments?: boolean;
-  /** A comment to scroll to and highlight, with its replies open. */
-  focusCommentId?: number | null;
+  /** The comment and thread to show from a notification link. */
+  focus?: CommentFocus | null;
 }) {
   const name = shownName(post.person);
   // Right end of the icon row: the bookmark, or on your own post how many saved it.
@@ -145,7 +146,9 @@ export function Post({
             postOwnerId={post.person.id}
             now={now}
             showAll={showAllComments}
-            focusCommentId={focusCommentId}
+            focus={focus}
+            total={post.commentCount ?? post.comments.length}
+            older={post.olderComments ?? null}
             like={<LikeButton mealId={post.id} liked={post.likedByMe} likes={post.likes} />}
             menu={menu}
             save={rowEnd}

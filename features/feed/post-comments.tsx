@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { useEffect, useLayoutEffect, useOptimistic, useRef, useState, useTransition } from "react";
+import { PageControls, usePagedList } from "@/lib/use-paged-list";
+import type { CommentFocus } from "./pages";
 import { timeAgo } from "@/features/auth-social/activity/shared";
 import { shownName } from "@/features/auth-social/profile/shared";
 import { addComment, deleteComment, setCommentLiked } from "./actions";
@@ -15,8 +17,7 @@ const MAX_COMMENT = 500;
 
 type Viewer = FeedComment["person"];
 type Shown = FeedComment & { pending?: boolean };
-/** A top-level comment and its replies, oldest first. */
-type Thread = { top: Shown; replies: Shown[] };
+const commentKey = (comment: FeedComment) => comment.id;
 /** Who you're replying to: the thread's top comment id, and the person. */
 type ReplyTo = { threadId: number; person: Viewer };
 
@@ -32,7 +33,9 @@ export function PostComments({
   postOwnerId,
   now,
   showAll = false,
-  focusCommentId = null,
+  focus = null,
+  total,
+  older,
   like,
   menu,
   save,
@@ -42,10 +45,12 @@ export function PostComments({
   viewer: Viewer;
   postOwnerId: string;
   now: number;
-  /** Show every comment from the start (the post's own page). */
+  /** Open the comment traversal on the post detail page. */
   showAll?: boolean;
   /** A comment to open, scroll to and highlight (from a notification). */
-  focusCommentId?: number | null;
+  focus?: CommentFocus | null;
+  total: number;
+  older: string | null;
   /** The like button, shown first in the row. */
   like: React.ReactNode;
   /** The right end of the row: the bookmark and its count. */
@@ -53,16 +58,48 @@ export function PostComments({
   /** Your own post's ⋯ menu, right after the comment icon. */
   menu?: React.ReactNode;
 }) {
-  const [list, addPending] = useOptimistic<Shown[], Shown>(comments, (current, added) => [...current, added]);
   const [expanded, setExpanded] = useState(showAll);
-  // Threads whose replies are showing: the ones you opened, plus the one with
-  // the comment a notification points at.
-  const [openThreads, setOpenThreads] = useState<Set<number>>(() => {
-    const focus = comments.find((comment) => comment.id === focusCommentId);
-    return new Set(focus ? [focus.parentId ?? focus.id] : []);
+  const [confirmed, setConfirmed] = useState<FeedComment[]>([]);
+  const [deleted, setDeleted] = useState<Set<number>>(new Set());
+  const page = usePagedList({
+    initial: { items: comments, nextCursor: older },
+    url: `/post/${mealId}/comments`, itemKey: commentKey, prepend: true,
   });
-  // The notified-about comment is highlighted for a moment, then fades.
+  const recent = new Map(comments.map((comment) => [comment.id, comment]));
+  const base = expanded ? page.items.map((comment) => recent.get(comment.id) ?? comment) : comments;
+  const known = new Set(base.map(commentKey));
+  const hasNew = expanded && comments.some((comment) => !known.has(comment.id));
+  const extra = focus ? [focus.root, ...(focus.reply ? [focus.reply] : [])] : [];
+  const byId = new Map([...extra, ...confirmed, ...base].filter((comment) => !deleted.has(comment.id))
+    .map((comment) => [comment.id, comment]));
+  const [list, addPending] = useOptimistic<Shown[], Shown>([...byId.values()], (current, added) => [...current, added]);
+  const [openThreads, setOpenThreads] = useState(() => new Map(focus ? [[focus.root.id, true]] : []));
+  const focusCommentId = focus?.reply?.id ?? focus?.root.id ?? null;
   const [flashId, setFlashId] = useState(focusCommentId);
+  const commentsRef = useRef<HTMLUListElement>(null);
+  const scrollAnchor = useRef<{ element: Element; top: number }>(null);
+  useLayoutEffect(() => {
+    const anchor = scrollAnchor.current;
+    if (!anchor || page.pending) return;
+    scrollAnchor.current = null;
+    if (anchor.element.isConnected) window.scrollBy(0, anchor.element.getBoundingClientRect().top - anchor.top);
+  }, [page.pending, page.items]);
+
+  async function loadOlder() {
+    if (page.pending) return;
+    const anchor = commentsRef.current?.firstElementChild;
+    if (anchor) scrollAnchor.current = { element: anchor, top: anchor.getBoundingClientRect().top };
+    await page.load();
+  }
+
+  function resetThread() {
+    page.reset({ items: comments, nextCursor: older });
+  }
+
+  function forget(id: number) {
+    setDeleted((current) => new Set(current).add(id));
+  }
+
   const [replyTo, setReplyTo] = useState<ReplyTo | null>(null);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -105,17 +142,13 @@ export function PostComments({
     };
   }, [open]);
 
-  const threads = toThreads(list);
-  const visible = expanded ? threads : threads.slice(-SHOWN);
-  const hidden = threads.length - visible.length;
-  const isOpen = (threadId: number) => openThreads.has(threadId);
-  const openThread = (threadId: number) => setOpenThreads((was) => new Set(was).add(threadId));
-  const closeThread = (threadId: number) =>
-    setOpenThreads((was) => {
-      const next = new Set(was);
-      next.delete(threadId);
-      return next;
-    });
+  const roots = list.filter((item) => item.parentId === null).sort(compareComments);
+  const visible = expanded ? roots : roots.slice(-SHOWN);
+  const count = Math.max(total, list.length);
+  const isOpen = (threadId: number) => openThreads.get(threadId) === true;
+  const setThreadOpen = (threadId: number, value: boolean) =>
+    setOpenThreads((was) => new Map(was).set(threadId, value));
+  const openThread = (threadId: number) => setThreadOpen(threadId, true);
   const rowId = (commentId: number) => `comment-${mealId}-${commentId}`;
 
   // Bring the notified-about comment into view once, then let the highlight fade.
@@ -174,6 +207,7 @@ export function PostComments({
         pending: true,
       });
       const result = await addComment(mealId, body, parentId);
+      if (result.comment) setConfirmed((current) => [...current, result.comment!]);
       if (result.error) {
         setError(result.error);
         setText(body); // give it back so nothing is lost
@@ -192,14 +226,14 @@ export function PostComments({
     <div className="mt-2">
       <div className="flex items-center gap-6">
         {like}
-        <ActionSlot count={list.length}>
+        <ActionSlot count={count}>
           <button
             ref={toggleRef}
             type="button"
             onClick={() => (open ? closeBox() : setOpen(true))}
             aria-expanded={open}
             aria-controls={formId}
-            aria-label={(open ? "Close comment box" : "Add a comment") + commentCount(list.length)}
+            aria-label={(open ? "Close comment box" : "Add a comment") + commentCount(count)}
             className={`grid size-11 shrink-0 place-items-center rounded-full transition hover:bg-gray-100 ${
               open ? "text-brand" : "text-gray-500 hover:text-gray-700"
             }`}
@@ -224,63 +258,75 @@ export function PostComments({
       </div>
 
       {/* "View all" opens the rest; then the same spot offers to hide them again. */}
-      {(hidden > 0 || (expanded && threads.length > SHOWN)) && (
+      {(older !== null || roots.length > SHOWN || expanded && !showAll) && (
         <button
           type="button"
-          onClick={() => setExpanded((was) => !was)}
+          onClick={() => {
+            if (!expanded && page.items.length <= SHOWN) resetThread();
+            setExpanded(!expanded);
+          }}
           aria-expanded={expanded}
           className="py-1 text-sm font-medium text-slopkins-blue hover:underline"
         >
-          {expanded ? "Hide comments" : `View all ${list.length} comments`}
+          {expanded ? "Hide comments" : `View all ${count} comments`}
         </button>
       )}
 
+      {expanded && hasNew && (
+        <button type="button" onClick={resetThread} className="block py-1 text-sm font-medium text-slopkins-blue hover:underline">
+          Show new comments
+        </button>
+      )}
+      {expanded && (page.nextCursor || page.error) && (
+        <PageControls list={{ ...page, load: loadOlder }} reload={resetThread} />
+      )}
       {visible.length > 0 && (
-        <ul className="mt-1 space-y-3">
-          {visible.map(({ top, replies }) => (
-            <li key={top.id}>
-              <CommentRow
-                id={rowId(top.id)}
-                comment={top}
-                now={now}
-                canDelete={canDelete(top)}
-                onReply={startReply}
-                highlighted={flashId === top.id}
-              />
-              {replies.length > 0 && (
-                <div className="ml-5">
-                  {isOpen(top.id) && (
-                    <ul className="mt-2 space-y-3">
-                      {replies.map((reply) => (
-                        <li key={reply.id}>
-                          <CommentRow
-                            id={rowId(reply.id)}
-                            comment={reply}
-                            now={now}
-                            canDelete={canDelete(reply)}
-                            onReply={startReply}
-                            highlighted={flashId === reply.id}
-                          />
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {/* "—— View 2 replies" / "—— Hide replies", Instagram style. */}
-                  <button
-                    type="button"
-                    onClick={() => (isOpen(top.id) ? closeThread(top.id) : openThread(top.id))}
-                    aria-expanded={isOpen(top.id)}
-                    className="mt-1 flex items-center gap-2 py-0.5 text-xs font-semibold text-gray-400 hover:text-gray-600"
-                  >
-                    <span aria-hidden="true" className="h-px w-6 bg-gray-300 dark:bg-white/20" />
-                    {isOpen(top.id)
-                      ? "Hide replies"
-                      : `View ${replies.length} ${replies.length === 1 ? "reply" : "replies"}`}
-                  </button>
-                </div>
-              )}
-            </li>
-          ))}
+        <ul ref={commentsRef} className="mt-1 space-y-3">
+          {visible.map((top) => {
+            const extras = list.filter((reply) => reply.parentId === top.id);
+            const replyCount = Math.max(top.replyCount ?? 0, extras.length);
+            return (
+              <li key={top.id}>
+                <CommentRow
+                  id={rowId(top.id)}
+                  comment={top}
+                  now={now}
+                  canDelete={canDelete(top)}
+                  onReply={startReply}
+                  onDeleted={forget}
+                  highlighted={flashId === top.id}
+                />
+                {replyCount > 0 && (
+                  <div className="ml-5">
+                    {openThreads.has(top.id) && (
+                      <div hidden={!isOpen(top.id)}>
+                        <PagedReplies
+                          mealId={mealId}
+                          parentId={top.id}
+                          extras={extras}
+                          deleted={deleted}
+                          render={(reply) => (
+                            <CommentRow id={rowId(reply.id)} comment={reply} now={now}
+                              canDelete={canDelete(reply)} onReply={startReply} onDeleted={forget}
+                              highlighted={flashId === reply.id} />
+                          )}
+                        />
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setThreadOpen(top.id, !isOpen(top.id))}
+                      aria-expanded={isOpen(top.id)}
+                      className="mt-1 flex items-center gap-2 py-0.5 text-xs font-semibold text-gray-400 hover:text-gray-600"
+                    >
+                      <span aria-hidden="true" className="h-px w-6 bg-gray-300 dark:bg-white/20" />
+                      {isOpen(top.id) ? "Hide replies" : `View ${replyCount} ${replyCount === 1 ? "reply" : "replies"}`}
+                    </button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
 
@@ -342,6 +388,7 @@ function CommentRow({
   now,
   canDelete,
   onReply,
+  onDeleted,
   highlighted,
 }: {
   id: string;
@@ -349,6 +396,7 @@ function CommentRow({
   now: number;
   canDelete: boolean;
   onReply: (comment: Shown) => void;
+  onDeleted: (id: number) => void;
   /** The comment a notification sent you to (fades after a moment). */
   highlighted: boolean;
 }) {
@@ -361,6 +409,7 @@ function CommentRow({
     startDeleting(async () => {
       const result = await deleteComment(comment.id);
       if (result.error) setError(result.error);
+      else onDeleted(comment.id);
     });
   }
 
@@ -441,21 +490,38 @@ function CommentText({ body, mentions }: { body: string; mentions: string[] }) {
   return parts;
 }
 
-// Group comments (oldest first) into threads. A reply whose comment was
-// deleted has nothing to hang off, so it shows as a comment of its own.
-function toThreads(comments: Shown[]): Thread[] {
-  const threads: Thread[] = [];
-  const byId = new Map<number, Thread>();
-  for (const comment of comments) {
-    const parent = comment.parentId != null ? byId.get(comment.parentId) : undefined;
-    if (parent) parent.replies.push(comment);
-    else {
-      const thread = { top: comment, replies: [] };
-      threads.push(thread);
-      byId.set(comment.id, thread);
-    }
-  }
-  return threads;
+function compareComments(a: FeedComment, b: FeedComment) {
+  return a.at.localeCompare(b.at) || a.id - b.id;
+}
+
+function PagedReplies({ mealId, parentId, extras, deleted, render }: {
+  mealId: number;
+  parentId: number;
+  extras: Shown[];
+  deleted: Set<number>;
+  render: (reply: Shown) => React.ReactNode;
+}) {
+  const initial = { items: [], nextCursor: "first" };
+  const list = usePagedList<FeedComment>({
+    initial,
+    url: `/post/${mealId}/comments?parent=${parentId}`,
+    itemKey: commentKey,
+    prepend: true,
+  });
+  const { nextCursor, pending, error, load } = list;
+  useEffect(() => {
+    if (nextCursor === "first" && !pending && !error) void load();
+  }, [nextCursor, pending, error, load]);
+  const byId = new Map([...list.items, ...extras].filter((item) => !deleted.has(item.id))
+    .map((item) => [item.id, item]));
+  return (
+    <>
+      {(list.nextCursor || list.error) && <PageControls list={list} reload={() => list.reset(initial)} />}
+      <ul className="mt-2 space-y-3">
+        {[...byId.values()].sort(compareComments).map((item) => <li key={item.id}>{render(item)}</li>)}
+      </ul>
+    </>
+  );
 }
 
 // Small heart on the right of a comment, with its like count just left of it. Flips the

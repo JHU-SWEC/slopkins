@@ -1,28 +1,28 @@
-import { cookies } from "next/headers";
-import { NextResponse } from "next/server";
-import { getActivity, markActivitySeenNow } from "@/features/auth-social/activity/queries";
-import { ACTIVITY_SEEN_COOKIE } from "@/features/auth-social/activity/shared";
+import { connection } from "next/server";
+import { acknowledgeActivity, getActivityVisit } from "@/features/auth-social/activity/pages";
+import { paginationErrorResponse, paginationResponse } from "@/lib/pagination";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 
-// GET /activity/panel: the notifications for the laptop slide-out panel
-// (phones open the full /activity page). Like opening that page, it also
-// marks them seen, and returns when you'd last seen them before this so the
-// panel can still highlight what's new.
+// Keep the read-and-acknowledge contract for older desktop browser tabs.
 export async function GET() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await getSignedInUser(supabase);
-  if (!user) return NextResponse.json({ signedIn: false });
-
-  const legacyCookie = (await cookies()).get(ACTIVITY_SEEN_COOKIE)?.value ?? null;
-  const [{ items, now }, lastSeen] = await Promise.all([
-    getActivity(supabase, user.id),
-    markActivitySeenNow(supabase, legacyCookie),
-  ]);
-
-  return NextResponse.json(
-    { signedIn: true, items, now, lastSeen },
-    { headers: { "Cache-Control": "private, no-store" } },
-  );
+  await connection();
+  try {
+    const supabase = await createClient();
+    const { data: { user } } = await getSignedInUser(supabase);
+    if (!user) return paginationResponse({ signedIn: false });
+    const { state, social, favorites, eligible, now } = await getActivityVisit(supabase, user.id, true);
+    if (!social && favorites.status === "unavailable") {
+      return paginationResponse({ error: "Couldn't load notifications." }, 503);
+    }
+    await acknowledgeActivity(supabase, eligible);
+    return paginationResponse({
+      signedIn: true,
+      items: [...(social?.items ?? []), ...favorites.items]
+        .sort((a, b) => b.at.localeCompare(a.at) || a.key.localeCompare(b.key)).slice(0, 60),
+      now,
+      lastSeen: state.social,
+    });
+  } catch (error) {
+    return paginationErrorResponse(error);
+  }
 }

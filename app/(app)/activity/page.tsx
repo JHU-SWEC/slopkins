@@ -1,13 +1,10 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { EmptyState, PAGE_TITLE } from "@/lib/ui";
-import { ActivityList } from "@/features/auth-social/activity/activity-list";
-import { MarkActivitySeen } from "@/features/auth-social/activity/mark-seen";
-import { getActivity, getActivitySeenAt } from "@/features/auth-social/activity/queries";
-import { ACTIVITY_SEEN_COOKIE } from "@/features/auth-social/activity/shared";
+import { PagedActivity } from "@/features/auth-social/activity/paged-activity";
+import { getActivityVisit, makeActivityReceipt } from "@/features/auth-social/activity/pages";
 
 export const metadata: Metadata = { title: "Notifications · Slopkins" };
 
@@ -40,25 +37,8 @@ async function Activity() {
     );
   }
 
-  const cookieStore = await cookies();
-  const [{ items, now }, lastSeen] = await Promise.all([
-    getActivity(supabase, user.id),
-    getActivitySeenAt(supabase, user.id, cookieStore.get(ACTIVITY_SEEN_COOKIE)?.value ?? null),
-  ]);
-
-  return (
-    <>
-      <MarkActivitySeen />
-      {items.length === 0 ? (
-        <EmptyState action={{ label: "Find people to follow", href: "/explore" }}>
-          No notifications yet. When people follow you, like, comment on or bookmark your posts, or a favorite dish is on the menu,
-          you&apos;ll see it here.
-        </EmptyState>
-      ) : (
-        <ActivityList items={items} lastSeen={lastSeen} now={now} />
-      )}
-    </>
-  );
+  const { eligible, ...visit } = await getActivityVisit(supabase, user.id);
+  return <PagedActivity key={user.id} visit={{ ...visit, receipt: makeActivityReceipt(eligible) }} />;
 }
 
 function ActivitySkeleton() {

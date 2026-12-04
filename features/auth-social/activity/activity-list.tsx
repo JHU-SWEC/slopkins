@@ -107,17 +107,17 @@ function Row({ item, highlighted, now }: { item: ActivityItem; highlighted: bool
 /** "Sam", or for likes "Sam and Alex" / "Sam, Alex and 3 others", newest first. */
 function People({ item }: { item: Exclude<ActivityItem, FavoriteOnMenuItem> }) {
   const others = item.kind === "like" ? item.others : [];
-  const rest = others.length - 1;
+  const rest = item.kind === "like" ? item.remaining ?? Math.max(0, others.length - 1) : 0;
   return (
     <>
       <PersonLink person={item.person} />
-      {others.length === 1 && (
+      {others.length === 1 && rest === 0 && (
         <>
           {" "}
           and <PersonLink person={others[0]} />
         </>
       )}
-      {others.length > 1 && (
+      {others.length > 0 && rest > 0 && (
         <>
           , <PersonLink person={others[0]} /> and {rest} other{rest === 1 ? "" : "s"}
         </>

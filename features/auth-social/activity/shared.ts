@@ -15,3 +15,11 @@ export function timeAgo(iso: string, now: number): string {
     timeZone: "America/New_York",
   }).format(new Date(iso));
 }
+/** Normalize timestamps for exact lexical comparisons, preserving Postgres microseconds. */
+export function activityTimestamp(value: string) {
+  const match = value.match(/^(.*?)(?:\.(\d{1,6}))?(Z|[+-]\d{2}(?::\d{2})?)$/);
+  if (!match) throw new Error("Invalid activity timestamp");
+  const [, time, fraction = "", zone] = match;
+  const instant = new Date(time + (zone.length === 3 ? `${zone}:00` : zone));
+  return instant.toISOString().replace(".000Z", `.${fraction.padEnd(6, "0")}Z`);
+}

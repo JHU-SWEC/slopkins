@@ -122,8 +122,8 @@ export function NavLinks({ pathname }: { pathname?: string }) {
   const [panelOpenOn, setPanelOpenOn] = useState<string | null>(null);
   const here = pathname ?? "";
   const panelOpen = panelOpenOn === here;
-  // The bell's badge, cleared while the panel or the Activity page is open.
-  const newCount = useNewActivityCount(panelOpen || here.startsWith("/activity"));
+  // Shared desktop and mobile bell count.
+  const newCount = useNewActivityCount();
 
   return (
     <>
