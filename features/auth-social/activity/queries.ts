@@ -25,12 +25,19 @@ export type ActivityItem =
       post: PostRef;
     }
   | {
-      kind: "comment";
+      /**
+       * comment: on your meal. reply: to your comment. mention: @you in a
+       * comment. One line per comment: a reply that also @mentions you, on
+       * your own meal, is just a reply.
+       */
+      kind: "comment" | "reply" | "mention";
       key: string;
       at: string;
       person: PersonBasics;
-      /** Which of your meals they commented on. */
+      /** The meal the comment is on: yours for "comment", anyone's otherwise. */
       post: PostRef;
+      /** meal_comments.id: the row links to /post/<post.id>?comment=<commentId>. */
+      commentId: number;
       body: string;
     }
   | {
@@ -72,7 +79,12 @@ const DAYS_BACK = 30;
 const MAX_ITEMS = 60;
 // Likes are grouped by post, so read more of them than lines we show.
 const MAX_LIKES = 300;
-const ON_MY_MEAL = "meal:meals!inner(id, user_id, meal, photo_path, photo_deleted_at, hall:dining_halls(slug, name))";
+// The comment a reply answers. !inner, so replies to deleted comments drop out.
+// A self-reference has to be embedded by its column ("parent_id"): naming the
+// table or foreign key makes PostgREST look for replies instead of the parent.
+const ON_REPLY_TO = "parent:parent_id!inner(user_id)";
+// The meal a row is on, for its PostRef. Filter on meal.user_id for "your meals".
+const ON_MEAL = "meal:meals!inner(id, user_id, meal, photo_path, photo_deleted_at, hall:dining_halls(slug, name))";
 
 type MealRow = {
   id: number;
@@ -104,11 +116,12 @@ function one<T>(value: unknown): T | null {
  * Everything for the Activity page, newest first, plus the time it was loaded:
  * - people who started following you
  * - people who liked, commented on, or saved (Want to Try) your meals
+ * - replies to your comments and comments that @mention you
  * - your favorite dishes that are on today's menu
  * Only things done to you: what people you follow log or rank isn't here
  * (that's the feed). Built from existing tables (follows, meal_likes,
- * meal_comments, saved_plates, dish_favorites) and today's menus, so no
- * extra "notifications" table is needed.
+ * meal_comments, comment_mentions, saved_plates, dish_favorites) and today's
+ * menus, so no extra "notifications" table is needed.
  */
 export async function getActivity(
   supabase: SupabaseClient,
@@ -118,7 +131,7 @@ export async function getActivity(
   const now = Date.now();
   const since = new Date(now - DAYS_BACK * 24 * 60 * 60 * 1000).toISOString();
 
-  const [newFollowers, likesOnMine, commentsOnMine, savesOfMine, favorites] = await Promise.all([
+  const [newFollowers, likesOnMine, commentsOnMine, repliesToMine, mentionsOfMe, savesOfMine, favorites] = await Promise.all([
     supabase
       .from("follows")
       .select(`created_at, person:profiles!follows_follower_id_fkey(${PERSON})`)
@@ -130,7 +143,7 @@ export async function getActivity(
     supabase
       .from("meal_likes")
       .select(
-        `meal_id, created_at, person:profiles!meal_likes_user_id_fkey(${PERSON}), ${ON_MY_MEAL}`,
+        `meal_id, created_at, person:profiles!meal_likes_user_id_fkey(${PERSON}), ${ON_MEAL}`,
       )
       .eq("meal.user_id", viewerId)
       .neq("user_id", viewerId)
@@ -141,10 +154,31 @@ export async function getActivity(
     supabase
       .from("meal_comments")
       .select(
-        `id, body, created_at, person:profiles!meal_comments_user_id_fkey(${PERSON}), ${ON_MY_MEAL}`,
+        `id, body, created_at, person:profiles!meal_comments_user_id_fkey(${PERSON}), ${ON_MEAL}`,
       )
       .eq("meal.user_id", viewerId)
       .neq("user_id", viewerId)
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(MAX_ITEMS),
+    // Replies other people left on your comments, on anyone's meal.
+    supabase
+      .from("meal_comments")
+      .select(
+        `id, body, created_at, person:profiles!meal_comments_user_id_fkey(${PERSON}), ${ON_REPLY_TO}, ${ON_MEAL}`,
+      )
+      .eq("parent.user_id", viewerId)
+      .neq("user_id", viewerId)
+      .gte("created_at", since)
+      .order("created_at", { ascending: false })
+      .limit(MAX_ITEMS),
+    // Comments that @mention you (add_comment never records a self-mention).
+    supabase
+      .from("comment_mentions")
+      .select(
+        `created_at, comment:meal_comments!inner(id, body, created_at, person:profiles!meal_comments_user_id_fkey(${PERSON}), ${ON_MEAL})`,
+      )
+      .eq("user_id", viewerId)
       .gte("created_at", since)
       .order("created_at", { ascending: false })
       .limit(MAX_ITEMS),
@@ -152,7 +186,7 @@ export async function getActivity(
     supabase
       .from("saved_plates")
       .select(
-        `id, created_at, person:profiles!saved_plates_user_id_fkey(${PERSON}), ${ON_MY_MEAL}`,
+        `id, created_at, person:profiles!saved_plates_user_id_fkey(${PERSON}), ${ON_MEAL}`,
       )
       .eq("meal.user_id", viewerId)
       .neq("user_id", viewerId)
@@ -203,18 +237,31 @@ export async function getActivity(
   }
   items.push(...likesByPost.values());
 
-  for (const row of (commentsOnMine.data ?? []) as Record<string, unknown>[]) {
-    const person = one<PersonBasics>(row.person);
-    const post = toPostRef(row.meal);
-    if (!person || !post) continue;
-    items.push({
-      kind: "comment",
-      key: `comment-${row.id}`,
-      at: row.created_at as string,
-      person,
-      post,
-      body: row.body as string,
-    });
+  // One line per comment, the most specific kind first: a reply to you beats
+  // a mention of you, which beats "commented on your meal".
+  const commentLines = new Set<number>();
+  const commentSources = [
+    ["reply", repliesToMine.data ?? []],
+    ["mention", (mentionsOfMe.data ?? []).flatMap((row) => one<Record<string, unknown>>(row.comment) ?? [])],
+    ["comment", commentsOnMine.data ?? []],
+  ] as const;
+  for (const [kind, rows] of commentSources) {
+    for (const row of rows as Record<string, unknown>[]) {
+      const person = one<PersonBasics>(row.person);
+      const post = toPostRef(row.meal);
+      const id = row.id as number;
+      if (!person || !post || commentLines.has(id)) continue;
+      commentLines.add(id);
+      items.push({
+        kind,
+        key: `comment-${id}`,
+        at: row.created_at as string,
+        person,
+        post,
+        commentId: id,
+        body: row.body as string,
+      });
+    }
   }
 
   for (const row of (savesOfMine.data ?? []) as Record<string, unknown>[]) {
@@ -269,18 +316,15 @@ export async function countNewActivity(
   const count = { count: "exact", head: true } as const;
   const onMyMeals = "meal_id, meal:meals!inner(user_id)";
 
-  const [favorites, ...results] = await Promise.all([
+  // Comment notifications count once each, like the lines on the page (a
+  // reply that also mentions you is one), so read their ids, not counts.
+  const [commentIds, favorites, ...results] = await Promise.all([
+    newCommentIds(supabase, viewerId, after),
     // Never fails: the badge shouldn't break over one menu.
     favoritesOnTodaysMenu(supabase, viewerId).catch(() => []),
     supabase.from("follows").select("followee_id", count).eq("followee_id", viewerId).gt("created_at", after),
     supabase
       .from("meal_likes")
-      .select(onMyMeals, count)
-      .eq("meal.user_id", viewerId)
-      .neq("user_id", viewerId)
-      .gt("created_at", after),
-    supabase
-      .from("meal_comments")
       .select(onMyMeals, count)
       .eq("meal.user_id", viewerId)
       .neq("user_id", viewerId)
@@ -295,7 +339,35 @@ export async function countNewActivity(
   const failed = results.find((result) => result.error);
   if (failed) throw failed.error;
   const newFavorites = favorites.filter((item) => item.at > after).length;
-  return results.reduce((total, result) => total + (result.count ?? 0), newFavorites);
+  return results.reduce((total, result) => total + (result.count ?? 0), newFavorites + commentIds.size);
+}
+
+/** Ids of comments since `after` that notify you: on your meals, replies to you, @you. */
+async function newCommentIds(supabase: SupabaseClient, viewerId: string, after: string): Promise<Set<number>> {
+  const [onMine, replies, mentions] = await Promise.all([
+    supabase
+      .from("meal_comments")
+      .select("id, meal:meals!inner(user_id)")
+      .eq("meal.user_id", viewerId)
+      .neq("user_id", viewerId)
+      .gt("created_at", after)
+      .limit(MAX_ITEMS),
+    supabase
+      .from("meal_comments")
+      .select(`id, ${ON_REPLY_TO}`)
+      .eq("parent.user_id", viewerId)
+      .neq("user_id", viewerId)
+      .gt("created_at", after)
+      .limit(MAX_ITEMS),
+    supabase.from("comment_mentions").select("comment_id").eq("user_id", viewerId).gt("created_at", after).limit(MAX_ITEMS),
+  ]);
+  const failed = [onMine, replies, mentions].find((result) => result.error);
+  if (failed) throw failed.error;
+  return new Set([
+    ...(onMine.data ?? []).map((row) => row.id as number),
+    ...(replies.data ?? []).map((row) => row.id as number),
+    ...(mentions.data ?? []).map((row) => row.comment_id as number),
+  ]);
 }
 
 /**

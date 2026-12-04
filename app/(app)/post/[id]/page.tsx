@@ -9,21 +9,22 @@ import { EmptyState, PAGE_TITLE } from "@/lib/ui";
 export const metadata: Metadata = { title: "Post · Slopkins" };
 
 // /post/<meal id> — one post on its own, with all its comments. Notifications
-// about a post (likes, comments, bookmarks) open it.
-export default function PostPage({ params }: PageProps<"/post/[id]">) {
+// about a post (likes, comments, bookmarks) open it; ?comment=<id> (from a
+// comment, reply or mention notification) scrolls to that comment.
+export default function PostPage({ params, searchParams }: PageProps<"/post/[id]">) {
   return (
     <div className="text-heritage-blue dark:text-white">
       <h1 className={`mb-6 ${PAGE_TITLE}`}>Post</h1>
       <Suspense fallback={<PostSkeleton />}>
-        {params.then(({ id }) => (
-          <SinglePost id={id} />
+        {Promise.all([params, searchParams]).then(([{ id }, { comment }]) => (
+          <SinglePost id={id} comment={typeof comment === "string" ? comment : undefined} />
         ))}
       </Suspense>
     </div>
   );
 }
 
-async function SinglePost({ id }: { id: string }) {
+async function SinglePost({ id, comment }: { id: string; comment?: string }) {
   // Wait for the real request: the sign-in check reads cookies, which Next.js
   // doesn't allow while it's preparing pages ahead of time.
   await connection();
@@ -52,6 +53,8 @@ async function SinglePost({ id }: { id: string }) {
         mine={result.post.person.id === user?.id}
         viewer={result.viewer}
         signedIn={!!user}
+        showAllComments
+        focusCommentId={comment && /^\d{1,15}$/.test(comment) ? Number(comment) : null}
       />
     </ul>
   );

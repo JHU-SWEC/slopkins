@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Avatar } from "@/features/auth-social/profile/avatar";
 import { avatarSrc, shownName } from "@/features/auth-social/profile/shared";
+import { VerifiedBadge } from "@/features/auth-social/profile/verified-badge";
 import { timeAgo } from "@/features/auth-social/activity/shared";
 import { SerifScore } from "@/features/ranking/components/serif-score";
 import { mealPhotoSrc } from "@/features/ranking/photo";
@@ -22,6 +23,8 @@ export function Post({
   mine,
   viewer,
   signedIn = true,
+  showAllComments = false,
+  focusCommentId = null,
 }: {
   post: FeedPost;
   now: number;
@@ -30,6 +33,10 @@ export function Post({
   viewer: FeedComment["person"] | null;
   /** Signed-out visitors (on a shared profile link) can't like, comment, or save. */
   signedIn?: boolean;
+  /** Every comment and reply open from the start (the post's own page). */
+  showAllComments?: boolean;
+  /** A comment to scroll to and highlight, with its replies open. */
+  focusCommentId?: number | null;
 }) {
   const name = shownName(post.person);
   // Right end of the icon row: the bookmark, or on your own post how many saved it.
@@ -53,6 +60,7 @@ export function Post({
           <Link href={profileHref} className="font-medium hover:underline">
             {name}
           </Link>
+          <VerifiedBadge username={post.person.username} />
           <p className="text-sm text-gray-500">
             {post.hall ? (
               <Link href={`/dining/${post.hall.slug}`} className="hover:underline">
@@ -116,6 +124,8 @@ export function Post({
           viewer={viewer}
           postOwnerId={post.person.id}
           now={now}
+          showAll={showAllComments}
+          focusCommentId={focusCommentId}
           like={<LikeButton mealId={post.id} liked={post.likedByMe} likes={post.likes} />}
           menu={menu}
           save={rowEnd}

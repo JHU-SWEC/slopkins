@@ -58,6 +58,13 @@ export function avatarSrc(path: string | null): string | null {
   return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/${path}`;
 }
 
+/** Usernames that get the blue check (VerifiedBadge). Hand-picked, not earned. */
+const VERIFIED_USERNAMES = new Set(["jeli", "mileszh05"]);
+
+export function isVerified(username: string) {
+  return VERIFIED_USERNAMES.has(username);
+}
+
 /** The name to show big: display name if set, otherwise @username. */
 export function shownName(profile: Pick<Profile, "display_name" | "username">) {
   return profile.display_name?.trim() || `@${profile.username}`;

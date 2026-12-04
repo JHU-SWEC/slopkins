@@ -3,6 +3,7 @@ import Link from "next/link";
 import { mealPhotoSrc } from "@/features/ranking/photo";
 import { Avatar } from "../profile/avatar";
 import { avatarSrc, shownName } from "../profile/shared";
+import { VerifiedBadge } from "../profile/verified-badge";
 import { FollowButton } from "../social/follow-button";
 import type { ActivityItem, FavoriteOnMenuItem, PostRef } from "./queries";
 import { timeAgo } from "./shared";
@@ -62,8 +63,11 @@ function Row({ item, highlighted, now }: { item: ActivityItem; highlighted: bool
           above it (relative), so tapping a name still opens their profile. */}
       {post && (
         <Link
-          href={`/post/${post.id}`}
-          aria-label={`Open your ${post.meal ?? "meal"}${post.hall ? ` at ${post.hall.name}` : ""}`}
+          // Comment notifications open the post scrolled to that comment.
+          href={`/post/${post.id}${"commentId" in item ? `?comment=${item.commentId}` : ""}`}
+          aria-label={`Open ${item.kind === "reply" || item.kind === "mention" ? "the" : "your"} ${post.meal ?? "meal"}${
+            post.hall ? ` at ${post.hall.name}` : ""
+          }`}
           className="absolute inset-0 rounded-2xl"
         />
       )}
@@ -127,6 +131,7 @@ function PersonLink({ person }: { person: Extract<ActivityItem, { kind: "like" }
   return (
     <Link href={`/u/${person.username}`} className="relative font-semibold hover:underline">
       {shownName(person)}
+      <VerifiedBadge username={person.username} />
     </Link>
   );
 }
@@ -170,8 +175,19 @@ function Sentence({ item }: { item: Exclude<ActivityItem, FavoriteOnMenuItem> })
     case "comment":
       return (
         <>
-          commented: <span className="italic text-gray-500 dark:text-white/60">{item.body}</span> on your{" "}
-          <PostName post={item.post} />.
+          commented: <Quote body={item.body} /> on your <PostName post={item.post} />.
+        </>
+      );
+    case "reply":
+      return (
+        <>
+          replied to your comment: <Quote body={item.body} />
+        </>
+      );
+    case "mention":
+      return (
+        <>
+          mentioned you in a comment: <Quote body={item.body} />
         </>
       );
     case "like":
@@ -187,6 +203,10 @@ function Sentence({ item }: { item: Exclude<ActivityItem, FavoriteOnMenuItem> })
         </>
       );
   }
+}
+
+function Quote({ body }: { body: string }) {
+  return <span className="italic text-gray-500 dark:text-white/60">{body}</span>;
 }
 
 /** "lunch at FFC". Plain text: the whole row already opens the post. */

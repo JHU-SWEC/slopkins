@@ -70,6 +70,39 @@ export type Database = {
           },
         ]
       }
+      comment_mentions: {
+        Row: {
+          comment_id: number
+          created_at: string
+          user_id: string
+        }
+        Insert: {
+          comment_id: number
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          comment_id?: number
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "comment_mentions_comment_id_fkey"
+            columns: ["comment_id"]
+            isOneToOne: false
+            referencedRelation: "meal_comments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comment_mentions_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       comparisons: {
         Row: {
           created_at: string
@@ -312,6 +345,7 @@ export type Database = {
           deleted_at: string | null
           id: number
           meal_id: number
+          parent_id: number | null
           user_id: string
         }
         Insert: {
@@ -320,6 +354,7 @@ export type Database = {
           deleted_at?: string | null
           id?: never
           meal_id: number
+          parent_id?: number | null
           user_id: string
         }
         Update: {
@@ -328,6 +363,7 @@ export type Database = {
           deleted_at?: string | null
           id?: never
           meal_id?: number
+          parent_id?: number | null
           user_id?: string
         }
         Relationships: [
@@ -336,6 +372,13 @@ export type Database = {
             columns: ["meal_id"]
             isOneToOne: false
             referencedRelation: "meals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meal_comments_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "meal_comments"
             referencedColumns: ["id"]
           },
           {
@@ -901,6 +944,10 @@ export type Database = {
       }
     }
     Functions: {
+      add_comment: {
+        Args: { p_body: string; p_meal_id: number; p_parent_id?: number }
+        Returns: number
+      }
       add_plate_scan_event: {
         Args: { p_action: string; p_item: Json; p_scan: string; p_sequence: number }
         Returns: undefined

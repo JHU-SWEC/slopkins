@@ -22,6 +22,10 @@ export type FeedComment = {
   id: number;
   at: string;
   body: string;
+  /** The top-level comment this replies to, or null. Threads are one level deep. */
+  parentId: number | null;
+  /** Usernames this comment @mentions (accounts that existed when it was posted). */
+  mentions: string[];
   person: PersonBasics;
   likes: number;
   /** You've liked this comment. */

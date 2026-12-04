@@ -108,8 +108,11 @@ export async function setCommentLiked(commentId: number, liked: boolean): Promis
 
 const MAX_COMMENT = 500;
 
-/** Adds a comment to a post. */
-export async function addComment(mealId: number, body: string): Promise<ActionResult> {
+/**
+ * Adds a comment to a post, or a reply when `parentId` is a comment on it.
+ * @mentions of real usernames are saved (and notify them) by add_comment.
+ */
+export async function addComment(mealId: number, body: string, parentId?: number | null): Promise<ActionResult> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -119,10 +122,17 @@ export async function addComment(mealId: number, body: string): Promise<ActionRe
   const text = typeof body === "string" ? body.trim() : "";
   if (!text) return { error: "Write something first." };
   if (text.length > MAX_COMMENT) return { error: `Comments can be up to ${MAX_COMMENT} characters.` };
+  if (parentId != null && !isId(parentId)) return { error: "That comment couldn't be found." };
 
-  const { error } = await supabase.from("meal_comments").insert({ meal_id: mealId, user_id: user.id, body: text });
+  const { error } = await supabase.rpc("add_comment", {
+    p_meal_id: mealId,
+    p_body: text,
+    ...(parentId ? { p_parent_id: parentId } : {}),
+  });
   if (error) {
-    console.error("[feed] comment failed", error);
+    console.error("[feed] add_comment failed", error);
+    // Raised by add_comment when the comment you're replying to was just deleted.
+    if (error.message.includes("Comment not found")) return { error: "That comment was deleted." };
     return { error: "Couldn't post your comment. Please try again." };
   }
   refresh();
