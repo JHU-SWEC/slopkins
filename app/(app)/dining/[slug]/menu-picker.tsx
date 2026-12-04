@@ -424,7 +424,7 @@ export function MenuPicker({
                       type="button"
                       {...rowProps(dish, true)}
                       className={`py-1.5 text-left text-[15px] transition ${
-                        on ? "text-foreground underline decoration-foreground underline-offset-4" : "text-gray-500 hover:text-foreground"
+                        on ? "text-slopkins-blue underline underline-offset-4" : "text-gray-500 hover:text-foreground"
                       }`}
                     >
                       {on && <span aria-hidden="true">✓ </span>}
@@ -584,7 +584,7 @@ export function MenuPicker({
                   className="flex items-center gap-2 border-b border-gray-200/80 transition-colors hover:bg-gray-50 md:-mx-3 md:px-3 md:rounded-none">
                   <button type="button" {...rowProps(dish)} className="flex min-w-0 flex-1 items-center gap-3.5 py-3.5 text-left">
                     <span className="min-w-0 flex-1">
-                      <span className="block font-serif text-[1.12rem] leading-[1.1]">{dish.name}</span>
+                      <span className={`block font-serif text-[1.12rem] leading-[1.1] ${on ? "text-slopkins-blue" : ""}`}>{dish.name}</span>
                       <span className="mt-1 block text-[13px] text-gray-500">{metaFor(dish, !section.byStation && !oneStation)}</span>
                     </span>
                     {scores[dish.id] && <Score score={scores[dish.id]} />}
@@ -969,7 +969,7 @@ function PickMark({ on }: { on: boolean }) {
       aria-hidden="true"
       data-meal-guide-checkbox
       className={`relative grid size-5 shrink-0 place-items-center rounded-full transition ${
-        on ? "bg-foreground text-background" : "border border-gray-300"
+        on ? "bg-slopkins-blue text-on-slopkins-blue" : "border border-gray-300"
       }`}
     >
       <span
@@ -1018,7 +1018,7 @@ function ScanGuideButton({ onScan, pulsePending, revealRef }: {
     const play = () => {
       if (!pulsePending.current) return;
       pulsePending.current = false;
-      const blue = getComputedStyle(button).backgroundColor;
+      const blue = getComputedStyle(button).getPropertyValue("--color-slopkins-blue").trim();
       for (const [delay, strength] of [[0, 30], [650, 22]]) {
         const color = `color-mix(in srgb, ${blue} ${strength}%, transparent)`;
         animations.push(button.animate(
@@ -1195,7 +1195,7 @@ function PlateBar({
               type="button"
               onClick={onNext}
               disabled={busy}
-              className="mt-6 flex h-12 items-center justify-center gap-2 rounded-full bg-foreground text-[15px] text-background transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-30"
+              className="mt-6 flex h-12 items-center justify-center gap-2 rounded-full bg-slopkins-blue text-[15px] text-on-slopkins-blue transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-30"
             >
               How was it?
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
@@ -1209,7 +1209,7 @@ function PlateBar({
   );
 }
 
-/** The round ink arrow to /rank, on the plate bar and the scan sheet. */
+/** The round arrow to /rank, on the plate bar and the scan sheet. */
 function NextButton({ onNext, busy }: { onNext: () => void; busy: boolean }) {
   return (
     <button
@@ -1217,7 +1217,7 @@ function NextButton({ onNext, busy }: { onNext: () => void; busy: boolean }) {
       onClick={onNext}
       disabled={busy}
       aria-label="Next: rate this plate"
-      className="grid size-[52px] shrink-0 place-items-center rounded-full bg-foreground text-background transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-30"
+      className="grid size-[52px] shrink-0 place-items-center rounded-full bg-slopkins-blue text-on-slopkins-blue transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-30"
     >
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-[21px]">
         <path d="M5 12h14M13 6l6 6-6 6" />
