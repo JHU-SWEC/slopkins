@@ -101,61 +101,61 @@
  */
 [data-theme="dark"] {
   color-scheme: dark;
-  /* Muted navy surfaces. */
-  --background: #19232e;
-  --foreground: #edf2f7;
-  --panel: #202d3a;
-  --liked: #5cc497;
-  --fine: #e0b25a;
-  --disliked: #e5788e;
-  /* Use the lighter Eatmap blue on dark surfaces. */
-  --jhu-blue: #68ace5;
+  /* GitHub's dark theme (Primer): near-black canvas, neutral gray steps. */
+  --background: #0d1117;
+  --foreground: #e6edf3;
+  --panel: #161b22;
+  --liked: #3fb950;
+  --fine: #d29922;
+  --disliked: #f85149;
+  /* GitHub's link blue reads better on the dark canvas than Heritage Blue. */
+  --jhu-blue: #58a6ff;
 
-  --map-ground: #333d4e;
-  --map-grass: #2c5c52;
-  --map-plaza: #34495a;
-  --map-field: #2f7a4f;
-  --map-path: #3f7568;
-  --map-road: #20252f;
-  --map-roof: #7183b3;
-  --map-wall: #536290;
-  --map-side: #46547d;
-  --map-shadow: rgb(8 14 24 / 0.28);
-  --map-quad: #93d6b4;
-  --map-street: #c3cbd9;
-  --map-liked-roof: #6fd0a5;
-  --map-liked-front: #3f9a73;
-  --map-liked-side: #35835f;
-  --map-fine-roof: #ecc172;
-  --map-fine-front: #b88a37;
-  --map-fine-side: #9c742c;
-  --map-disliked-roof: #ef8fa2;
-  --map-disliked-front: #bb5a6f;
-  --map-disliked-side: #a14c5f;
-  --map-closed-roof: #8d96aa;
-  --map-closed-front: #666f84;
-  --map-closed-side: #596175;
+  --map-ground: #161b22;
+  --map-grass: #1b3524;
+  --map-plaza: #21262d;
+  --map-field: #1f5130;
+  --map-path: #2a3d31;
+  --map-road: #0d1117;
+  --map-roof: #6e7681;
+  --map-wall: #484f58;
+  --map-side: #3d444d;
+  --map-shadow: rgb(1 4 9 / 0.45);
+  --map-quad: #56d364;
+  --map-street: #8b949e;
+  --map-liked-roof: #56d364;
+  --map-liked-front: #2ea043;
+  --map-liked-side: #238636;
+  --map-fine-roof: #e3b341;
+  --map-fine-front: #bb8009;
+  --map-fine-side: #9e6a03;
+  --map-disliked-roof: #ff7b72;
+  --map-disliked-front: #da3633;
+  --map-disliked-side: #b62324;
+  --map-closed-roof: #30363d;
+  --map-closed-front: #21262d;
+  --map-closed-side: #1c2128;
 
-  --color-heritage-blue: #edf2f7;
-  --color-brand: #edf2f7;
-  --color-on-brand: #19232e;
-  --color-slopkins-blue: color-mix(in srgb, var(--jhu-blue) 68%, white);
-  --color-on-slopkins-blue: #19232e;
+  --color-heritage-blue: #e6edf3;
+  --color-brand: #e6edf3;
+  --color-on-brand: #0d1117;
+  --color-slopkins-blue: #58a6ff;
+  --color-on-slopkins-blue: #0d1117;
 
-  --color-black: #edf2f7;
+  --color-black: #e6edf3;
 
-  /* Cool neutrals for dark surfaces, borders, and text. */
-  --color-gray-50: #1d2935;
-  --color-gray-100: #253340;
-  --color-gray-200: #304050;
-  --color-gray-300: #415466;
-  --color-gray-400: #7b8da0;
-  --color-gray-500: #a4b2c2;
-  --color-gray-600: #bdc9d5;
-  --color-gray-700: #d1dbe5;
-  --color-gray-800: #e0e7ef;
-  --color-gray-900: #edf2f7;
-  --color-gray-950: #f6f8fb;
+  /* GitHub's dark neutrals: surfaces, borders (200), muted text (500), text. */
+  --color-gray-50: #161b22;
+  --color-gray-100: #21262d;
+  --color-gray-200: #30363d;
+  --color-gray-300: #484f58;
+  --color-gray-400: #7d8590;
+  --color-gray-500: #8b949e;
+  --color-gray-600: #b1bac4;
+  --color-gray-700: #c9d1d9;
+  --color-gray-800: #d8dee4;
+  --color-gray-900: #e6edf3;
+  --color-gray-950: #f0f6fc;
 
   /* Tinted badges: -50 backgrounds go dark (950), -700 text goes light (300). */
   --color-blue-50: oklch(28.2% 0.091 267.935);
@@ -199,7 +199,7 @@
     background-color: color-mix(in oklab, var(--background) 80%, transparent);
   }
   :where([data-theme="dark"]) .from-\[\#EAF3FC\] {
-    --tw-gradient-from: #0b1a2e;
+    --tw-gradient-from: #161b22;
   }
   :where([data-theme="dark"]) .via-white {
     --tw-gradient-via: var(--background);
