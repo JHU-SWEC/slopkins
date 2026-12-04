@@ -3,7 +3,8 @@ import { getDishScoresByFoodId } from "@/features/ranking/queries";
 import { SCORE_RANGES } from "@/features/ranking/score";
 import { todayISO } from "@/lib/dates";
 import type { Hall } from "@/lib/halls";
-import { getMenus, servingNowIndex } from "@/lib/menus";
+import { servingNowIndex } from "@/lib/hours";
+import { getMenus } from "@/lib/menus";
 import { createClient } from "@/lib/supabase/server";
 
 /** How many dishes a hall card names. */
@@ -40,7 +41,7 @@ export async function topPicks(hall: Hall, count: number) {
   if (!tabs) return null;
 
   const hasMeals = tabs.some((t) => t.meal !== null);
-  const index = servingNowIndex(tabs);
+  const index = servingNowIndex(hall.slug, tabs);
   if (hasMeals && index < 0) return null; // done serving today
   const shown = hasMeals ? [tabs[index]] : tabs;
   const label = `Top-rated ${hasMeals ? `at ${tabs[index].label.toLowerCase()}` : "today"}`;

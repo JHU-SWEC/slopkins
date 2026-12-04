@@ -15,7 +15,8 @@ import { SideColumn } from "@/lib/ui";
 import type { DishScore } from "@/features/ranking/queries";
 import { RARITIES, rarityOf } from "@/features/ranking/rarity";
 import { bandOf, formatScore, SCORE_RANGES } from "@/features/ranking/score";
-import { currentMeal, formatDay } from "@/lib/dates";
+import { formatDay } from "@/lib/dates";
+import { formatTime, mealTiming, openTiming } from "@/lib/hours";
 import { stationLabel, type HallSlug } from "@/lib/halls";
 import type { MenuDish, MenuTab, Nutrition } from "@/lib/menus";
 import { mealTotals, nutritionFor, type Basis } from "@/lib/nutrition";
@@ -98,13 +99,14 @@ export function MenuPicker({
   const [going, startGoing] = useTransition();
   const photo = useMealPhoto();
   const [tabIndex, setTabIndex] = useState(firstTab);
-  // Your plate, in the order you picked.
-  const [plate, setPlate] = useState<Map<number, MenuDish>>(new Map());
-  // Which tab and station each pick came from, when we know it (for plate titles).
-  const sources = useRef(new Map<number, MealDishSource | null>());
-  // A scan started on an empty plate, and the scan whose suggestions built it.
+  // Your plates: one per meal tab, so looking at dinner doesn't lose your lunch
+  // picks (Levering's kitchens share one; see plateKey). Each in the order you picked.
+  const [plates, setPlates] = useState<Record<string, Map<number, MenuDish>>>({});
+  // Per plate: which tab and station each pick came from, when we know it (for plate titles).
+  const sourcesByPlate = useRef(new Map<string, Map<number, MealDishSource | null>>());
+  // A scan started on an empty plate, and per plate, the scan whose suggestions built it.
   const attributableScan = useRef<string | null>(null);
-  const confirmedScan = useRef<string | null>(null);
+  const confirmedScans = useRef(new Map<string, string>());
   const [scanView, setScanView] = useState<ScanView>("closed");
   const [scanSummary, setScanSummary] = useState<ScanSummary | null>(null);
   const [showStaples, setShowStaples] = useState(false);
@@ -138,15 +140,15 @@ export function MenuPicker({
     if (sentDraft.current === null) return;
     if (parseDraft(readDraftRaw())?.createdAt === sentDraft.current) return;
     sentDraft.current = null;
-    sources.current.clear();
+    sourcesByPlate.current.clear();
     attributableScan.current = null;
-    confirmedScan.current = null;
+    confirmedScans.current.clear();
     // The photo is on the saved meal now: let go of it, don't delete it.
     photo.forget();
     // A finished or minimized scan belonged to that plate too.
     setScanView("closed");
     setScanSummary(null);
-    setPlate(new Map());
+    setPlates({});
     // Runs only when the page is shown, not on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -161,16 +163,23 @@ export function MenuPicker({
   const hasNutrition = tab.dishes.some((dish) => dish.calories !== null);
   const activeSort: SortKey = showMacros && hasNutrition ? sortKey : "menu";
 
-  // A meal post has one meal, so switching meals starts a new plate. Levering
-  // kitchens have no meal, so a plate can mix kitchens.
-  const keepPlate = tabs.every((t) => t.meal === null);
+  // A meal post has one meal, so each meal tab has its own plate. Levering
+  // kitchens have no meal, so one plate can mix kitchens.
+  const plateKey = tabs.every((t) => t.meal === null) ? "all" : tab.menuTypeSlug;
+  const plate = plates[plateKey] ?? NO_PICKS;
+  function setPlate(next: Map<number, MenuDish> | ((prev: Map<number, MenuDish>) => Map<number, MenuDish>)) {
+    setPlates((all) => ({ ...all, [plateKey]: typeof next === "function" ? next(all[plateKey] ?? NO_PICKS) : next }));
+  }
+  function plateSources() {
+    let sources = sourcesByPlate.current.get(plateKey);
+    if (!sources) sourcesByPlate.current.set(plateKey, (sources = new Map()));
+    return sources;
+  }
   function switchTab(index: number) {
     attributableScan.current = null;
-    confirmedScan.current = null;
     setTabIndex(index);
     endScan();
     setQuery("");
-    if (!keepPlate) setPlate(new Map());
   }
 
   function openScan() {
@@ -191,11 +200,11 @@ export function MenuPicker({
 
   function toggle(dish: MenuDish, knownStation = false) {
     if (plate.has(dish.id)) {
-      if (plate.size === 1) confirmedScan.current = null;
-      sources.current.delete(dish.id);
+      if (plate.size === 1) confirmedScans.current.delete(plateKey);
+      plateSources().delete(dish.id);
     } else {
       const unique = tab.dishes.filter((row) => row.id === dish.id).length === 1;
-      sources.current.set(dish.id, knownStation || unique ? { tab: tab.menuTypeSlug, station: dish.station } : null);
+      plateSources().set(dish.id, knownStation || unique ? { tab: tab.menuTypeSlug, station: dish.station } : null);
     }
     setPlate((prev) => {
       const next = new Map(prev);
@@ -208,8 +217,8 @@ export function MenuPicker({
   // A scan suggestion may stand for several ids (one dish listed twice).
   function toggleChip(ids: number[], station?: string) {
     if (ids.some((id) => plate.has(id))) {
-      if ([...plate.keys()].every((id) => ids.includes(id))) confirmedScan.current = null;
-      ids.forEach((id) => sources.current.delete(id));
+      if ([...plate.keys()].every((id) => ids.includes(id))) confirmedScans.current.delete(plateKey);
+      ids.forEach((id) => plateSources().delete(id));
       setPlate((prev) => {
         const next = new Map(prev);
         ids.forEach((id) => next.delete(id));
@@ -235,25 +244,40 @@ export function MenuPicker({
     ? mealTotals(picks.map((dish) => ({ dish, servings: 1 }))).nutrition.calories
     : null;
 
-  function next() {
+  function next(dishes: MenuDish[] = picks) {
     const createdAt = new Date().toISOString();
     sentDraft.current = createdAt;
     saveDraft({
       hallSlug,
       menuTypeSlug: tab.menuTypeSlug,
       meal: tab.meal,
-      foodIds: picks.map((dish) => dish.id),
-      dishSources: Object.fromEntries(picks.map((dish) => [dish.id, sources.current.get(dish.id) ?? null])),
+      foodIds: dishes.map((dish) => dish.id),
+      dishSources: Object.fromEntries(dishes.map((dish) => [dish.id, plateSources().get(dish.id) ?? null])),
       serviceDate: date,
-      dishNames: picks.map((dish) => dish.name),
+      dishNames: dishes.map((dish) => dish.name),
       photoPath: photo.path,
-      scan: confirmedScan.current
-        ? { id: confirmedScan.current, date, stations: Object.fromEntries(picks.map((dish) => [dish.id, dish.station])) }
+      scan: confirmedScans.current.get(plateKey)
+        ? { id: confirmedScans.current.get(plateKey)!, date, stations: Object.fromEntries(dishes.map((dish) => [dish.id, dish.station])) }
         : undefined,
       caption: "",
       createdAt,
     });
     startGoing(() => router.push("/rank"));
+  }
+
+  /**
+   * "I had this · rank it", offered only while your plate is empty: this dish
+   * becomes the plate, straight to ranking. With picks, the sheet adds to the plate instead.
+   */
+  function rankOnly(dish: MenuDish) {
+    const unique = tab.dishes.filter((row) => row.id === dish.id).length === 1;
+    sourcesByPlate.current.set(plateKey, new Map([[dish.id, unique ? { tab: tab.menuTypeSlug, station: dish.station } : null]]));
+    attributableScan.current = null;
+    confirmedScans.current.delete(plateKey);
+    endScan();
+    setPlate(new Map([[dish.id, dish]]));
+    setSheetDish(null);
+    next([dish]);
   }
 
   const sections = useMemo(
@@ -354,11 +378,12 @@ export function MenuPicker({
     );
   }
 
-  const status = canLog ? mealStatus(tab) : null;
+  const status = canLog ? mealStatus(hallSlug, tab) : null;
 
   return (
-    // Wide screens: the menu, with your plate in a column beside it.
-    <div className="relative pb-40 xl:pb-8">
+    // Wide screens: the menu, with your plate in a column beside it. Not
+    // relative there, so the column lines up with the page's top (dining layout).
+    <div className="relative pb-40 xl:static xl:pb-8">
       <div className="min-w-0">
       {/* Meals (or Levering's kitchens): plain words under the hall, the current one in ink. */}
       <div className="-mx-4 mt-3 flex gap-5 overflow-x-auto px-4 [scrollbar-width:none]">
@@ -498,7 +523,7 @@ export function MenuPicker({
                   <button type="button" {...rowProps(dish)} className="flex min-w-0 flex-1 items-center gap-3.5 py-3.5 text-left">
                     <span className="min-w-0 flex-1">
                       <span className="block font-serif text-[1.12rem] leading-[1.1]">{dish.name}</span>
-                      <span className="mt-1 block truncate text-[13px] text-gray-500">{metaFor(dish, !section.byStation && !oneStation)}</span>
+                      <span className="mt-1 block text-[13px] text-gray-500">{metaFor(dish, !section.byStation && !oneStation)}</span>
                     </span>
                     {scores[dish.id] && <Score score={scores[dish.id]} />}
                     {canPick && <PickMark on={on} />}
@@ -568,7 +593,7 @@ export function MenuPicker({
         mealLabel={tab.meal ? tab.label : null}
         busy={going || photo.uploading}
         busyLabel={photo.uploading ? "Uploading photo…" : null}
-        onNext={next}
+        onNext={() => next()}
         onRemove={toggle}
         onScan={scanMeal !== null && scannable && !minimizedScan ? openScan : null}
         scanStrip={minimizedScan && <ScanStrip summary={minimizedScan} onOpen={openScan} />}
@@ -583,7 +608,7 @@ export function MenuPicker({
               picks={picks}
               note={photo.uploading ? "Uploading photo…" : calories !== null && picks.length ? `About ${calories} cal` : null}
               busy={going || photo.uploading}
-              onNext={next}
+              onNext={() => next()}
             />
           }
         >
@@ -595,10 +620,10 @@ export function MenuPicker({
             menuTypeSlug={tab.menuTypeSlug}
             onScanStart={(id) => {
               attributableScan.current = plate.size === 0 ? id : null;
-              confirmedScan.current = null;
+              confirmedScans.current.delete(plateKey);
             }}
             onScanReady={(id) => {
-              if (attributableScan.current === id) confirmedScan.current = id;
+              if (attributableScan.current === id) confirmedScans.current.set(plateKey, id);
             }}
             dishes={tab.dishes}
             ambiguousFoodIds={tab.ambiguousFoodIds ?? []}
@@ -631,6 +656,36 @@ export function MenuPicker({
           setLabelDish(dish);
         }}
       >
+        {/* An empty plate: rank just this dish. With picks: add it to (or take it off) the plate, never replace it. */}
+        {sheetDish && canPick && plate.size === 0 && (
+          <button
+            type="button"
+            onClick={() => rankOnly(sheetDish)}
+            disabled={going || photo.uploading}
+            className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground text-[15px] text-background transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-30"
+          >
+            I had this · rank it
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
+              <path d="M5 12h14M13 6l6 6-6 6" />
+            </svg>
+          </button>
+        )}
+        {sheetDish && canPick && plate.size > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              toggle(sheetDish);
+              setSheetDish(null);
+            }}
+            className={`mt-5 flex h-12 w-full items-center justify-center rounded-full text-[15px] transition ${
+              plate.has(sheetDish.id)
+                ? "border border-gray-300 hover:bg-gray-100"
+                : "bg-foreground text-background hover:opacity-85"
+            }`}
+          >
+            {plate.has(sheetDish.id) ? "Take off your plate" : "Add to your plate"}
+          </button>
+        )}
         {sheetDish && favorites && saved && (
           <div className="mt-5 divide-y divide-gray-200 border-y border-gray-200">
             <label className="flex items-center justify-between gap-3 py-1.5 text-[15px]">
@@ -679,6 +734,9 @@ export function MenuPicker({
   );
 }
 
+/** A tab's plate before anything's picked. Shared and never changed (setPlate always copies). */
+const NO_PICKS: Map<number, MenuDish> = new Map();
+
 function withId(set: Set<number>, id: number, on: boolean) {
   const next = new Set(set);
   if (on) next.add(id);
@@ -697,13 +755,25 @@ function picksIn(groups: [string, MenuDish[]][], plate: Map<number, MenuDish>) {
   return groups.reduce((sum, [, dishes]) => sum + dishes.filter((dish) => plate.has(dish.id)).length, 0);
 }
 
-/** Today's line under the meals: "Serving now", "Later today", … */
-function mealStatus(tab: MenuTab) {
-  if (tab.meal === null) return "Open";
-  const order = ["breakfast", "lunch", "dinner"];
-  const now = order.indexOf(currentMeal());
-  const here = order.indexOf(tab.meal);
-  return here === now ? "Serving now" : here > now ? "Later today" : "Earlier today";
+/**
+ * Today's line under the meals, from the hall's hours: "Serving until 2 pm",
+ * "Starts at 5 pm", "Ended". The day picker beside it already says "Today", so
+ * these don't repeat it. Kitchens and the cafe go by the hall's opening hours.
+ */
+function mealStatus(hall: HallSlug, tab: MenuTab) {
+  const timing = tab.meal === null ? openTiming(hall) : mealTiming(hall, tab.meal);
+  switch (timing.state) {
+    case "unknown":
+      return "Open";
+    case "now":
+      return tab.meal === null ? `Open until ${formatTime(timing.end)}` : `Serving until ${formatTime(timing.end)}`;
+    case "later":
+      return tab.meal === null ? `Opens at ${formatTime(timing.start)}` : `Starts at ${formatTime(timing.start)}`;
+    case "ended":
+      return tab.meal === null ? "Closed for today" : "Ended";
+    case "none":
+      return tab.meal === null ? "Closed today" : "Not served today";
+  }
 }
 
 type Sections = {
@@ -956,7 +1026,7 @@ function PlateBar({
       <SideColumn>
         <aside
           aria-label="Your plate"
-          className="sticky top-8 mt-5 flex max-h-[calc(100vh-4rem)] flex-col overflow-y-auto rounded-xl bg-gray-50 p-5"
+          className="sticky top-8 flex max-h-[calc(100vh-4rem)] flex-col overflow-y-auto rounded-xl bg-gray-50 p-5"
         >
           <p className="text-[13px] text-gray-500">
             {canLog ? "Your plate" : weekday} · {hallName}

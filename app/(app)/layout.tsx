@@ -5,6 +5,7 @@ import { BottomNav, NavLinks } from "./bottom-nav";
 import { NotificationsButton, NotificationsLink } from "./notifications-button";
 import { PageRail } from "./page-rail";
 import { MenuIcon, SettingsMenu } from "./settings-menu";
+import { TopScrim } from "./top-scrim";
 
 // Shared shell for the app screens (tabs, bell, settings). There's no auth
 // check here: each page decides what signed-out visitors see.
@@ -31,6 +32,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <Suspense fallback={<NavLinks />}>
         <BottomNav />
       </Suspense>
+      <TopScrim />
       {/* Phones: the bell sits in the top right, left of the settings menu. */}
       <Suspense fallback={<NotificationsLink />}>
         <NotificationsButton />

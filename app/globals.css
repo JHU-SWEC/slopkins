@@ -19,6 +19,34 @@
   /* JHU blue, for the eatmap: real Heritage Blue on paper. Not a verdict
      color, so a busy day doesn't read as "liked". */
   --jhu-blue: #002d72;
+
+  /* The campus map on Menus (features/dining/map): ground, paths and plain
+     buildings, then each dining hall's faces (roof, south wall, side wall)
+     in its score's band, or gray when it isn't serving. */
+  --map-ground: #ebe7df;
+  --map-grass: #d3e8cf;
+  --map-plaza: #e6e4de;
+  --map-field: #b9dbb2;
+  --map-path: #e9f3e5;
+  --map-road: #ffffff;
+  --map-roof: #f7f5f1;
+  --map-wall: #d9d4cc;
+  --map-side: #cbc5bb;
+  --map-shadow: rgb(60 50 35 / 0.1);
+  --map-quad: #3f7d55;
+  --map-street: #8a8273;
+  --map-liked-roof: #9fdcbc;
+  --map-liked-front: #4fae84;
+  --map-liked-side: #3f9a73;
+  --map-fine-roof: #f3d396;
+  --map-fine-front: #d0a24d;
+  --map-fine-side: #b88a37;
+  --map-disliked-roof: #f4b1be;
+  --map-disliked-front: #d26b81;
+  --map-disliked-side: #bb5a6f;
+  --map-closed-roof: #f2efea;
+  --map-closed-front: #d9d4cc;
+  --map-closed-side: #cbc5bb;
 }
 
 @theme inline {
@@ -82,6 +110,31 @@
   --disliked: #e5788e;
   /* Use the lighter Eatmap blue on dark surfaces. */
   --jhu-blue: #68ace5;
+
+  --map-ground: #333d4e;
+  --map-grass: #2c5c52;
+  --map-plaza: #34495a;
+  --map-field: #2f7a4f;
+  --map-path: #3f7568;
+  --map-road: #20252f;
+  --map-roof: #7183b3;
+  --map-wall: #536290;
+  --map-side: #46547d;
+  --map-shadow: rgb(8 14 24 / 0.28);
+  --map-quad: #93d6b4;
+  --map-street: #c3cbd9;
+  --map-liked-roof: #6fd0a5;
+  --map-liked-front: #3f9a73;
+  --map-liked-side: #35835f;
+  --map-fine-roof: #ecc172;
+  --map-fine-front: #b88a37;
+  --map-fine-side: #9c742c;
+  --map-disliked-roof: #ef8fa2;
+  --map-disliked-front: #bb5a6f;
+  --map-disliked-side: #a14c5f;
+  --map-closed-roof: #8d96aa;
+  --map-closed-front: #666f84;
+  --map-closed-side: #596175;
 
   --color-heritage-blue: #edf2f7;
   --color-brand: #edf2f7;
@@ -214,4 +267,19 @@ body {
 /* Big text in Geist sits a touch tighter. */
 .font-serif {
   letter-spacing: -0.02em;
+}
+
+/* The campus map's base drawing (features/dining/map/base-map.ts). */
+.campus-map .m-g { fill: var(--map-grass); }
+.campus-map .m-pl { fill: var(--map-plaza); }
+.campus-map .m-fd { fill: var(--map-field); }
+.campus-map .m-pt { stroke: var(--map-path); }
+.campus-map .m-rd { stroke: var(--map-road); }
+.campus-map .m-sh { fill: var(--map-shadow); }
+.campus-map .m-wl { fill: var(--map-wall); }
+.campus-map .m-sd { fill: var(--map-side); }
+.campus-map .m-rf { fill: var(--map-roof); }
+/* Map text stays readable over buildings and grass. */
+.map-halo {
+  text-shadow: 0 0 2px var(--background), 0 0 2px var(--background), 0 0 3px var(--background);
 }

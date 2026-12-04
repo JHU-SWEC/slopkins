@@ -1,9 +1,10 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { getHall, halls } from "@/lib/halls";
+import { getHall, halls, type Hall } from "@/lib/halls";
 import { addDays, formatDay, menuDays, pickMenuDate, todayISO } from "@/lib/dates";
-import { getMenus, listMenus, servingNowIndex, type MenuTab } from "@/lib/menus";
+import { servingNowIndex } from "@/lib/hours";
+import { getMenus, listMenus, type MenuTab } from "@/lib/menus";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { PendingMealsList } from "@/features/ranking/components/PendingMeals";
 import {
@@ -13,10 +14,10 @@ import {
   getWantToTryFoodIds,
 } from "@/features/ranking/queries";
 import { DayMenu, type MenuDay } from "./day-switcher";
-import { HallTabs } from "./hall-tabs";
+import { HallFriends, HallHeading } from "./hall-heading";
 import { MenuPicker } from "./menu-picker";
-import { RememberHall } from "./remember-hall";
 import { plateScanEnabled } from "@/features/plate-scan/flag";
+import { getFriendsByHall } from "@/features/dining/hall-summaries";
 
 // Cache Components needs at least one param to prerender.
 export function generateStaticParams() {
@@ -25,7 +26,7 @@ export function generateStaticParams() {
 
 // The Log page: one hall's menu for a day (today unless ?date= picks a day from
 // last week through next week), from Nutrislice through the weekly cache in lib/menus.ts.
-// /dining sends you here, to the hall you last opened (see proxy.ts).
+// The campus map is on /dining ("All halls").
 export default function HallMenuPage({ params, searchParams }: PageProps<"/dining/[slug]">) {
   return (
     // params is URL data, so it streams in behind Suspense for instant navigation.
@@ -83,10 +84,15 @@ async function HallMenu({
     user && isToday ? getMealsWithPendingDishes(supabase, user.id).catch(() => []) : [],
   ]);
 
+  // The halls show at once; today's friends stream in without holding up the menu.
   const header = (
     <>
-      <RememberHall slug={hall.slug} />
-      <HallTabs date={isToday ? null : date} />
+      <HallHeading date={isToday ? null : date} />
+      {isToday && (
+        <Suspense>
+          <FriendsHere hall={hall} />
+        </Suspense>
+      )}
     </>
   );
 
@@ -110,7 +116,7 @@ async function HallMenu({
 
   // Today opens on the meal being served now (or the next one that has food);
   // other days start on the first tab. Levering starts on its first kitchen.
-  const firstTab = isToday ? Math.max(servingNowIndex(tabs), 0) : 0;
+  const firstTab = isToday ? Math.max(servingNowIndex(hall.slug, tabs), 0) : 0;
 
   return (
     <>
@@ -134,6 +140,13 @@ async function HallMenu({
       />
     </>
   );
+}
+
+async function FriendsHere({ hall }: { hall: Hall }) {
+  // Outside the catch: connection() defers this to request time by throwing during prerendering.
+  await connection();
+  const byHall = await getFriendsByHall().catch(() => null);
+  return <HallFriends friends={byHall?.get(hall.slug) ?? []} />;
 }
 
 // Signed-out visitors get names, stations and tags only; the macros never
@@ -167,7 +180,7 @@ function MenuFallback() {
   return (
     <>
       {/* Outside the pulse, so the hall names hold still while the menu loads. */}
-      <HallTabs date={null} />
+      <HallHeading date={null} />
       <div className="animate-pulse">
         <div className="mt-6 h-9 w-72 rounded-full bg-gray-100" />
         <div className="mt-3 h-4 w-40 rounded-full bg-gray-100" />

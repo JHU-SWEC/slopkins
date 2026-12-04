@@ -7,7 +7,7 @@ import { halls } from "@/lib/halls";
 /**
  * The halls as the page's title: big serif words, the current one in ink.
  * A size down on phones so all four fit; it scrolls sideways only on the narrowest.
- * Keeps the picked day. On phones it starts below the floating bell/menu row.
+ * Keeps the picked day. Sits under "All halls" (HallHeading).
  * The current hall comes from the URL, so the loading state right after a tap
  * already shows the new hall in ink instead of flashing all three gray.
  */
@@ -16,7 +16,7 @@ export function HallTabs({ date }: { date: string | null }) {
   return (
     <nav
       aria-label="Dining hall"
-      className="-mx-4 mt-5 flex items-baseline gap-4 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:gap-5 md:mt-0 md:px-0"
+      className="-mx-4 mt-1 flex items-baseline gap-4 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:gap-5 md:px-0"
     >
       {halls.map((hall) => (
         <Link

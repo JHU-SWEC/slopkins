@@ -68,7 +68,8 @@ export function DayMenu({ days, date, onLeave }: { days: MenuDay[]; date: string
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className={`flex items-center gap-1 text-sm transition hover:text-foreground ${
+        // -my-3 py-3: a 44px-tall tap target that takes no more room than the text.
+        className={`-my-3 flex items-center gap-1 py-3 text-sm transition hover:text-foreground ${
           pending ? "animate-pulse text-foreground" : current.isToday ? "text-gray-500" : "text-foreground"
         }`}
       >
