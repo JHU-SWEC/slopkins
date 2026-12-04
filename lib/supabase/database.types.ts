@@ -732,6 +732,7 @@ export type Database = {
           display_name: string | null
           grade: string | null
           id: string
+          is_developer: boolean
           major: string | null
           username: string
         }
@@ -742,6 +743,7 @@ export type Database = {
           display_name?: string | null
           grade?: string | null
           id: string
+          is_developer?: boolean
           major?: string | null
           username: string
         }
@@ -752,6 +754,7 @@ export type Database = {
           display_name?: string | null
           grade?: string | null
           id?: string
+          is_developer?: boolean
           major?: string | null
           username?: string
         }
