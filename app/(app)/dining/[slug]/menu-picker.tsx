@@ -1119,36 +1119,38 @@ function PlateBar({
 
   if (empty && !active && !scanStrip) return <StartMealLogButton {...pulse} />;
 
+  const instructions = !canLog ? (
+    <>
+      <p className="flex-1 font-serif text-[1.09rem] leading-tight text-gray-500">{weekday}&apos;s menu.</p>
+      {todayLink}
+    </>
+  ) : !signedIn ? (
+    <>
+      <p className="flex-1 font-serif text-[1.09rem] leading-tight text-gray-500">Log in to rank what you had.</p>
+      <Link
+        href="/login"
+        className="flex h-12 shrink-0 items-center rounded-full bg-foreground px-6 text-[15px] text-background transition hover:opacity-85"
+      >
+        Log in
+      </Link>
+    </>
+  ) : (
+    <div className="min-w-0 flex-1" role="status">
+      <p className="font-serif text-lg font-bold leading-tight">What did you eat?</p>
+      <p className="mt-1 text-sm">Tap dishes on the menu to add them to your plate.</p>
+    </div>
+  );
+
   return (
     <>
       {/* Phones and narrower laptops. */}
       <div
         data-tour="review-meal"
-        className={`fixed inset-x-0 bottom-16 z-30 border-t px-4 py-3 md:bottom-0 md:left-[72px] lg:left-52 ${empty && active ? "border-slopkins-blue/20 bg-[color-mix(in_srgb,var(--color-slopkins-blue)_12%,var(--background))]" : "border-gray-200 bg-background"} ${empty ? "" : "xl:hidden"}`}
+        className={`fixed inset-x-0 bottom-16 z-30 border-t px-4 py-3 md:bottom-0 md:left-[72px] lg:left-52 xl:hidden ${empty && active ? "border-slopkins-blue/20 bg-[color-mix(in_srgb,var(--color-slopkins-blue)_12%,var(--background))]" : "border-gray-200 bg-background"}`}
       >
         {scanStrip && <div className="mx-auto mb-3 max-w-[37.5rem]">{scanStrip}</div>}
         <div className="mx-auto flex max-w-[37.5rem] items-center gap-4">
-          {!canLog ? (
-            <>
-              <p className="flex-1 font-serif text-[1.09rem] leading-tight text-gray-500">{weekday}&apos;s menu.</p>
-              {todayLink}
-            </>
-          ) : !signedIn ? (
-            <>
-              <p className="flex-1 font-serif text-[1.09rem] leading-tight text-gray-500">Log in to rank what you had.</p>
-              <Link
-                href="/login"
-                className="flex h-12 shrink-0 items-center rounded-full bg-foreground px-6 text-[15px] text-background transition hover:opacity-85"
-              >
-                Log in
-              </Link>
-            </>
-          ) : empty ? (
-            <div className="min-w-0 flex-1" role="status">
-              <p className="font-serif text-lg font-bold leading-tight">What did you eat?</p>
-              <p className="mt-1 text-sm">Tap dishes on the menu to add them to your plate.</p>
-            </div>
-          ) : (
+          {empty ? instructions : (
             <>
               <div className="min-w-0 flex-1">
                 <p className="font-serif text-[1.09rem] leading-[1.15] text-pretty">
@@ -1163,8 +1165,18 @@ function PlateBar({
         </div>
       </div>
 
-      {/* Wide screens: the plate sits beside the menu. */}
-      {!empty && (
+      {/* Wide screens: the guide and plate sit beside the menu. */}
+      {empty ? (
+        <SideColumn>
+          <aside className="sticky top-8 rounded-xl border border-slopkins-blue/20 bg-[color-mix(in_srgb,var(--color-slopkins-blue)_12%,var(--background))] p-4">
+            {scanStrip && <div className="mb-3">{scanStrip}</div>}
+            <div className="flex items-start gap-2">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{instructions}</div>
+              {active && <CloseMealLogGuide stopPulse={pulse.stopPulse} />}
+            </div>
+          </aside>
+        </SideColumn>
+      ) : (
         <SideColumn>
           <aside
             aria-label="Your plate"

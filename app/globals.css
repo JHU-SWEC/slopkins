@@ -321,26 +321,25 @@ body {
     content: "";
     position: absolute;
     z-index: -1;
-    inset-block: 0;
+    inset: 0;
     border: 1px solid color-mix(in srgb, var(--color-slopkins-blue) 25%, transparent);
     border-radius: 0.75rem;
     background: color-mix(in srgb, var(--color-slopkins-blue) 15%, transparent);
     pointer-events: none;
     opacity: 0;
-    left: 50%;
-    width: 100cqw;
-    translate: -50% 0;
+  }
+
+  @media (width < 48rem) {
+    [data-app]:has([data-meal-guide="hall"]) [data-hall-choices-ready] [data-meal-guide-choice="hall"]::before {
+      inset-inline: auto;
+      left: 50%;
+      width: 100cqw;
+      translate: -50% 0;
+    }
   }
 
   [data-app]:has([data-meal-guide="hall"]) [data-hall-choices-ready]:has([data-hall-map-measured]) [data-meal-guide-choice="hall"]::before {
     animation: meal-guide-choice 1.8s 300ms ease-in-out;
-  }
-
-  @media (width >= 80rem) {
-    /* The right rail and grid gap shift the list 10rem left of the app center. */
-    [data-app]:has([data-meal-guide="hall"]) [data-hall-choices-ready] [data-meal-guide-choice="hall"]::before {
-      left: calc(50% + 10rem);
-    }
   }
 
   [data-app]:has([data-meal-guide="hall"]) [data-hall-choices-ready]:has([data-hall-map-measured]) [data-meal-guide-action="hall"] {

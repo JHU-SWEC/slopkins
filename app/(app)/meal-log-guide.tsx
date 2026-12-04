@@ -35,7 +35,7 @@ export function useMealLogGuide() {
   return guide;
 }
 
-const plusStyle = "fixed right-8 bottom-24 z-30 grid size-14 place-items-center rounded-full bg-[#fff] text-slopkins-blue shadow-md transition hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-slopkins-blue motion-safe:active:scale-95 md:bottom-8 dark:bg-slopkins-blue dark:text-on-slopkins-blue";
+const plusStyle = "fixed right-8 bottom-24 z-30 grid size-14 place-items-center rounded-full bg-[#fff] text-slopkins-blue shadow-md transition hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-slopkins-blue motion-safe:active:scale-95 md:hidden dark:bg-slopkins-blue dark:text-on-slopkins-blue";
 
 export function useEntryPulse() {
   const [pulsing, setPulsing] = useState(true);
@@ -66,11 +66,11 @@ export function StartMealLogButton({ pulsing, stopPulse }: ReturnType<typeof use
   );
 }
 
-export function CloseMealLogGuide({ stopPulse }: { stopPulse: () => void }) {
+export function CloseMealLogGuide({ stopPulse }: { stopPulse?: () => void }) {
   const { setActive } = useMealLogGuide();
   return (
     <button type="button" aria-label="Dismiss meal logging instructions" onClick={() => {
-      stopPulse();
+      stopPulse?.();
       setActive(false);
     }}
       className="grid size-11 shrink-0 place-items-center rounded-full text-xl text-gray-500 transition hover:bg-gray-100 hover:text-foreground">
@@ -102,14 +102,22 @@ function DiningLogEntry() {
   const pulse = useEntryPulse();
   if (!active) return <StartMealLogButton {...pulse} />;
   return (
-    <div data-meal-guide="hall" className="fixed inset-x-0 bottom-16 z-30 border-t border-slopkins-blue/20 bg-[color-mix(in_srgb,var(--color-slopkins-blue)_12%,var(--background))] px-4 py-3 md:bottom-0 md:left-[72px] lg:left-52">
+    <div data-meal-guide="hall" className="fixed inset-x-0 bottom-16 z-30 border-t border-slopkins-blue/20 bg-[color-mix(in_srgb,var(--color-slopkins-blue)_12%,var(--background))] px-4 py-3 md:bottom-0 md:left-[72px] lg:left-52 xl:hidden">
       <div className="mx-auto flex max-w-[37.5rem] items-center gap-3">
-        <div className="flex-1" role="status">
-          <p className="font-serif text-lg font-bold leading-tight">Where did you eat?</p>
-          <p className="mt-1 text-sm">Choose a dining hall on the map or in the list.</p>
-        </div>
-        <CloseMealLogGuide stopPulse={pulse.stopPulse} />
+        <HallMealLogInstructions stopPulse={pulse.stopPulse} />
       </div>
     </div>
+  );
+}
+
+export function HallMealLogInstructions({ stopPulse }: { stopPulse?: () => void }) {
+  return (
+    <>
+      <div className="min-w-0 flex-1" role="status">
+        <p className="font-serif text-lg font-bold leading-tight">Where did you eat?</p>
+        <p className="mt-1 text-sm">Choose a dining hall on the map or in the list.</p>
+      </div>
+      <CloseMealLogGuide stopPulse={stopPulse} />
+    </>
   );
 }

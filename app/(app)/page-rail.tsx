@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { HallMealLogInstructions, useMealLogGuide } from "./meal-log-guide";
 
 /**
  * The layout's right-hand column (Today's menu), except where the page fills
@@ -11,6 +12,14 @@ import { usePathname } from "next/navigation";
  */
 export function PageRail({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { active } = useMealLogGuide();
   if (pathname.startsWith("/dining/") || pathname.startsWith("/rank")) return null;
+  if (pathname === "/dining" && active) {
+    return (
+      <aside data-meal-guide="hall" className="sticky top-8 flex items-start gap-2 rounded-xl border border-slopkins-blue/20 bg-[color-mix(in_srgb,var(--color-slopkins-blue)_12%,var(--background))] p-4">
+        <HallMealLogInstructions />
+      </aside>
+    );
+  }
   return children;
 }

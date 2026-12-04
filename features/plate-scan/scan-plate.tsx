@@ -385,7 +385,7 @@ export default function ScanPlate({
       <button
         type="button"
         onClick={() => camera.current?.click()}
-        className={`${button("primary", { size: "sm" })} hidden pointer-coarse:inline-flex`}
+        className="hidden min-h-10 items-center justify-center gap-2 rounded-full bg-slopkins-blue px-4 py-2 text-center text-sm font-medium text-on-slopkins-blue transition hover:bg-slopkins-blue/85 pointer-coarse:inline-flex"
       >
         <CameraIcon />
         Take photo
@@ -433,7 +433,7 @@ export default function ScanPlate({
         type="checkbox"
         checked={useAsMealPhoto}
         onChange={(event) => setUseAsMealPhoto(event.target.checked)}
-        className="accent-brand"
+        className="accent-slopkins-blue"
       />
       Use as meal photo
     </label>

@@ -51,7 +51,7 @@ function HallList({ summaries }: { summaries: HallSummary[] | null }) {
             <li key={hall.slug} data-meal-guide-choice="hall" className="border-b border-gray-200/80">
               <Link
                 href={`/dining/${hall.slug}`}
-                className="flex items-center gap-3 py-4 transition-colors hover:bg-gray-50 md:-mx-3 md:px-3"
+                className="flex items-center gap-3 px-3 py-4 transition-colors hover:bg-gray-50"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block font-serif text-[1.12rem] leading-[1.1]">{hall.name}</span>
