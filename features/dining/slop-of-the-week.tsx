@@ -58,10 +58,13 @@ export default async function SlopOfTheWeek() {
   return (
     <section className="mt-10">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-serif text-[1.2rem] leading-none">Slop of the Week</h2>
-        <p className="text-sm text-gray-500">
-          {awards.lastWeek ? "Last week" : awards.end === todayISO() ? "Ends today" : "Ends Saturday"} ·{" "}
-          {weekRange(awards.start, awards.end)}
+        <h2 className="shrink-0 font-serif text-[1.2rem] leading-none">Slop of the Week</h2>
+        {/* On phones this wraps between its two halves, never inside the dates. */}
+        <p className="text-right text-sm text-gray-500">
+          <span className="whitespace-nowrap">
+            {awards.lastWeek ? "Last week" : awards.end === todayISO() ? "Ends today" : "Ends Saturday"} ·
+          </span>{" "}
+          <span className="whitespace-nowrap">{weekRange(awards.start, awards.end)}</span>
         </p>
       </div>
       <ul className={`mt-3 overflow-hidden ${listBox}`}>
@@ -73,7 +76,7 @@ export default async function SlopOfTheWeek() {
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] text-gray-500">{label}</p>
-                <p className="truncate font-serif text-[1.09rem] leading-tight">{award.name}</p>
+                <p className="font-serif text-[1.09rem] leading-tight text-pretty break-words">{award.name}</p>
                 <p className="text-[13px] text-gray-500">{detail}</p>
               </div>
               <SerifScore score={award.score} sentiment={bandOf(award.score)} className="text-[1.06rem]" />

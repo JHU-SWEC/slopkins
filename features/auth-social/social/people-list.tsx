@@ -44,12 +44,12 @@ export function PeopleList({
                   week") when there is one, else @username. */}
               <span className="min-w-0">
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <span className="truncate font-semibold leading-snug">{name}</span>
+                  <span className="min-w-0 break-words font-semibold leading-snug">{name}</span>
                   {person.is_developer && <DeveloperBadge insideLink />}
                 </span>
                 {(sub || showFollowsYou) && (
                   <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-sm leading-snug text-gray-500 dark:text-white/60">
-                    {sub && <span className="truncate">{sub}</span>}
+                    {sub && <span className="min-w-0 break-words">{sub}</span>}
                     {showFollowsYou && (
                       <span className="shrink-0 rounded-md bg-gray-100 px-1.5 py-0.5 text-xs font-medium dark:bg-white/10">
                         Follows you

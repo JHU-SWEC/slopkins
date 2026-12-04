@@ -184,7 +184,7 @@ export function Eatmap({ plates, today }: { plates: RankedPlate[]; today: string
                 {openPlates.map((plate) => (
                   <li key={plate.meal_id} className="flex min-w-0 items-center gap-2.5 text-sm">
                     <SerifScore score={plate.score} sentiment={plate.sentiment} className="min-w-7 text-[0.95rem]" />
-                    <span className="min-w-0 flex-1 truncate">{plate.dish_names.join(", ") || "A plate"}</span>
+                    <span className="min-w-0 flex-1 text-pretty break-words">{plate.dish_names.join(", ") || "A plate"}</span>
                     <span className="shrink-0 text-xs text-gray-500">
                       {[plate.hall_slug && getHall(plate.hall_slug)?.name, plate.meal].filter(Boolean).join(" · ")}
                     </span>

@@ -98,7 +98,7 @@ export function ProfileView({
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500">
             {/* "@maya · Junior · Computer Science". The name above is the username when there's no display name. */}
             {(profile.display_name || profile.grade || profile.major) && (
-              <span className="truncate">
+              <span className="min-w-0 break-words">
                 {[profile.display_name && `@${profile.username}`, profile.grade, profile.major].filter(Boolean).join(" · ")}
               </span>
             )}

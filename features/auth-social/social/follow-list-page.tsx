@@ -58,7 +58,7 @@ export async function FollowListPage({
       >
         ‹ Back to profile
       </Link>
-      <h1 className={`mt-3 truncate ${PAGE_TITLE}`}>{shownName(profile)}</h1>
+      <h1 className={`mt-3 break-words ${PAGE_TITLE}`}>{shownName(profile)}</h1>
       {profile.display_name && <p className="text-gray-500">@{profile.username}</p>}
 
       <FollowTabs

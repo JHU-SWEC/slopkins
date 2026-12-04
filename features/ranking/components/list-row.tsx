@@ -56,7 +56,7 @@ export function RowText({ title, detail }: { title: string; detail?: string }) {
   return (
     <span className="min-w-0 flex-1">
       <span className="block font-serif text-[1.05rem] leading-[1.15] text-pretty">{title}</span>
-      {detail && <span className="mt-1 block truncate text-[13px] text-gray-500">{detail}</span>}
+      {detail && <span className="mt-1 block text-[13px] text-gray-500">{detail}</span>}
     </span>
   );
 }
