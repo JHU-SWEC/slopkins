@@ -19,9 +19,9 @@ const weekdays = (span: Span): Week => [null, span, span, span, span, span, null
 const everyDay = (span: Span): Week => [span, span, span, span, span, span, span];
 
 /**
- * Halls with meals list each meal's hours; halls without (Levering's kitchens)
- * list when they're open. A hall missing here (the BLC cafe, whose regular hours
- * aren't posted) has no known hours and is treated as open.
+ * Halls with meals list each meal's hours; halls without (Levering's kitchens,
+ * the BLC cafe) list when they're open. A hall missing here has no known hours
+ * and is treated as open.
  */
 const HOURS: Partial<Record<HallSlug, { meals: Record<Meal, Week> } | { open: Week }>> = {
   // Hopkins Café. Breakfast runs on as continental breakfast until 11. Weekend
@@ -42,6 +42,9 @@ const HOURS: Partial<Record<HallSlug, { meals: Record<Meal, Week> } | { open: We
     },
   },
   levering: { open: weekdays([at(11), at(20)]) },
+  // Daily Grind in Brody Learning Commons. Not on Hopkins Dining's hours page:
+  // these are from the cafe's own listing.
+  blc: { open: [[at(11), at(21)], [at(8), at(21)], [at(8), at(21)], [at(8), at(21)], [at(8), at(21)], [at(8), at(19)], [at(10), at(17)]] },
 };
 
 /**
