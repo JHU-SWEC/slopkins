@@ -8,6 +8,13 @@ export const CLIP_MODEL = "Xenova/clip-vit-base-patch32";
 export const CLIP_REVISION = "6b7c523703ae26e39be4b03774966f8571c7f523";
 /** Stored with each embedding (dish_embeddings.model). */
 export const MODEL = `clip-vit-b32@${CLIP_REVISION.slice(0, 8)}`;
+/**
+ * Embeddings from the text encoder fine-tuned on JHU meal photos
+ * (scripts/plate-scan/train/). Same image encoder, so phones download
+ * nothing new. Each promotion overwrites these rows; plate_scan_models
+ * records which training run was live when.
+ */
+export const TUNED_MODEL = `${MODEL}+jhu`;
 
 /** Image encoder weights on the phone: "q4" (63.6 MB) or "q8" (89.1 MB). */
 export type VisionDtype = "q4" | "q8";

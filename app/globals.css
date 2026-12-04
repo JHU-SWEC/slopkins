@@ -90,6 +90,11 @@
   :where([data-theme="dark"]) :is(button, a).bg-white {
     background-color: var(--color-gray-100);
   }
+  /* Text boxes that light up on focus (comment box, search) go a step
+     above the page instead of white, so their light text stays readable. */
+  :where([data-theme="dark"]) .focus\:bg-white:focus {
+    background-color: var(--color-gray-100);
+  }
   :where([data-theme="dark"]) .bg-white\/80 {
     background-color: color-mix(in oklab, var(--background) 80%, transparent);
   }

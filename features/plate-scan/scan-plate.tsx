@@ -227,7 +227,7 @@ export default function ScanPlate({
         step(STEPS.model, worker.load()),
       ]);
       if (!current()) return bitmap.close();
-      if (embeddings.size === 0) {
+      if (embeddings.vectors.size === 0) {
         bitmap.close();
         throw new ScanError(
           "Scanning isn't ready for this menu yet. Pick your dishes below.",
@@ -235,7 +235,7 @@ export default function ScanPlate({
         );
       }
       setStatus("processing");
-      const groups = buildCandidates(dishes, meal, embeddings, STATIONS);
+      const groups = buildCandidates(dishes, meal, embeddings.vectors, STATIONS);
       const { chips, timings } = await step(STEPS.analyze, worker.suggest(bitmap, groups, DEFAULT_PRIOR_MAIN));
       if (!current()) return;
       console.info("[plate-scan] timings (ms)", timings);
@@ -248,7 +248,7 @@ export default function ScanPlate({
       setResult({ chips, photo: file, thumb: thumb.current });
       markRunning(false);
       setStatus("suggestions");
-      logScan(hallSlug, meal, chips);
+      logScan(hallSlug, meal, chips, embeddings.model);
     } catch (caught) {
       if (!current()) return;
       markRunning(false);

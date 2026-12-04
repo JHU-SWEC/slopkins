@@ -493,6 +493,10 @@ If `plate_scans` shows side dishes being missed (a small scoop next to a big ent
 - **Save more per scan:** extend `plate_scans` (Phase 1 already saves the chips shown) with per-crop image vectors and the chips tapped. Key it by normalized name rather than food id, since ids rotate.
 - **Why:** labeled data for a linear-probe or kNN classifier in Phase 2.
 
+### Retraining on JHU photos (added Dec 3)
+
+An automated pipeline fine-tunes CLIP's text half on posted meal photos (image half frozen, so phones download nothing new). It promotes a new model only when it beats the live one on the newest photos. See [scripts/plate-scan/train/README.md](../scripts/plate-scan/train/README.md). It waits for 150 labeled photos before training.
+
 ### Decisions
 
 - **Scope:** suggestions only, dish chips plus station chips. Region splitting and tap-to-identify move to Phase 2.

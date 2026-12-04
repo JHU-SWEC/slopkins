@@ -563,6 +563,45 @@ export type Database = {
           },
         ]
       }
+      plate_scan_models: {
+        Row: {
+          base_model: string
+          id: number
+          metrics: Json
+          photos: number
+          promoted_at: string | null
+          prompt_version: number
+          test_photos: number
+          train_photos: number
+          trained_at: string
+          weights_path: string | null
+        }
+        Insert: {
+          base_model: string
+          id?: never
+          metrics: Json
+          photos: number
+          promoted_at?: string | null
+          prompt_version: number
+          test_photos: number
+          train_photos: number
+          trained_at?: string
+          weights_path?: string | null
+        }
+        Update: {
+          base_model?: string
+          id?: never
+          metrics?: Json
+          photos?: number
+          promoted_at?: string | null
+          prompt_version?: number
+          test_photos?: number
+          train_photos?: number
+          trained_at?: string
+          weights_path?: string | null
+        }
+        Relationships: []
+      }
       plate_scans: {
         Row: {
           chips: Json

@@ -4,7 +4,7 @@ import "client-only";
 import { createClient } from "@/lib/supabase/client";
 import type { Group } from "./candidates";
 import { decodeEmbedding } from "./codec";
-import { CLIP_MODEL, CLIP_REVISION, MODEL, VISION_DTYPE } from "./model";
+import { CLIP_MODEL, CLIP_REVISION, MODEL, TUNED_MODEL, VISION_DTYPE } from "./model";
 import type { Meal } from "./names";
 import { PROMPT_VERSION } from "./prompts";
 import type { ScanRequest, ScanResponse, Timings } from "./protocol";
@@ -69,16 +69,29 @@ export function createScanner(onProgress: (loaded: number, total: number) => voi
   };
 }
 
-/** Stored embeddings for these food ids, as unit vectors. Missing ids are left out. */
+/**
+ * Stored embeddings for these food ids, as unit vectors (missing ids are left
+ * out), and which model made them. Uses the JHU fine-tuned ones when they
+ * cover every dish the original model does, else the original ones: the two
+ * never mix in one scan, since their scores aren't comparable.
+ */
 export async function fetchEmbeddings(ids: number[]) {
   const { data, error } = await createClient()
     .from("dish_embeddings")
-    .select("nutrislice_food_id, embedding, scale")
+    .select("nutrislice_food_id, model, embedding, scale")
     .in("nutrislice_food_id", ids)
-    .eq("model", MODEL)
+    .in("model", [MODEL, TUNED_MODEL])
     .eq("prompt_version", PROMPT_VERSION);
   if (error) throw new Error(error.message);
-  return new Map(data.map((row) => [row.nutrislice_food_id, decodeEmbedding(row.embedding, row.scale)]));
+  const tunedIds = new Set(data.filter((row) => row.model === TUNED_MODEL).map((row) => row.nutrislice_food_id));
+  const model =
+    tunedIds.size > 0 && data.every((row) => tunedIds.has(row.nutrislice_food_id)) ? TUNED_MODEL : MODEL;
+  const vectors = new Map(
+    data
+      .filter((row) => row.model === model)
+      .map((row) => [row.nutrislice_food_id, decodeEmbedding(row.embedding, row.scale)]),
+  );
+  return { vectors, model };
 }
 
 const MODEL_FILE = VISION_DTYPE === "q4" ? "vision_model_q4.onnx" : "vision_model_quantized.onnx";
@@ -103,13 +116,13 @@ export function requestPersist() {
 }
 
 /** Records which chips a scan showed, to compare with the meal logged later. Best effort. */
-export function logScan(hallSlug: string, meal: Meal, chips: Chip[]) {
+export function logScan(hallSlug: string, meal: Meal, chips: Chip[], model: string) {
   void createClient()
     .from("plate_scans")
     .insert({
       dining_hall_slug: hallSlug,
       meal,
-      model: MODEL,
+      model,
       prompt_version: PROMPT_VERSION,
       chips: chips.map(({ kind, ids }) => ({ kind, ids })),
     })
