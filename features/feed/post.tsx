@@ -90,7 +90,7 @@ export function Post({
           </p>
           <details className="group mt-2 text-sm">
             <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-gray-500 transition hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground [&::-webkit-details-marker]:hidden">
-              Ingredients ({post.dishes.length})
+              All Items
               <svg
                 aria-hidden="true"
                 viewBox="0 0 16 16"
