@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { timeAgo } from "@/features/auth-social/activity/shared";
 import { shownName } from "@/features/auth-social/profile/shared";
-import { VerifiedBadge } from "@/features/auth-social/profile/verified-badge";
 import { addComment, deleteComment, setCommentLiked } from "./actions";
 import { MentionInput } from "./mention-input";
 import { useConfirmed } from "./use-confirmed";
@@ -376,8 +375,7 @@ function CommentRow({
         <p>
           <Link href={`/u/${comment.person.username}`} className="font-semibold text-gray-900 hover:underline">
             {shownName(comment.person)}
-          </Link>
-          <VerifiedBadge username={comment.person.username} />{" "}
+          </Link>{" "}
           <span className="whitespace-pre-line break-words text-gray-700">
             <CommentText body={comment.body} mentions={comment.mentions ?? []} />
           </span>

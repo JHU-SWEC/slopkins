@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/features/auth-social/profile/avatar";
 import { avatarSrc, shownName } from "@/features/auth-social/profile/shared";
-import { VerifiedBadge } from "@/features/auth-social/profile/verified-badge";
 import type { FeedComment } from "./queries";
 
 type Suggestion = FeedComment["person"];
@@ -137,7 +136,6 @@ export function MentionInput({
               <span className="min-w-0">
                 <span className="block truncate font-semibold text-gray-900">
                   {shownName(person)}
-                  <VerifiedBadge username={person.username} />
                 </span>
                 {person.display_name?.trim() && (
                   <span className="block truncate text-xs text-gray-500">@{person.username}</span>

@@ -2,7 +2,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { Avatar } from "@/features/auth-social/profile/avatar";
 import { avatarSrc, shownName } from "@/features/auth-social/profile/shared";
-import { VerifiedBadge } from "@/features/auth-social/profile/verified-badge";
 import { timeAgo } from "@/features/auth-social/activity/shared";
 import { SerifScore } from "@/features/ranking/components/serif-score";
 import { mealPhotoSrc } from "@/features/ranking/photo";
@@ -61,7 +60,6 @@ export function Post({
             <Link href={profileHref} className="break-words font-medium hover:underline">
               {name}
             </Link>
-            <VerifiedBadge username={post.person.username} />
             <p className="text-sm text-gray-500">
               {post.hall ? (
                 <Link href={`/dining/${post.hall.slug}`} className="hover:underline">

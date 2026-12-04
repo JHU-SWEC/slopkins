@@ -3,7 +3,6 @@ import Link from "next/link";
 import { mealPhotoSrc } from "@/features/ranking/photo";
 import { Avatar } from "../profile/avatar";
 import { avatarSrc, shownName } from "../profile/shared";
-import { VerifiedBadge } from "../profile/verified-badge";
 import { FollowButton } from "../social/follow-button";
 import type { ActivityItem, FavoriteOnMenuItem, PostRef } from "./queries";
 import { timeAgo } from "./shared";
@@ -131,7 +130,6 @@ function PersonLink({ person }: { person: Extract<ActivityItem, { kind: "like" }
   return (
     <Link href={`/u/${person.username}`} className="relative font-semibold hover:underline">
       {shownName(person)}
-      <VerifiedBadge username={person.username} />
     </Link>
   );
 }
