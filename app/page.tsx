@@ -1,12 +1,20 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { BestRightNow } from "@/features/dining/best-right-now";
 import { GoogleSignInButton } from "@/features/auth-social/google-sign-in-button";
+import { createClient } from "@/lib/supabase/server";
 import { Logo } from "./(app)/logo";
 
 // The front door (and /login): the logo, one line, sign in. The one extra is a
 // live line at the bottom naming the best dish being served right now.
-export default function SignIn() {
+export default async function SignIn() {
+  // The home page doubles as the sign-in page. If this browser already has a
+  // valid Supabase session cookie, skip the sign-in screen and open the feed.
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  if (data?.claims.sub) redirect("/feed");
+
   return (
     <div className="relative flex min-h-dvh items-center bg-background text-foreground">
       <main className="mx-auto w-full max-w-xs px-6 py-24 text-center">
