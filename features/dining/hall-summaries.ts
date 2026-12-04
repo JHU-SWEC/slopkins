@@ -18,10 +18,10 @@ export type HallSummary = {
   open: boolean;
   /** "Serving dinner", "Dinner at 5 pm", "Done for today", "Opens at 11 am", "4 kitchens", … */
   status: string;
-  /** The top-rated main being served now (or next), liked band only; null when none. */
+  /** The top-rated main being served now (or next), liked band on MIN_PICK_PLATES+ plates only (serving-now.ts); null when none. */
   score: number | null;
-  /** The top-rated mains' names, best first (at most two), as on Today's menu. */
-  topDishes: string[];
+  /** That main's name, shown beside its score so the number explains itself. */
+  topDish: string | null;
   /** The best score among open halls. */
   isBest: boolean;
   /** People you follow who logged a meal here today, most recent first. */
@@ -38,7 +38,7 @@ export const getHallSummaries = cache(async (): Promise<HallSummary[]> => {
   await connection();
   const [statuses, tops, friends] = await Promise.all([
     Promise.all(halls.map(hallStatus)),
-    Promise.all(halls.map((hall) => topPicks(hall, 2).catch(() => null))),
+    Promise.all(halls.map((hall) => topPicks(hall, 1).catch(() => null))),
     getFriendsByHall().catch(() => new Map<string, Friend[]>()),
   ]);
   const summaries = halls.map((hall, i) => ({
@@ -46,7 +46,7 @@ export const getHallSummaries = cache(async (): Promise<HallSummary[]> => {
     name: hall.name,
     ...statuses[i],
     score: tops[i]?.picks[0]?.score ?? null,
-    topDishes: tops[i]?.picks.map((p) => p.name) ?? [],
+    topDish: tops[i]?.picks[0]?.name ?? null,
     isBest: false,
     friends: friends.get(hall.slug) ?? [],
   }));

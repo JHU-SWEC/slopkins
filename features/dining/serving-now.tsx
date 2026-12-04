@@ -9,12 +9,19 @@ import { createClient } from "@/lib/supabase/server";
 
 /** How many dishes a hall card names. */
 const PICKS = 2;
+/**
+ * Plates a dish needs before it can be a hall's pick. 1 for now, while there
+ * are few rankings, so every hall shows a score; raise to 3 (as the weekly
+ * awards use) once most halls have dishes on 3+ plates.
+ */
+const MIN_PICK_PLATES = 1;
 
 /**
  * One line for a hall card naming the top-rated mains at the meal being served
  * now (or next), e.g. "Top-rated at lunch: Butter Chicken, Jerk Chicken".
  * Scores stay on the menu page; here they read as unexplained numbers.
- * Only liked-band dishes count as picks; with none, it renders nothing.
+ * Only liked-band dishes on at least MIN_PICK_PLATES plates count as picks;
+ * with none, it renders nothing.
  * Levering has no meals, so it uses every kitchen's menu today.
  * Render in Suspense.
  */
@@ -51,7 +58,7 @@ export async function topPicks(hall: Hall, count: number) {
   const scores = await getDishScoresByFoodId(await createClient(), [...mains.keys()]).catch(() => ({}));
   const picks = Object.entries(scores)
     .map(([foodId, score]) => ({ name: mains.get(Number(foodId)) ?? "", ...score }))
-    .filter((p) => p.name && p.score > SCORE_RANGES.liked.min)
+    .filter((p) => p.name && p.score > SCORE_RANGES.liked.min && p.plates >= MIN_PICK_PLATES)
     .sort((a, b) => b.score - a.score || b.plates - a.plates)
     .slice(0, count);
   return picks.length > 0 ? { label, picks } : null;
