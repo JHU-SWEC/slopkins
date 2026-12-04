@@ -4,10 +4,11 @@ import { useRef, useState } from "react";
 import { useDismiss } from "@/lib/use-dismiss";
 
 /**
- * Macros, all in one pill. Off: an outlined "Macros" that turns them on
- * (calories on each dish). On: the pill fills and opens a small menu under it,
- * to order the menu by a nutrient (the current one checked) or hide macros.
- * Everything happens where you tapped, and the pill keeps its place.
+ * Macros, as one quiet word like the day picker ("Today ▾"): a setting, so it
+ * never outweighs the menu. Off: gray "Macros" turns them on (calories on each
+ * dish). On: the word goes ink with a ▾ and opens a small menu under it, to
+ * order the menu by a nutrient (the current one checked) or hide macros.
+ * Everything happens where you tapped, and the word keeps its place.
  */
 export function MacrosMenu<K extends string>({
   on,
@@ -33,7 +34,8 @@ export function MacrosMenu<K extends string>({
         type="button"
         onClick={() => onToggle(true)}
         aria-pressed={false}
-        className="h-8 shrink-0 rounded-full border border-gray-300 px-3 text-sm text-gray-500 transition hover:border-gray-400 hover:text-foreground"
+        // -my-3 py-3: a 44px-tall tap target that takes no more room than the text.
+        className="-my-3 shrink-0 py-3 text-sm text-gray-500 transition hover:text-foreground"
       >
         Macros
       </button>
@@ -47,7 +49,7 @@ export function MacrosMenu<K extends string>({
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="flex h-8 items-center gap-1 rounded-full border border-foreground bg-foreground pl-3 pr-2.5 text-sm text-background transition hover:opacity-85"
+        className="-my-3 flex items-center gap-1 py-3 text-sm text-foreground transition hover:opacity-70"
       >
         Macros
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-3.5">
