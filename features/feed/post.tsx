@@ -84,9 +84,31 @@ export function Post({
 
       {/* What was on the plate, as one line: a short generated title. */}
       {post.dishes.length > 0 && (
-        <p className="mt-4 break-words font-serif text-[1.2rem] leading-[1.12] text-pretty">
-          {plateTitle(post.dishes, post.meal)}
-        </p>
+        <div className="mt-4">
+          <p className="break-words font-serif text-[1.2rem] leading-[1.12] text-pretty">
+            {plateTitle(post.dishes, post.meal)}
+          </p>
+          <details className="group mt-2 text-sm">
+            <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-gray-500 transition hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-foreground [&::-webkit-details-marker]:hidden">
+              Ingredients ({post.dishes.length})
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 16 16"
+                fill="none"
+                className="size-3.5 transition-transform group-open:rotate-180"
+              >
+                <path d="m3.5 6 4.5 4 4.5-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </summary>
+            <ul className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-gray-600">
+              {post.dishes.map((dish) => (
+                <li key={dish.id} className="after:ml-2 after:text-gray-400 after:content-['·'] last:after:content-none">
+                  {dish.name}
+                </li>
+              ))}
+            </ul>
+          </details>
+        </div>
       )}
 
       {post.photoPath && (
