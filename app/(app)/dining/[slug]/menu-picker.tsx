@@ -381,13 +381,14 @@ export function MenuPicker({
 
       <div className="mt-1 flex min-h-9 items-center gap-3 text-sm text-gray-500">
         <div className="flex min-w-0 flex-1 items-center gap-1.5">
-          {status && (
+          {status && <span className="truncate">{status}</span>}
+          {/* No days to pick for a menu that never changes (the BLC cafe). */}
+          {days.length > 0 && (
             <>
-              <span className="truncate">{status}</span>
-              <span aria-hidden="true">·</span>
+              {status && <span aria-hidden="true">·</span>}
+              <DayMenu days={days} date={date} onLeave={() => setLeaving(true)} />
             </>
           )}
-          <DayMenu days={days} date={date} onLeave={() => setLeaving(true)} />
         </div>
         {showMacros && hasNutrition && (
           <SortMenu options={SORTS} value={sortKey} onChange={setSortKey} />

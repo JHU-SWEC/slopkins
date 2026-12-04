@@ -6,7 +6,7 @@ import { halls } from "@/lib/halls";
 
 /**
  * The halls as the page's title: big serif words, the current one in ink.
- * Too wide for a phone with the BLC cafe, so it scrolls sideways.
+ * A size down on phones so all four fit; it scrolls sideways only on the narrowest.
  * Keeps the picked day. On phones it starts below the floating bell/menu row.
  * The current hall comes from the URL, so the loading state right after a tap
  * already shows the new hall in ink instead of flashing all three gray.
@@ -16,14 +16,14 @@ export function HallTabs({ date }: { date: string | null }) {
   return (
     <nav
       aria-label="Dining hall"
-      className="-mx-4 mt-5 flex items-baseline gap-5 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:mt-0 md:px-0"
+      className="-mx-4 mt-5 flex items-baseline gap-4 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:gap-5 md:mt-0 md:px-0"
     >
       {halls.map((hall) => (
         <Link
           key={hall.slug}
           href={date ? `/dining/${hall.slug}?date=${date}` : `/dining/${hall.slug}`}
           aria-current={hall.slug === slug ? "page" : undefined}
-          className={`whitespace-nowrap py-1 font-serif text-[1.85rem] leading-none tracking-tight transition-colors md:text-[2.1rem] ${
+          className={`whitespace-nowrap py-1 font-serif text-[1.7rem] leading-none tracking-tight transition-colors md:text-[2.1rem] ${
             hall.slug === slug ? "text-foreground" : "text-gray-300 hover:text-gray-500"
           }`}
         >

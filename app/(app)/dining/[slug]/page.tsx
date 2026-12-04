@@ -50,7 +50,11 @@ async function HallMenu({
   // from the shared menu cache, so this stays fast.
   await connection();
   const today = todayISO();
-  const date = pickMenuDate((await searchParams).date, today);
+  // The BLC cafe's menu is the same every day, so it has no other days: it
+  // always shows today (even arriving from another hall's Friday) with no day picker.
+  const fixedMenu = hall.source === "square";
+  const date = fixedMenu ? today : pickMenuDate((await searchParams).date, today);
+  const days = fixedMenu ? [] : dayLinks(hall.slug, today);
   const isToday = date === today;
 
   // Everything here runs at once: the menu (cached) and the sign-in check
@@ -91,9 +95,11 @@ async function HallMenu({
     return (
       <>
         {header}
-        <div className="mt-6">
-          <DayMenu days={dayLinks(hall.slug, today)} date={date} />
-        </div>
+        {days.length > 0 && (
+          <div className="mt-6">
+            <DayMenu days={days} date={date} />
+          </div>
+        )}
         <p className="mt-10 font-serif text-xl text-gray-500">
           Couldn&apos;t load {isToday ? "today's" : `${formatDay(date)}'s`} menu. Try again in a bit.
         </p>
@@ -113,7 +119,7 @@ async function HallMenu({
       {/* Keyed by date so picking another day starts fresh. */}
       <MenuPicker
         key={date}
-        days={dayLinks(hall.slug, today)}
+        days={days}
         hallSlug={hall.slug}
         hallName={hall.name}
         tabs={user ? listMenus(tabs) : withoutMacros(listMenus(tabs))}
