@@ -40,6 +40,7 @@ export type MenuDish = {
   servingGrams: number | null; // serving weight, for comparing per 100 g
   tags: string[]; // e.g. "Vegan", "Contains Milk"
   isMain: boolean; // an entrée rather than a side, topping or drink; see isMainDish
+  price?: string; // e.g. "$3.50–$4.75"; only the BLC cafe lists prices (lib/square-menu.ts)
 };
 
 // Only shown at the bottom of a dish's nutrition label, so it's left out of

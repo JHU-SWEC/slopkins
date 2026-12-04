@@ -13,7 +13,8 @@ async function main() {
   const client = snapshotClient();
   const today = todayISO();
   const weeks = [...new Set(menuSnapshotDays(today).map(weekStart))];
-  const groups = halls.flatMap((hall) => weeks.map((sunday) => ({ hall, sunday })));
+  // Only Nutrislice halls have dated menus to snapshot; the cafe is read live.
+  const groups = halls.filter((hall) => hall.source === "nutrislice").flatMap((hall) => weeks.map((sunday) => ({ hall, sunday })));
   const notes: string[] = [];
   let requests = 0;
   let bytes = 0;

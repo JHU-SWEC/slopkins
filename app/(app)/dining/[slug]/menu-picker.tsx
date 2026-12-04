@@ -20,6 +20,7 @@ import { stationLabel, type HallSlug } from "@/lib/halls";
 import type { MenuDish, MenuTab, Nutrition } from "@/lib/menus";
 import { mealTotals, nutritionFor, type Basis } from "@/lib/nutrition";
 import { DayMenu, type MenuDay } from "./day-switcher";
+import { SortMenu } from "./sort-menu";
 import { NutritionFacts } from "./nutrition-facts";
 import { setShowMacros, useShowMacros } from "../use-macros";
 
@@ -155,8 +156,10 @@ export function MenuPicker({
   const canPick = signedIn && canLog;
   // "today", or e.g. "Friday" for the labels.
   const dayWord = canLog ? "today" : formatDay(date, { weekday: "long", month: undefined, day: undefined });
-  const activeSort: SortKey = showMacros ? sortKey : "menu";
   const tab = tabs[tabIndex];
+  // The BLC cafe posts no nutrition, so it gets no Macros button or nutrient sorts.
+  const hasNutrition = tab.dishes.some((dish) => dish.calories !== null);
+  const activeSort: SortKey = showMacros && hasNutrition ? sortKey : "menu";
 
   // A meal post has one meal, so switching meals starts a new plate. Levering
   // kitchens have no meal, so a plate can mix kitchens.
@@ -259,10 +262,13 @@ export function MenuPicker({
   );
   const sort = SORTS.find((s) => s.key === activeSort)!;
   const staples = useMemo(() => new Set(tab.staples), [tab.staples]);
+  // Every dish from one station (the BLC cafe's Food): naming it on each row says nothing.
+  const oneStation = useMemo(() => new Set(tab.dishes.map((dish) => dish.station)).size === 1, [tab.dishes]);
 
   function metaFor(dish: MenuDish, withStation: boolean) {
     const parts: string[] = [];
     if (withStation) parts.push(stationLabel(dish.station, tab.meal));
+    if (dish.price) parts.push(dish.price);
     if (staples.has(dish.id)) parts.push("every day");
     if (favorites?.has(dish.id)) parts.push("your favorite");
     const score = scores[dish.id];
@@ -383,29 +389,20 @@ export function MenuPicker({
           )}
           <DayMenu days={days} date={date} onLeave={() => setLeaving(true)} />
         </div>
-        {showMacros && tab.dishes.length > 0 && (
-          <select
-            value={sortKey}
-            onChange={(event) => setSortKey(event.target.value as SortKey)}
-            aria-label="Order dishes by"
-            className="cursor-pointer appearance-none bg-transparent pr-1 text-right text-sm text-gray-500 hover:text-foreground focus:outline-none"
-          >
-            {SORTS.map((s) => (
-              <option key={s.key} value={s.key}>
-                {s.label}
-              </option>
-            ))}
-          </select>
+        {showMacros && hasNutrition && (
+          <SortMenu options={SORTS} value={sortKey} onChange={setSortKey} />
         )}
         {/* Macros on or off: calories on each dish, and the sort menu, which opens to its left
             so the button itself never moves. */}
-        {signedIn && tab.dishes.length > 0 && (
+        {signedIn && hasNutrition && (
           <button
             type="button"
             onClick={() => setShowMacros(!showMacros)}
             aria-pressed={showMacros}
-            className={`shrink-0 text-sm transition ${
-              showMacros ? "text-foreground underline decoration-[1.5px] underline-offset-4" : "text-gray-500 hover:text-foreground"
+            className={`h-8 shrink-0 rounded-full border px-3 text-sm transition ${
+              showMacros
+                ? "border-foreground bg-foreground text-background hover:opacity-85"
+                : "border-gray-300 text-gray-500 hover:border-gray-400 hover:text-foreground"
             }`}
           >
             Macros
@@ -490,7 +487,7 @@ export function MenuPicker({
       {/* The headline lists ("Best today", then the other mains): big serif names with their scores. */}
       {sections.headline.map((section, sectionIndex) => (
         <section key={section.title} className="mt-9">
-          <h2 className="mb-1 text-[13px] text-gray-500">{section.title}</h2>
+          {section.title && <h2 className="mb-1 text-[13px] text-gray-500">{section.title}</h2>}
           <ul>
             {section.dishes.map((dish, index) => {
               const on = plate.has(dish.id);
@@ -500,7 +497,7 @@ export function MenuPicker({
                   <button type="button" {...rowProps(dish)} className="flex min-w-0 flex-1 items-center gap-3.5 py-3.5 text-left">
                     <span className="min-w-0 flex-1">
                       <span className="block font-serif text-[1.12rem] leading-[1.1]">{dish.name}</span>
-                      <span className="mt-1 block truncate text-[13px] text-gray-500">{metaFor(dish, true)}</span>
+                      <span className="mt-1 block truncate text-[13px] text-gray-500">{metaFor(dish, !section.byStation && !oneStation)}</span>
                     </span>
                     {scores[dish.id] && <Score score={scores[dish.id]} />}
                     {canPick && <PickMark on={on} />}
@@ -709,8 +706,12 @@ function mealStatus(tab: MenuTab) {
 }
 
 type Sections = {
-  /** The big lists up top: "Best today" (when anything earns it), then the other mains. */
-  headline: { title: string; dishes: MenuDish[] }[];
+  /**
+   * The big lists up top: "Best today" (when anything earns it), then the other
+   * mains. `byStation`: the list is one station's (its title, or the tab's only
+   * station), so its rows don't repeat the station name. No title: no heading.
+   */
+  headline: { title: string; dishes: MenuDish[]; byStation?: boolean }[];
   /** Sides, desserts and drinks by station, in menu order. */
   rest: [string, MenuDish[]][];
   /** Staples by station, in menu order. */
@@ -773,9 +774,18 @@ function buildSections(
       .sort((a, b) => scores[b.id].score - scores[a.id].score)
       .slice(0, BEST_COUNT);
     const others = mains.filter((dish) => !best.includes(dish));
+    // Every dish a main (the BLC cafe): "Mains" would be the whole menu in one
+    // list, so the mains go by station instead. A tab with one station needs
+    // no heading for it, except to set the rest apart from "Best today".
+    const stations = byStation(others);
+    const mainSections: Sections["headline"] = mains.length < daily.length
+      ? [{ title: "Mains", dishes: others }]
+      : stations.length === 1
+        ? [{ title: best.length > 0 ? "On the menu" : "", dishes: others, byStation: true }]
+        : stations.map(([station, dishes]) => ({ title: stationLabel(station, tab.meal), dishes, byStation: true }));
     headline = [
       { title: dayWord === "today" ? "Best today" : `Best on ${dayWord}`, dishes: best },
-      { title: "Mains", dishes: others },
+      ...mainSections,
     ].filter((section) => section.dishes.length > 0);
     rest = daily.filter((dish) => !dish.isMain);
     // No mains at all (a dessert-only kitchen): the rest becomes the headline.
@@ -1210,7 +1220,8 @@ function DishSheet({
           </p>
           {dish.tags.length > 0 && <p className="mt-2 text-[13px] text-gray-500">{dish.tags.join(" · ")}</p>}
           {children}
-          {signedIn && (
+          {/* No label to show for items without nutrition (the BLC cafe's). */}
+          {signedIn && Object.values(dish.nutrition).some((value) => value !== null) && (
             <button
               type="button"
               onClick={() => onNutrition(dish)}

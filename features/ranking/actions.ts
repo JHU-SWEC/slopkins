@@ -25,6 +25,11 @@ function isId(value: unknown): value is number {
   return Number.isInteger(value) && (value as number) > 0;
 }
 
+/** Nutrislice food ids are positive; the BLC cafe's are negative (lib/square-menu.ts). */
+function isFoodId(value: unknown): value is number {
+  return Number.isSafeInteger(value) && value !== 0;
+}
+
 async function signedIn() {
   const supabase = await createClient();
   const {
@@ -176,7 +181,7 @@ export async function logAndRankMealAction(input: {
   const current = hall?.menus.find((menu) => menu.menuTypeSlug === input.menuTypeSlug);
   if (!hall || !current) return { error: "That menu couldn't be found." };
 
-  const foodIds = [...new Set(input.foodIds)].filter(isId);
+  const foodIds = [...new Set(input.foodIds)].filter(isFoodId);
   if (foodIds.length === 0) return { error: "Pick at least one dish." };
   if (foodIds.length > MAX_DISHES) return { error: `A meal can have up to ${MAX_DISHES} dishes.` };
 
@@ -343,7 +348,7 @@ export async function setWantToTryAction(input: {
 
   const hall = getHall(input.hallSlug);
   const menu = hall?.menus.find((m) => m.menuTypeSlug === input.menuTypeSlug);
-  if (!hall || !menu || !isId(input.foodId)) return { error: "That dish couldn't be found." };
+  if (!hall || !menu || !isFoodId(input.foodId)) return { error: "That dish couldn't be found." };
 
   if (!input.save) {
     const { data: dish } = await supabase
@@ -406,7 +411,7 @@ export async function setFavoriteAction(input: {
 
   const hall = getHall(input.hallSlug);
   const menu = hall?.menus.find((m) => m.menuTypeSlug === input.menuTypeSlug);
-  if (!hall || !menu || !isId(input.foodId)) return { error: "That dish couldn't be found." };
+  if (!hall || !menu || !isFoodId(input.foodId)) return { error: "That dish couldn't be found." };
 
   if (!input.favorite) {
     const { data: dish } = await supabase

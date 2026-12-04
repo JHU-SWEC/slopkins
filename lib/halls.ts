@@ -11,10 +11,13 @@ export type HallMenu = {
   menuTypeSlug: string;
 };
 
-// The three JHU dining halls.
+// The JHU dining halls, plus the BLC cafe (Daily Grind, in Brody Learning Commons).
+// `source` says where the menu comes from: Nutrislice (dated menus), or the
+// cafe's Square Online store (one fixed menu; see lib/square-menu.ts).
 export const halls = [
   {
     slug: "ffc",
+    source: "nutrislice",
     name: "FFC",
     schoolSlug: "hopkins-cafe",
     menus: [
@@ -25,6 +28,7 @@ export const halls = [
   },
   {
     slug: "nolans",
+    source: "nutrislice",
     name: "Nolan's",
     schoolSlug: "nolans-on-33rd",
     menus: [
@@ -36,6 +40,7 @@ export const halls = [
   },
   {
     slug: "levering",
+    source: "nutrislice",
     name: "Levering",
     schoolSlug: "site-1",
     menus: [
@@ -45,8 +50,21 @@ export const halls = [
       { label: "Tossed Kitchen", meal: null, menuTypeSlug: "tossed-kitchen" },
     ],
   },
+  {
+    slug: "blc",
+    source: "square",
+    name: "BLC",
+    // Not a Nutrislice school: just the key for this hall's nutrislice_menus rows.
+    schoolSlug: "square-blccafe",
+    menus: [
+      { label: "Food", meal: null, menuTypeSlug: "blc-food" },
+      { label: "Drinks", meal: null, menuTypeSlug: "blc-drinks" },
+      { label: "Snacks", meal: null, menuTypeSlug: "blc-snacks" },
+    ],
+  },
 ] as const satisfies readonly {
   slug: string;
+  source: "nutrislice" | "square";
   name: string;
   schoolSlug: string;
   menus: readonly HallMenu[];

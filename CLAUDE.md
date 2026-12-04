@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 @AGENTS.md
 
-Slopkins is a Beli-style app for JHU meal-plan students: rank dining hall plates by pairwise "which plate was better?", browse today's menus (FFC, Nolan's, Levering) from the public Nutrislice API, and follow friends' meals. See [README.md](README.md) and [docs/](docs/).
+Slopkins is a Beli-style app for JHU meal-plan students: rank dining hall plates by pairwise "which plate was better?", browse today's menus (FFC, Nolan's, Levering from the public Nutrislice API; the BLC cafe from its Square store), and follow friends' meals. See [README.md](README.md) and [docs/](docs/).
 
 ## Commands
 
@@ -31,7 +31,7 @@ supabase gen types typescript --local > lib/supabase/database.types.ts
   - Middleware is `proxy.ts` (exported `proxy` function), not `middleware.ts`.
   - Pages that read the user/cookies call `await connection()` first and wrap dynamic parts in `<Suspense>`.
   - Server Actions call `refresh()` from `next/cache` after writes.
-  - Only `lib/menus.ts` uses `"use cache"` + `cacheLife("hours")` (Nutrislice weeks).
+  - Only `lib/menus.ts` uses `"use cache"` + `cacheLife("hours")` (Nutrislice weeks, the Square cafe menu).
 - **Migrations:** never edit one that has already been applied; write a new one. Commit the regenerated `lib/supabase/database.types.ts` in the same PR. Don't change schema in the Supabase dashboard, and don't push migrations to the shared project except from `main` after merge. Every table has RLS with policies.
 - Branch off `main` and open a PR; don't push to `main`.
 - `features/ranking/score.ts` (`SCORE_RANGES`, `sentimentScore`) is mirrored by the SQL function `public.sentiment_score`. Change both together.
@@ -49,7 +49,7 @@ supabase gen types typescript --local > lib/supabase/database.types.ts
 
 **Data writes go through Postgres RPCs** where they span tables or need permission logic (`log_meal`, `rank_plate`, `get_feed`, `get_posts`, `profile_rank`, `soft_delete_meal`, `set_meal_caption`, …), defined in `supabase/migrations/`. Meals and comments are soft-deleted.
 
-**Menus.** `lib/halls.ts` maps each hall to its Nutrislice school and menu-type slugs. `lib/menus.ts` fetches and caches a whole week per menu server-side (Nutrislice has no CORS). Ingredients are left out of the menu payload and fetched on demand by `app/(app)/dining/[slug]/details/route.ts`.
+**Menus.** `lib/halls.ts` maps each hall to its Nutrislice school and menu-type slugs. `lib/menus.ts` fetches and caches a whole week per menu server-side (Nutrislice has no CORS). The BLC cafe (`source: "square"`) instead has one fixed menu from its Square Online store (`lib/square-menu.ts`), the same every day and never snapshotted; its dishes get negative food ids (hashed Square ids) so they share `dishes.nutrislice_food_id` with Nutrislice's positive ids. Ingredients are left out of the menu payload and fetched on demand by `app/(app)/dining/[slug]/details/route.ts`.
 
 **Log → rank flow** (details in [features/ranking/README.md](features/ranking/README.md)):
 1. On `/dining/[slug]` (`/dining` redirects to your last hall via `proxy.ts`), the arrow on the plate bar saves **nothing**: the picked meal goes to `/rank` as a draft in sessionStorage (`features/ranking/draft.ts`). The photo and caption are added on `/rank`'s first step.

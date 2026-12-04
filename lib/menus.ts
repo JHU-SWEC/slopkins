@@ -5,6 +5,7 @@ import { cacheLife } from "next/cache";
 import { currentMeal, todayISO, weekStart } from "@/lib/dates";
 import { getHall, type Hall, type HallMenu } from "@/lib/halls";
 import { parseWeek, weekUrl, type DishDetails, type FullDish, type MenuDish, type NutrisliceWeek } from "@/lib/menu-parse";
+import { parseSquareProducts, squareProductsUrl, type SquareProductsPage } from "@/lib/square-menu";
 import { ambiguousIds, isSnapshotTabs, makeSnapshotTab, MENU_PAYLOAD_VERSION, readMenuWeek, staplesOf } from "@/lib/menu-snapshot";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -29,6 +30,7 @@ export type MenuTab<Dish extends MenuDish = MenuDish> = {
  * Dishes include their label details; use listMenus for what the browser gets.
  */
 export async function getMenus(hall: Hall, date: string): Promise<MenuTab<FullDish>[]> {
+  if (hall.source === "square") return getSquareMenus(hall);
   if (process.env.MENU_SNAPSHOTS_ENABLED !== "1") return getLiveMenus(hall, date, false);
 
   const snapshot = await getSnapshot(hall.slug, date, MENU_PAYLOAD_VERSION).catch((error: Error) => {
@@ -76,6 +78,37 @@ async function getLiveMenus(hall: Hall, date: string, requireValid = true): Prom
     const dishes = week.dishes[date] ?? [];
     return { label: menu.label, meal: menu.meal, menuTypeSlug: menu.menuTypeSlug, dishes, staples: staplesOf(week.dishes, dishes) };
   });
+}
+
+/**
+ * The BLC cafe's tabs. Its Square store has one fixed menu, the same on
+ * every date, so there are no snapshots and no staples ("Always here" would be
+ * everything). Cached like a Nutrislice week, in case the cafe edits it.
+ */
+async function getSquareMenus(hall: Hall): Promise<MenuTab<FullDish>[]> {
+  const dishes = await getSquareDishes();
+  return hall.menus.map((menu) => ({
+    label: menu.label,
+    meal: menu.meal,
+    menuTypeSlug: menu.menuTypeSlug,
+    dishes: dishes[menu.menuTypeSlug] ?? [],
+    staples: [],
+  }));
+}
+
+async function getSquareDishes() {
+  "use cache";
+  cacheLife("hours");
+  const pages: SquareProductsPage[] = [];
+  for (let page = 1; page <= 10; page++) {
+    const res = await fetch(squareProductsUrl(page), { signal: AbortSignal.timeout(15_000) });
+    if (!res.ok) throw new Error(`Square returned ${res.status} for the BLC menu`);
+    const json = (await res.json()) as SquareProductsPage;
+    pages.push(json);
+    if (page >= (json.meta?.pagination?.total_pages ?? 1)) break;
+  }
+  // A plain object: cached values are serialized.
+  return Object.fromEntries(parseSquareProducts(pages));
 }
 
 /**
