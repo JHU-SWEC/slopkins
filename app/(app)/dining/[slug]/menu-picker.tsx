@@ -4,7 +4,8 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { dishCandidates } from "@/features/plate-scan/candidates";
+import { dishCandidates, unambiguousDishes } from "@/features/plate-scan/candidates";
+import type { ScanSummary } from "@/features/plate-scan/scan-plate";
 import { useMealPhoto } from "@/features/ranking/components/meal-photo-picker";
 import { parseDraft, readDraftRaw, saveDraft, type MealDishSource } from "@/features/ranking/draft";
 import { SENTIMENT_STYLES } from "@/features/ranking/components/styles";
@@ -24,6 +25,11 @@ import { setShowMacros, useShowMacros } from "../use-macros";
 
 // The plate scanner's UI, loaded only once the camera button is tapped.
 const ScanPlate = dynamic(() => import("@/features/plate-scan/scan-plate"), { ssr: false });
+
+// The scan sheet: not there, open over the menu, or minimized to a strip on
+// the plate bar so the menu can be used while the scan (or its suggestions)
+// is kept. Both pick into the same plate.
+type ScanView = "closed" | "open" | "minimized";
 
 type SortKey = "menu" | "calories" | "protein" | "carbs" | "fat" | "sugar" | "fiber" | "sodium";
 
@@ -98,9 +104,17 @@ export function MenuPicker({
   // A scan started on an empty plate, and the scan whose suggestions built it.
   const attributableScan = useRef<string | null>(null);
   const confirmedScan = useRef<string | null>(null);
-  const [scanOpen, setScanOpen] = useState(false);
+  const [scanView, setScanView] = useState<ScanView>("closed");
+  const [scanSummary, setScanSummary] = useState<ScanSummary | null>(null);
   const [showStaples, setShowStaples] = useState(false);
-  const [query, setQuery] = useState("");
+  const [query, setSearchQuery] = useState("");
+  const [stationFilter, setStationFilter] = useState<string | null>(null);
+  const menuResults = useRef<HTMLDivElement>(null);
+
+  function setQuery(value: string) {
+    setStationFilter(null);
+    setSearchQuery(value);
+  }
   const [searching, setSearching] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>("menu");
   const [basis, setBasis] = useState<Basis>("serving");
@@ -128,7 +142,9 @@ export function MenuPicker({
     confirmedScan.current = null;
     // The photo is on the saved meal now: let go of it, don't delete it.
     photo.forget();
-    setScanOpen(false);
+    // A finished or minimized scan belonged to that plate too.
+    setScanView("closed");
+    setScanSummary(null);
     setPlate(new Map());
     // Runs only when the page is shown, not on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -149,10 +165,26 @@ export function MenuPicker({
     attributableScan.current = null;
     confirmedScan.current = null;
     setTabIndex(index);
-    setScanOpen(false);
+    endScan();
     setQuery("");
     if (!keepPlate) setPlate(new Map());
   }
+
+  function openScan() {
+    setScanView("open");
+  }
+  /** The scan is over (cancelled, cleared, or nothing worth keeping): remove the scanner. */
+  function endScan() {
+    setScanView("closed");
+    setScanSummary(null);
+  }
+  /** ×, Escape or a tap outside the sheet: keep a running scan or its suggestions, minimized. */
+  function dismissScan() {
+    if (scanSummary?.keep) setScanView("minimized");
+    else endScan();
+  }
+  // A scan or its suggestions waiting on the plate bar.
+  const minimizedScan = scanView === "minimized" && scanSummary?.keep ? scanSummary : null;
 
   function toggle(dish: MenuDish, knownStation = false) {
     if (plate.has(dish.id)) {
@@ -190,8 +222,9 @@ export function MenuPicker({
   // stations (Nolan's weekend breakfast) has none.
   const scanMeal = canScan ? tab.meal : null;
   const scannable = useMemo(
-    () => scanMeal !== null && dishCandidates(tab.dishes, scanMeal).length > 0,
-    [scanMeal, tab.dishes],
+    () => scanMeal !== null && tab.ambiguousFoodIds !== undefined &&
+      dishCandidates(unambiguousDishes(tab.dishes, tab.ambiguousFoodIds), scanMeal).length > 0,
+    [scanMeal, tab.dishes, tab.ambiguousFoodIds],
   );
 
   const picks = [...plate.values()];
@@ -221,8 +254,8 @@ export function MenuPicker({
   }
 
   const sections = useMemo(
-    () => buildSections(tab, scores, query, activeSort, basis, dayWord),
-    [tab, scores, query, activeSort, basis, dayWord],
+    () => buildSections(tab, scores, query, activeSort, basis, dayWord, stationFilter),
+    [tab, scores, query, activeSort, basis, dayWord, stationFilter],
   );
   const sort = SORTS.find((s) => s.key === activeSort)!;
   const staples = useMemo(() => new Set(tab.staples), [tab.staples]);
@@ -397,12 +430,13 @@ export function MenuPicker({
         {scanMeal !== null && scannable && (
           <button
             type="button"
-            onClick={() => setScanOpen(true)}
+            onClick={openScan}
             aria-label="Scan your plate"
-            aria-expanded={scanOpen}
-            className="-mr-2 grid size-9 place-items-center rounded-full text-gray-500 transition hover:bg-gray-100 hover:text-foreground"
+            aria-haspopup="dialog"
+            className="-mr-2 inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full px-2 text-gray-500 transition hover:bg-gray-100 hover:text-foreground md:mr-0 md:border md:border-gray-300 md:px-3"
           >
             <CameraIcon className="size-[19px]" />
+            <span className="hidden text-sm font-medium md:inline">Scan your plate</span>
           </button>
         )}
       </div>
@@ -443,34 +477,7 @@ export function MenuPicker({
       )}
 
       <div className={leaving ? "pointer-events-none opacity-40 transition-opacity" : undefined}>
-      {scanOpen && scanMeal !== null && scannable && (
-        <div className="mt-5">
-          <ScanPlate
-            key={tab.menuTypeSlug}
-            hallSlug={hallSlug}
-            meal={scanMeal}
-            date={date}
-            menuTypeSlug={tab.menuTypeSlug}
-            onScanStart={(id) => {
-              attributableScan.current = plate.size === 0 ? id : null;
-              confirmedScan.current = null;
-            }}
-            onScanReady={(id) => {
-              if (attributableScan.current === id) confirmedScan.current = id;
-            }}
-            dishes={tab.dishes}
-            isPicked={(ids) => ids.some((id) => plate.has(id))}
-            onChip={toggleChip}
-            onShowStation={(station) => {
-              setQuery(station);
-              setSearching(true);
-            }}
-            onUsePhoto={photo.pick}
-            onClose={() => setScanOpen(false)}
-          />
-        </div>
-      )}
-
+      <div ref={menuResults} className="scroll-mt-24" />
       {tab.dishes.length === 0 && (
         <p className="mt-10 font-serif text-xl text-gray-400">
           Nothing posted for {tab.label.toLowerCase()} {canLog ? "today" : `on ${dayWord}`}.
@@ -565,8 +572,54 @@ export function MenuPicker({
         busyLabel={photo.uploading ? "Uploading photo…" : null}
         onNext={next}
         onRemove={toggle}
-        onScan={scanMeal !== null && scannable && !scanOpen ? () => setScanOpen(true) : null}
+        onScan={scanMeal !== null && scannable && !minimizedScan ? openScan : null}
+        scanStrip={minimizedScan && <ScanStrip summary={minimizedScan} onOpen={openScan} />}
       />
+
+      {scanView !== "closed" && scanMeal !== null && scannable && (
+        <ScanSheet
+          open={scanView === "open"}
+          onDismiss={dismissScan}
+          footer={
+            <SheetPlate
+              picks={picks}
+              note={photo.uploading ? "Uploading photo…" : calories !== null && picks.length ? `About ${calories} cal` : null}
+              busy={going || photo.uploading}
+              onNext={next}
+            />
+          }
+        >
+          <ScanPlate
+            key={tab.menuTypeSlug}
+            hallSlug={hallSlug}
+            meal={scanMeal}
+            date={date}
+            menuTypeSlug={tab.menuTypeSlug}
+            onScanStart={(id) => {
+              attributableScan.current = plate.size === 0 ? id : null;
+              confirmedScan.current = null;
+            }}
+            onScanReady={(id) => {
+              if (attributableScan.current === id) confirmedScan.current = id;
+            }}
+            dishes={tab.dishes}
+            ambiguousFoodIds={tab.ambiguousFoodIds ?? []}
+            isPicked={(ids) => ids.some((id) => plate.has(id))}
+            onChip={toggleChip}
+            onShowStation={(station) => {
+              setScanView("minimized");
+              setStationFilter(station);
+              setSearchQuery(stationLabel(station, tab.meal));
+              setSearching(true);
+              requestAnimationFrame(() => menuResults.current?.scrollIntoView({ block: "start" }));
+            }}
+            onUsePhoto={photo.pick}
+            onDismiss={dismissScan}
+            onClose={endScan}
+            onSummary={setScanSummary}
+          />
+        </ScanSheet>
+      )}
 
       <DishSheet
         dish={sheetDish}
@@ -679,11 +732,14 @@ function buildSections(
   basis: Basis,
   /** "today", or the weekday being browsed. */
   dayWord: string,
+  stationFilter: string | null,
 ): Sections {
   const search = query.trim().toLowerCase();
   const staples = new Set(tab.staples);
-  const unique = [...new Map(tab.dishes.map((dish) => [dish.id, dish])).values()].filter(
+  const candidates = stationFilter ? tab.dishes.filter((dish) => dish.station === stationFilter) : tab.dishes;
+  const unique = [...new Map(candidates.map((dish) => [dish.id, dish])).values()].filter(
     (dish) =>
+      stationFilter !== null ||
       !search ||
       dish.name.toLowerCase().includes(search) ||
       dish.station.toLowerCase().includes(search) ||
@@ -799,6 +855,7 @@ function PlateBar({
   onNext,
   onRemove,
   onScan,
+  scanStrip,
 }: {
   hallSlug: HallSlug;
   signedIn: boolean;
@@ -813,6 +870,8 @@ function PlateBar({
   onNext: () => void;
   onRemove: (dish: MenuDish) => void;
   onScan: (() => void) | null;
+  /** A minimized scan, shown above the plate. */
+  scanStrip?: React.ReactNode;
 }) {
   const empty = picks.length === 0;
   const note = busyLabel ? busyLabel : calories !== null && !empty ? `About ${calories} cal` : null;
@@ -827,27 +886,15 @@ function PlateBar({
     </Link>
   );
 
-  const arrow = (
-    <button
-      type="button"
-      onClick={onNext}
-      disabled={busy}
-      aria-label="Next: rate this plate"
-      className="grid size-[52px] shrink-0 place-items-center rounded-full bg-foreground text-background transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-30"
-    >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-[21px]">
-        <path d="M5 12h14M13 6l6 6-6 6" />
-      </svg>
-    </button>
-  );
+  const arrow = <NextButton onNext={onNext} busy={busy} />;
   const camera = onScan && (
     <button
       type="button"
       onClick={onScan}
-      aria-label="Scan your plate"
-      className="grid size-[52px] shrink-0 place-items-center rounded-full border border-gray-200 text-gray-500 transition hover:border-gray-400 hover:text-foreground"
+      className="flex h-[52px] shrink-0 items-center gap-2 rounded-full bg-foreground pr-5 pl-4 text-[15px] text-background transition hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-foreground motion-safe:active:scale-[0.97]"
     >
-      <CameraIcon className="size-[21px]" />
+      <CameraIcon className="size-[20px]" />
+      Scan your plate
     </button>
   );
 
@@ -858,6 +905,7 @@ function PlateBar({
         data-tour="review-meal"
         className="fixed inset-x-0 bottom-16 z-30 border-t border-gray-200 bg-background px-6 py-4 md:bottom-0 md:left-[72px] lg:left-52 xl:hidden"
       >
+        {scanStrip && <div className="mx-auto mb-3 max-w-[37.5rem]">{scanStrip}</div>}
         <div className="mx-auto flex max-w-[37.5rem] items-center gap-4">
           {!canLog ? (
             <>
@@ -903,6 +951,7 @@ function PlateBar({
             {canLog ? "Your plate" : weekday} · {hallName}
             {mealLabel ? ` · ${mealLabel}` : ""}
           </p>
+          {scanStrip && <div className="mt-3">{scanStrip}</div>}
           {!canLog ? (
             <>
               <p className="mt-3 font-serif text-[1.2rem] leading-tight text-gray-500">
@@ -967,6 +1016,126 @@ function PlateBar({
         </aside>
       </SideColumn>
     </>
+  );
+}
+
+/** The round ink arrow to /rank, on the plate bar and the scan sheet. */
+function NextButton({ onNext, busy }: { onNext: () => void; busy: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onNext}
+      disabled={busy}
+      aria-label="Next: rate this plate"
+      className="grid size-[52px] shrink-0 place-items-center rounded-full bg-foreground text-background transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-30"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-[21px]">
+        <path d="M5 12h14M13 6l6 6-6 6" />
+      </svg>
+    </button>
+  );
+}
+
+/**
+ * The scanner as a sheet from the bottom on phones (centered on laptops).
+ * Minimizing closes the dialog but keeps the scanner mounted inside it, so
+ * the scan and its suggestions survive until it's cleared.
+ */
+function ScanSheet({
+  open,
+  onDismiss,
+  footer,
+  children,
+}: {
+  open: boolean;
+  onDismiss: () => void;
+  footer: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+    // A page Next hides stays mounted: never leave a modal open behind it.
+    return () => dialog.close();
+  }, [open]);
+
+  return (
+    <dialog
+      ref={ref}
+      aria-label="Scan your plate"
+      onCancel={(event) => {
+        event.preventDefault();
+        onDismiss();
+      }}
+      onClick={(event) => event.target === ref.current && onDismiss()}
+      className="mx-auto mb-0 mt-auto max-h-[88dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[26px] bg-background p-0 text-foreground backdrop:bg-black/30 open:flex motion-safe:open:animate-[sheet-up_240ms_cubic-bezier(0.2,0.8,0.2,1)] md:m-auto md:max-h-[85dvh] md:rounded-[26px]"
+    >
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-5 pt-6">{children}</div>
+      {footer}
+    </dialog>
+  );
+}
+
+/** The plate at the foot of the scan sheet: what you've picked so far, and the way to rate it. */
+function SheetPlate({
+  picks,
+  note,
+  busy,
+  onNext,
+}: {
+  picks: MenuDish[];
+  note: string | null;
+  busy: boolean;
+  onNext: () => void;
+}) {
+  const empty = picks.length === 0;
+  return (
+    <div className="flex items-center gap-4 border-t border-gray-200 px-6 py-4">
+      <div className="min-w-0 flex-1">
+        <p className={`font-serif text-[1.09rem] leading-[1.15] text-pretty ${empty ? "text-gray-400" : ""}`}>
+          {empty ? "Nothing on your plate yet." : plateSentence(picks.map((dish) => dish.name))}
+        </p>
+        {note && <p className="mt-0.5 text-[13px] text-gray-500">{note}</p>}
+      </div>
+      {!empty && <NextButton onNext={onNext} busy={busy} />}
+    </div>
+  );
+}
+
+/** A minimized scan on the plate bar: its photo and what it found. Tap to reopen. */
+function ScanStrip({ summary, onOpen }: { summary: ScanSummary; onOpen: () => void }) {
+  const label =
+    summary.status === "loading"
+      ? "Downloading the scanner…"
+      : summary.status === "processing"
+        ? "Looking at your plate…"
+        : summary.count === 0
+          ? "No suggestions from your photo"
+          : `${summary.count} ${summary.count === 1 ? "suggestion" : "suggestions"} from your photo`;
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-haspopup="dialog"
+      className="flex w-full items-center gap-3 rounded-full bg-panel py-1.5 pl-1.5 pr-4 text-left text-[14px] transition hover:bg-gray-100"
+    >
+      {summary.thumb ? (
+        // A local blob: URL, so a plain img rather than next/image.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={summary.thumb} alt="" className="size-8 shrink-0 rounded-full object-cover" />
+      ) : (
+        <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center">
+          <span className="size-4 animate-spin rounded-full border-2 border-gray-300 border-t-foreground" />
+        </span>
+      )}
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4 shrink-0 text-gray-500">
+        <path d="m6 15 6-6 6 6" />
+      </svg>
+    </button>
   );
 }
 

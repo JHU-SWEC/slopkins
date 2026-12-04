@@ -9,7 +9,7 @@ import {
   env,
   type Tensor,
 } from "@huggingface/transformers";
-import { CLIP_MODEL, CLIP_REVISION, type VisionDtype } from "@/features/plate-scan/model";
+import { CLIP_MODEL, CLIP_REVISION, TEXT_DTYPE, type VisionDtype } from "@/features/plate-scan/model";
 import { normalize } from "@/features/plate-scan/codec";
 
 env.cacheDir = ".cache/transformers";
@@ -24,7 +24,7 @@ function rows(tensor: Tensor) {
 
 export async function textEncoder() {
   const tokenizer = await AutoTokenizer.from_pretrained(CLIP_MODEL, load);
-  const model = await CLIPTextModelWithProjection.from_pretrained(CLIP_MODEL, { ...load, dtype: "fp32" });
+  const model = await CLIPTextModelWithProjection.from_pretrained(CLIP_MODEL, { ...load, dtype: TEXT_DTYPE });
   /** Unit vectors, one per text. */
   return async (texts: string[]) => {
     const out: Float32Array[] = [];

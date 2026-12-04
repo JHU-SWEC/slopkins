@@ -230,7 +230,7 @@ export function PostComments({
           type="button"
           onClick={() => setExpanded((was) => !was)}
           aria-expanded={expanded}
-          className="py-1 text-sm font-medium text-gray-500 hover:text-gray-700"
+          className="py-1 text-sm font-medium text-slopkins-blue hover:underline"
         >
           {expanded ? "Hide comments" : `View all ${list.length} comments`}
         </button>
@@ -321,7 +321,7 @@ export function PostComments({
             <button
               type="submit"
               disabled={!text.trim() || sending}
-              className="shrink-0 px-2 py-2 text-sm font-semibold text-brand disabled:opacity-40"
+              className="shrink-0 rounded-full px-3 py-2 text-sm font-semibold text-slopkins-blue transition hover:bg-gray-100 disabled:opacity-40"
             >
               Post
             </button>

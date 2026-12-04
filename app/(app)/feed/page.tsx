@@ -13,14 +13,9 @@ export const metadata: Metadata = { title: "Feed · Slopkins" };
 export default function FeedPage() {
   return (
     <>
-      {/* Phones: the home screen opens with the logo and then the posts, like
-          Instagram. The logo shares a row with the floating bell and
-          settings buttons (top-3, 36px tall, centered 30px down): 40px tall
-          and pulled up from main's 32px top padding to start at 10px, so its
-          center lines up with theirs. Laptops have the logo at the top of the
-          sidebar, so the page is titled "Your feed" instead. */}
-      <h1 className="-mt-[22px] md:mt-0">
-        <Logo className="h-10 md:hidden" />
+      {/* Keep the mobile logo aligned with the fixed bell and settings buttons. */}
+      <h1 className="sticky top-0 z-30 -mx-4 -mt-8 bg-background py-2.5 md:static md:mx-0 md:mt-0 md:bg-transparent md:py-0">
+        <Logo className="mx-auto h-10 md:hidden" />
         <span className={`hidden md:block ${PAGE_TITLE}`}>
           Your feed
         </span>

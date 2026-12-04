@@ -51,92 +51,115 @@ export function Post({
   const profileHref = `/u/${post.person.username}`;
 
   return (
-    <li className="border-b border-gray-200 py-6 first:pt-2">
-      <div className="flex items-center gap-3">
-        <Link href={profileHref} className="shrink-0">
-          <Avatar src={avatarSrc(post.person.avatar_url)} name={name} size={40} />
-        </Link>
-        <div className="min-w-0 flex-1">
-          <Link href={profileHref} className="font-medium hover:underline">
-            {name}
-          </Link>
-          <VerifiedBadge username={post.person.username} />
-          <p className="text-sm text-gray-500">
-            {post.hall ? (
-              <Link href={`/dining/${post.hall.slug}`} className="hover:underline">
-                {post.hall.name}
-              </Link>
-            ) : (
-              "A dining hall"
-            )}
-            {post.meal && <span className="capitalize"> · {post.meal}</span>}
-            {" · "}
-            <time dateTime={post.at}>{timeAgo(post.at, now)}</time>
-          </p>
-        </div>
-        {/* The plate's score in its verdict color, in the same spot on every post.
-            Your own unranked plate gets a nudge to rank it instead. */}
-        {post.ranking ? (
-          <SerifScore score={post.ranking.score} sentiment={post.ranking.sentiment} />
-        ) : (
-          mine && (
-            <Link
-              href={`/rank?meal=${post.id}`}
-              className="shrink-0 text-sm text-foreground underline decoration-gray-300 underline-offset-4 hover:decoration-foreground"
-            >
-              Rank it
+    <li className="flex items-start gap-3 border-b border-gray-200 py-6 text-left first:pt-2">
+      <Link href={profileHref} className="shrink-0">
+        <Avatar src={avatarSrc(post.person.avatar_url)} name={name} size={40} />
+      </Link>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <Link href={profileHref} className="break-words font-medium hover:underline">
+              {name}
             </Link>
-          )
+            <VerifiedBadge username={post.person.username} />
+            <p className="text-sm text-gray-500">
+              {post.hall ? (
+                <Link href={`/dining/${post.hall.slug}`} className="hover:underline">
+                  {post.hall.name}
+                </Link>
+              ) : (
+                "A dining hall"
+              )}
+              {post.meal && <span className="capitalize"> · {post.meal}</span>}
+              {" · "}
+              <time dateTime={post.at}>{timeAgo(post.at, now)}</time>
+            </p>
+          </div>
+          {/* The plate's score in its verdict color, in the same spot on every post.
+              Your own unranked plate gets a nudge to rank it instead. */}
+          {post.ranking ? (
+            <SerifScore score={post.ranking.score} sentiment={post.ranking.sentiment} />
+          ) : (
+            mine && (
+              <Link
+                href={`/rank?meal=${post.id}`}
+                className="shrink-0 text-sm text-foreground underline decoration-gray-300 underline-offset-4 hover:decoration-foreground"
+              >
+                Rank it
+              </Link>
+            )
+          )}
+        </div>
+
+        {/* What was on the plate, as one line: a short generated title. */}
+        {post.dishes.length > 0 && (
+          <div className="mt-2">
+            <p className="break-words font-serif text-[1.2rem] leading-[1.12] text-pretty">
+              {plateTitle(post.dishes, post.meal)}
+            </p>
+            <details className="group mt-2 text-sm">
+              <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-slopkins-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current [&::-webkit-details-marker]:hidden">
+                All Items
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  className="size-3.5 transition-transform group-open:rotate-180"
+                >
+                  <path d="m3.5 6 4.5 4 4.5-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </summary>
+              <ul className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-gray-600">
+                {post.dishes.map((dish) => (
+                  <li key={dish.id} className="after:ml-2 after:text-gray-400 after:content-['·'] last:after:content-none">
+                    {dish.name}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </div>
+        )}
+
+        {post.caption && (
+          <p className="mt-3 break-words whitespace-pre-line text-[15px] leading-relaxed text-gray-600">{post.caption}</p>
+        )}
+
+        {post.photoPath && (
+          // Every photo shows in the same square frame, cropped to fit: upright
+          // and sideways phone photos both keep the plate in the middle.
+          <div className="relative mt-4 aspect-square w-full max-w-sm overflow-hidden rounded-[14px] bg-gray-100">
+            <Image
+              src={mealPhotoSrc(post.photoPath)}
+              alt={`${name}'s meal${post.hall ? ` at ${post.hall.name}` : ""}`}
+              fill
+              sizes="(max-width: 480px) calc(100vw - 84px), 384px"
+              className="object-cover"
+            />
+          </div>
+        )}
+
+        {/* Like, comment (and your ⋯ menu) on the left; the bookmark on the right. */}
+        {!signedIn ? null : viewer ? (
+          <PostComments
+            mealId={post.id}
+            comments={post.comments}
+            viewer={viewer}
+            postOwnerId={post.person.id}
+            now={now}
+            showAll={showAllComments}
+            focusCommentId={focusCommentId}
+            like={<LikeButton mealId={post.id} liked={post.likedByMe} likes={post.likes} />}
+            menu={menu}
+            save={rowEnd}
+          />
+        ) : (
+          <div className="mt-2 flex items-center gap-6">
+            <LikeButton mealId={post.id} liked={post.likedByMe} likes={post.likes} />
+            {menu && <div className="-mx-3">{menu}</div>}
+            {rowEnd}
+          </div>
         )}
       </div>
-
-      {/* What was on the plate, as one line: a short generated title. */}
-      {post.dishes.length > 0 && (
-        <p className="mt-4 break-words font-serif text-[1.2rem] leading-[1.12] text-pretty">
-          {plateTitle(post.dishes, post.meal)}
-        </p>
-      )}
-
-      {post.photoPath && (
-        // Every photo shows in the same square frame, cropped to fit: upright
-        // and sideways phone photos both keep the plate in the middle.
-        <div className="relative mt-4 aspect-square w-full max-w-sm overflow-hidden rounded-[14px] bg-gray-100">
-          <Image
-            src={mealPhotoSrc(post.photoPath)}
-            alt={`${name}'s meal${post.hall ? ` at ${post.hall.name}` : ""}`}
-            fill
-            sizes="(max-width: 640px) 100vw, 384px"
-            className="object-cover"
-          />
-        </div>
-      )}
-
-      {/* What they thought, under the photo. Editable from your ⋯ menu. */}
-      {post.caption && (
-        <p className="mt-3 whitespace-pre-line text-[15px] leading-relaxed text-gray-600">{post.caption}</p>
-      )}
-
-      {/* Like, comment (and your ⋯ menu) on the left; the bookmark on the right. */}
-      {!signedIn ? null : viewer ? (
-        <PostComments
-          mealId={post.id}
-          comments={post.comments}
-          viewer={viewer}
-          postOwnerId={post.person.id}
-          now={now}
-          showAll={showAllComments}
-          focusCommentId={focusCommentId}
-          like={<LikeButton mealId={post.id} liked={post.likedByMe} likes={post.likes} />}
-          menu={menu}
-          save={rowEnd}
-        />
-      ) : (
-        <div className="mt-2 flex items-center gap-6">
-          <LikeButton mealId={post.id} liked={post.likedByMe} likes={post.likes} />
-          {menu && <div className="-mx-3">{menu}</div>}
-          {rowEnd}
-        </div>
-      )}
     </li>
   );
 }

@@ -220,6 +220,7 @@ Global score per dish: the average score of every ranked plate (`plate_rankings`
 | grade        | text        | nullable, `Freshman`, `Sophomore`, `Junior`, `Senior`, `Graduate`, `Other` |
 | major        | text        | nullable, ≤ 80 chars                                                 |
 | bio          | text        | nullable, ≤ 300 chars                                                |
+| is_developer | boolean     | not null, default false; maintainers set this for the Slopkins Dev profile badge |
 | created_at   | timestamptz |                                                                      |
 
 - Create the row with a trigger on `auth.users` insert.

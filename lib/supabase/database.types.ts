@@ -16,15 +16,18 @@ export type Database = {
     Tables: {
       activity_seen: {
         Row: {
-          seen_at: string
+          seen_at: string | null
+          favorites_seen_at: string | null
           user_id: string
         }
         Insert: {
-          seen_at?: string
+          seen_at?: string | null
+          favorites_seen_at?: string | null
           user_id: string
         }
         Update: {
-          seen_at?: string
+          seen_at?: string | null
+          favorites_seen_at?: string | null
           user_id?: string
         }
         Relationships: [
@@ -202,6 +205,7 @@ export type Database = {
       }
       dish_embeddings: {
         Row: {
+          vector_key: string | null
           embedding: string
           model: string
           name: string
@@ -211,6 +215,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          vector_key?: string | null
           embedding: string
           model: string
           name: string
@@ -220,6 +225,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          vector_key?: string | null
           embedding?: string
           model?: string
           name?: string
@@ -229,6 +235,26 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      dish_embedding_vectors: {
+        Row: { vector_key: string; embedding: string; scale: number; created_at: string }
+        Insert: { vector_key: string; embedding: string; scale: number; created_at?: string }
+        Update: { vector_key?: string; embedding?: string; scale?: number; created_at?: string }
+        Relationships: []
+      }
+      menu_snapshots: {
+        Row: { hall_slug: string; service_date: string; payload_version: number; source_week: string; fetched_at: string; tabs: Json }
+        Insert: { hall_slug: string; service_date: string; payload_version: number; source_week: string; fetched_at: string; tabs: Json }
+        Update: { hall_slug?: string; service_date?: string; payload_version?: number; source_week?: string; fetched_at?: string; tabs?: Json }
+        Relationships: [
+          {
+            foreignKeyName: "menu_snapshots_hall_slug_fkey"
+            columns: ["hall_slug"]
+            isOneToOne: false
+            referencedRelation: "dining_halls"
+            referencedColumns: ["slug"]
+          },
+        ]
       }
       dish_favorites: {
         Row: {
@@ -749,6 +775,7 @@ export type Database = {
           display_name: string | null
           grade: string | null
           id: string
+          is_developer: boolean
           major: string | null
           username: string
         }
@@ -759,6 +786,7 @@ export type Database = {
           display_name?: string | null
           grade?: string | null
           id: string
+          is_developer?: boolean
           major?: string | null
           username: string
         }
@@ -769,6 +797,7 @@ export type Database = {
           display_name?: string | null
           grade?: string | null
           id?: string
+          is_developer?: boolean
           major?: string | null
           username?: string
         }
@@ -948,6 +977,22 @@ export type Database = {
         Args: { p_body: string; p_meal_id: number; p_parent_id?: number }
         Returns: number
       }
+      publish_menu_week: {
+        Args: { p_hall: string; p_sunday: string; p_fetched_at: string; p_version: number; p_days: Json }
+        Returns: undefined
+      }
+      reconcile_menu_snapshots: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      menu_embedding_targets: {
+        Args: { p_model: string; p_prompt_version: number }
+        Returns: { food_id: number; name: string; vector_key: string }[]
+      }
+      write_menu_embeddings: {
+        Args: { p_vectors: Json; p_lookups: Json }
+        Returns: number
+      }
       add_plate_scan_event: {
         Args: { p_action: string; p_item: Json; p_scan: string; p_sequence: number }
         Returns: undefined
@@ -984,12 +1029,46 @@ export type Database = {
         Returns: Json
       }
       get_post: { Args: { p_meal_id: number }; Returns: Json }
+      get_post_detail_v2: { Args: { p_meal: string }; Returns: Json }
+      get_comments_page: {
+        Args: { p_meal: string; p_before_at?: string; p_before_id?: string }
+        Returns: Json
+      }
+      get_feed_page: { Args: { p_before_at?: string; p_before_id?: string }; Returns: Json }
+      get_profile_posts_page: {
+        Args: { p_profile: string; p_before_at?: string; p_before_id?: string }
+        Returns: Json
+      }
+      get_eatmap: { Args: { p_profile: string; p_include_total?: boolean }; Returns: Json }
+      get_rankings_page: {
+        Args: { p_profile: string; p_worst?: boolean; p_day?: string; p_window_end?: string; p_score?: string; p_meal_id?: string }
+        Returns: Json
+      }
+      count_profile_plates: { Args: { p_profile: string }; Returns: number }
+      get_follow_page: {
+        Args: { p_profile: string; p_following: boolean; p_before_at?: string; p_before_id?: string }
+        Returns: Json
+      }
+      get_bookmark_page: {
+        Args: { p_profile: string; p_plates: boolean; p_before_at?: string; p_before_id?: string }
+        Returns: Json
+      }
       get_posts: {
         Args: { p_author_ids: string[]; p_limit?: number; p_meal_ids?: number[] }
         Returns: Json
       }
       get_want_to_try: { Args: { p_user_id: string }; Returns: Json }
       mark_activity_seen: { Args: Record<PropertyKey, never>; Returns: string }
+      acknowledge_activity_page: {
+        Args: { p_expected: string; p_social?: string; p_favorites?: string }
+        Returns: Json
+      }
+      get_activity_state: { Args: Record<PropertyKey, never>; Returns: Json }
+      count_activity_events: { Args: { p_as_of: string; p_seen?: string }; Returns: number }
+      get_activity_page: {
+        Args: { p_as_of: string; p_before_at?: string; p_before_kind?: string; p_before_key?: string; p_legacy?: boolean }
+        Returns: Json
+      }
       meal_save_counts: {
         Args: { p_meal_ids: number[] }
         Returns: {

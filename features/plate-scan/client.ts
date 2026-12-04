@@ -71,16 +71,18 @@ export function createScanner(onProgress: (loaded: number, total: number) => voi
 }
 
 /** Stored embeddings for these food ids, as unit vectors. Missing ids are left out. */
-export async function fetchEmbeddings(ids: number[], signal?: AbortSignal) {
+export async function fetchEmbeddings(expected: ReadonlyMap<number, string>, signal?: AbortSignal) {
+  if (!expected.size) return new Map<number, Float32Array>();
   const query = createClient()
     .from("dish_embeddings")
-    .select("nutrislice_food_id, embedding, scale")
-    .in("nutrislice_food_id", ids)
+    .select("nutrislice_food_id, name, embedding, scale")
+    .in("nutrislice_food_id", [...expected.keys()])
     .eq("model", MODEL)
     .eq("prompt_version", PROMPT_VERSION);
   const { data, error } = await (signal ? query.abortSignal(signal) : query);
   if (error) throw new Error(error.message);
-  return new Map(data.map((row) => [row.nutrislice_food_id, decodeEmbedding(row.embedding, row.scale)]));
+  return new Map(data.flatMap((row) => expected.get(row.nutrislice_food_id) === row.name
+    ? [[row.nutrislice_food_id, decodeEmbedding(row.embedding, row.scale)] as const] : []));
 }
 
 const MODEL_FILE = VISION_DTYPE === "q4" ? "vision_model_q4.onnx" : "vision_model_quantized.onnx";
@@ -187,16 +189,18 @@ export function recordScan(
 /** Fetch only items at suggested stations, in small batches for the REST URL. */
 export async function rankStations(
   dishes: MenuDish[], chips: Chip[], crops: Float32Array[],
-  known: ReadonlyMap<number, Float32Array>, signal: AbortSignal,
+  signal: AbortSignal,
 ): Promise<StationResults> {
   const stations = new Set(chips.flatMap((chip) => chip.station ? [chip.station] : []));
   if (!stations.size) return { status: "none", items: {} };
-  const ids = [...new Set(dishes.filter((dish) => stations.has(dish.station) && isStationItem(dish.name)).map((dish) => dish.id))];
-  const missing = ids.filter((id) => !known.has(id));
-  const batches: number[][] = [];
-  for (let offset = 0; offset < missing.length; offset += 80) batches.push(missing.slice(offset, offset + 80));
+  const expected = new Map(dishes.filter((dish) => stations.has(dish.station) && isStationItem(dish.name))
+    .map((dish) => [dish.id, dish.name]));
+  const entries = [...expected];
+  const batches: Map<number, string>[] = [];
+  for (let offset = 0; offset < entries.length; offset += 80) batches.push(new Map(entries.slice(offset, offset + 80)));
+  // Recheck the server read policy even for IDs that were visible in the first pass.
   const reads = await Promise.allSettled(batches.map((batch) => fetchEmbeddings(batch, signal)));
-  const vectors = new Map(known);
+  const vectors = new Map<number, Float32Array>();
   let failed = 0;
   for (const read of reads) {
     if (read.status === "rejected") failed++;
@@ -206,7 +210,7 @@ export async function rankStations(
     station, suggest(stationItems(dishes, station, vectors), crops, { priorMain: 0, top: 6 }),
   ]));
   const status = Object.values(items).some((list) => list.length > 0)
-    ? failed || ids.some((id) => !vectors.has(id)) ? "partial" : "ready"
+    ? failed || entries.some(([id]) => !vectors.has(id)) ? "partial" : "ready"
     : failed ? "failed" : "empty";
   return { status, items };
 }

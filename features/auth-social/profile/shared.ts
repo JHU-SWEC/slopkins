@@ -4,7 +4,7 @@ import type { Tables } from "@/lib/supabase/database.types";
 export type Profile = Pick<
   Tables<"profiles">,
   "id" | "username" | "display_name" | "avatar_url" | "grade" | "major" | "bio" | "created_at"
->;
+> & { is_developer?: Tables<"profiles">["is_developer"] };
 
 export type ProfileData = {
   profile: Profile;
