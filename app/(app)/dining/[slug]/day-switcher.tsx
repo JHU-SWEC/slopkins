@@ -54,7 +54,7 @@ export function DayMenu({ days, date, onLeave }: { days: MenuDay[]; date: string
   }
 
   // Whole weeks from the Sunday before the first day to the Saturday after the
-  // last; days outside the range show as faint numbers.
+  // last (menuDays is already whole weeks); any day outside it shows faint.
   const byDate = new Map(days.map((day) => [day.date, day]));
   const first = weekStart(days[0].date);
   const last = addDays(weekStart(days[days.length - 1].date), 6);

@@ -15,8 +15,8 @@ export async function GET(request: NextRequest, { params }: RouteContext<"/dinin
   const { searchParams } = request.nextUrl;
   const date = searchParams.get("date") ?? "";
   const foodId = Number(searchParams.get("food"));
-  // Only days a menu page can show (plus the day that just fell off the start,
-  // for a page left open past midnight), so nobody can make the server fetch
+  // Only days a menu page can show (plus yesterday's range, for a page left
+  // open past Saturday midnight), so nobody can make the server fetch
   // arbitrary weeks.
   const days = menuDetailDays();
   if (!hall || !days.includes(date) || !Number.isInteger(foodId)) {

@@ -42,11 +42,12 @@ test("rejects malformed rows and missing or repeated service dates", () => {
   assert.throws(() => readMenuWeek({ days: [days[0], ...days] }, sunday), /repeated/);
 });
 
-test("fetch coverage includes the detail route day and tomorrow's browse window", () => {
+test("fetch coverage includes yesterday's and tomorrow's browse windows", () => {
+  // Saturday: today's window is last week to next week; Sunday's moves on a week.
   const saturday = "2026-12-05";
   const dates = menuSnapshotDays(saturday);
-  assert.equal(dates.length, 17);
-  assert.equal(dates[0], "2026-11-27");
-  assert.equal(dates.at(-1), "2026-12-13");
+  assert.equal(dates.length, 28);
+  assert.equal(dates[0], "2026-11-22");
+  assert.equal(dates.at(-1), "2026-12-19");
   assert.equal(new Set(dates.map(weekStart)).size, 4);
 });

@@ -1,9 +1,8 @@
 // Menu days as YYYY-MM-DD strings in Baltimore time, whatever the server's
 // or browser's timezone.
 
-/** How many days back and ahead of today you can look at menus. */
-export const MENU_DAYS_BACK = 7;
-export const MENU_DAYS_AHEAD = 7;
+/** How many whole Sunday-to-Saturday weeks you can browse: last week, this week and next week. */
+export const MENU_WEEKS = 3;
 
 /** Today's date as YYYY-MM-DD in Baltimore. */
 export function todayISO() {
@@ -34,15 +33,24 @@ export function weekStart(date: string) {
   return addDays(date, -new Date(`${date}T00:00:00Z`).getUTCDay());
 }
 
-/** The days you can browse menus for: the past week, today and the coming week, in order. */
+/**
+ * The days you can browse menus for, in order: every day of last week, this
+ * week and next week (Sunday to Saturday). Nutrislice serves whole weeks, so
+ * next Saturday costs no more to show than tomorrow; days it hasn't published
+ * yet just show an empty menu.
+ */
 export function menuDays(today = todayISO()) {
-  return Array.from({ length: MENU_DAYS_BACK + 1 + MENU_DAYS_AHEAD }, (_, i) => addDays(today, i - MENU_DAYS_BACK));
+  const first = addDays(weekStart(today), -7);
+  return Array.from({ length: MENU_WEEKS * 7 }, (_, i) => addDays(first, i));
 }
 
-/** The details route also allows the day that just fell out of the browse window. */
+/**
+ * The details route also allows the days that just fell out of the browse
+ * window: a menu opened before midnight (before Sunday's, a whole week) can
+ * still load its details.
+ */
 export function menuDetailDays(today = todayISO()) {
-  const days = menuDays(today);
-  return [addDays(days[0], -1), ...days];
+  return [...new Set([...menuDays(addDays(today, -1)), ...menuDays(today)])];
 }
 
 /** Include tomorrow's newest date before the Eastern midnight rollover. */

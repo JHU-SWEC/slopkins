@@ -23,8 +23,8 @@ export function generateStaticParams() {
   return halls.map((hall) => ({ slug: hall.slug }));
 }
 
-// The Log page: one hall's menu for a day (today unless ?date= picks a day in
-// the past or coming week), from Nutrislice through the weekly cache in lib/menus.ts.
+// The Log page: one hall's menu for a day (today unless ?date= picks a day from
+// last week through next week), from Nutrislice through the weekly cache in lib/menus.ts.
 // /dining sends you here, to the hall you last opened (see proxy.ts).
 export default function HallMenuPage({ params, searchParams }: PageProps<"/dining/[slug]">) {
   return (
@@ -145,7 +145,7 @@ function withoutMacros(tabs: MenuTab[]): MenuTab[] {
   }));
 }
 
-// The past week, today and the coming week. Only today can be logged; other
+// Last week, this week and next week. Only today can be logged; other
 // days are for looking.
 function dayLinks(slug: string, today: string): MenuDay[] {
   const relative: Record<string, string> = { [addDays(today, -1)]: "Yesterday", [today]: "Today", [addDays(today, 1)]: "Tomorrow" };
