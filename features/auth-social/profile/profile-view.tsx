@@ -93,8 +93,23 @@ export function ProfileView({
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h1 className="line-clamp-2 break-words font-serif text-[1.75rem] font-normal leading-none text-foreground md:text-[2rem]">{name}</h1>
             {profile.is_developer && (
-              <span className="inline-flex items-center rounded-full border border-brand/25 bg-brand/5 px-2 py-1 text-[11px] font-semibold leading-none text-brand">
-                Slopkins Dev
+              <span
+                tabIndex={0}
+                role="img"
+                aria-label="Slopkins Dev"
+                className="group/dev relative inline-flex size-6 shrink-0 align-middle focus-visible:rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              >
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-y-0 left-0 z-10 flex w-6 items-center overflow-hidden rounded-full border-2 border-[#102abf] text-[#102abf] transition-[width] duration-200 ease-out group-hover/dev:w-24 group-focus/dev:w-24 motion-reduce:transition-none"
+                >
+                  <span className="absolute inset-0 grid place-items-center text-[11px] leading-none group-hover/dev:invisible group-focus/dev:invisible">
+                    ★
+                  </span>
+                  <span className="invisible w-24 shrink-0 whitespace-nowrap text-center font-sans text-xs font-medium leading-none group-hover/dev:visible group-focus/dev:visible">
+                    Slopkins Dev
+                  </span>
+                </span>
               </span>
             )}
           </div>
