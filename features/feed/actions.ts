@@ -5,7 +5,7 @@
 // timestamp and the app hides the post, photo, or comment.
 import { refresh } from "next/cache";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
-import type { FeedPost } from "./queries";
+import type { FeedComment, FeedPost } from "./queries";
 
 export type PostPatch = Partial<Pick<FeedPost, "caption" | "photoPath" | "likedByMe" | "likes" | "savedByMe" | "saves">>;
 export type ActionResult = { error?: string; patch?: PostPatch; deleted?: true };
@@ -119,7 +119,7 @@ const MAX_COMMENT = 500;
  * Adds a comment to a post, or a reply when `parentId` is a comment on it.
  * @mentions of real usernames are saved (and notify them) by add_comment.
  */
-export async function addComment(mealId: number, body: string, parentId?: number | null): Promise<ActionResult> {
+export async function addComment(mealId: number, body: string, parentId?: number | null): Promise<ActionResult & { comment?: FeedComment }> {
   const supabase = await createClient();
   const {
     data: { user },
@@ -131,7 +131,7 @@ export async function addComment(mealId: number, body: string, parentId?: number
   if (text.length > MAX_COMMENT) return { error: `Comments can be up to ${MAX_COMMENT} characters.` };
   if (parentId != null && !isId(parentId)) return { error: "That comment couldn't be found." };
 
-  const { error } = await supabase.rpc("add_comment", {
+  const { data: commentId, error } = await supabase.rpc("add_comment", {
     p_meal_id: mealId,
     p_body: text,
     ...(parentId ? { p_parent_id: parentId } : {}),
@@ -142,8 +142,11 @@ export async function addComment(mealId: number, body: string, parentId?: number
     if (error.message.includes("Comment not found")) return { error: "That comment was deleted." };
     return { error: "Couldn't post your comment. Please try again." };
   }
+  const { data } = await supabase.rpc("get_comment_focus", { p_meal: mealId, p_comment: commentId });
+  const focus = data as { root: FeedComment; reply: FeedComment | null } | null;
   refresh();
-  return {};
+  const comment = focus?.reply ?? focus?.root;
+  return comment ? { comment } : {};
 }
 
 /** Hides a comment. Works for its author and for the post's owner. */

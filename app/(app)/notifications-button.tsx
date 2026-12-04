@@ -18,7 +18,7 @@ export function NotificationsButton() {
 
 // Rendered without the active state while the pathname is unknown.
 export function NotificationsLink({ active = false }: { active?: boolean }) {
-  const count = useNewActivityCount(active);
+  const count = useNewActivityCount();
   return (
     <Link
       href="/activity"

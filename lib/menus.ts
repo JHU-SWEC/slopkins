@@ -67,9 +67,14 @@ async function getSnapshot(hallSlug: Hall["slug"], date: string, version: number
 }
 
 async function getLiveMenus(hall: Hall, date: string, requireValid = true): Promise<MenuTab<FullDish>[]> {
-  const weeks = await Promise.all(hall.menus.map((menu) => getWeek(hall.schoolSlug, menu.menuTypeSlug, weekStart(date))));
+  return (await getLiveMenuObservations(hall, date, requireValid)).tabs;
+}
+
+async function getLiveMenuObservations(hall: Hall, date: string, requireValid: boolean, fresh = false) {
+  const readWeek = fresh ? fetchWeek : getWeek;
+  const weeks = await Promise.all(hall.menus.map((menu) => readWeek(hall.schoolSlug, menu.menuTypeSlug, weekStart(date))));
   const conflicts = ambiguousIds(weeks.flatMap((week) => week.observations?.[date] ?? []));
-  return hall.menus.map((menu, index) => {
+  const tabs = hall.menus.map((menu, index) => {
     const week = weeks[index];
     if (week.observations && Object.hasOwn(week.observations, date)) {
       return { ...makeSnapshotTab(menu, { dishes: week.dishes, observations: week.observations }, date), ambiguousFoodIds: conflicts };
@@ -78,6 +83,26 @@ async function getLiveMenus(hall: Hall, date: string, requireValid = true): Prom
     const dishes = week.dishes[date] ?? [];
     return { label: menu.label, meal: menu.meal, menuTypeSlug: menu.menuTypeSlug, dishes, staples: staplesOf(week.dishes, dishes) };
   });
+  return { tabs, fetchedAt: Math.min(...weeks.map((week) => week.fetchedAt ?? NaN)) };
+}
+
+/** Strict observations for a notification visit whose Baltimore date is pinned by the caller. */
+export async function getNotificationMenu(hall: Hall, date: string, asOf: number) {
+  if (hall.source === "square") {
+    const tabs = await getSquareMenus(hall);
+    return { tabs, complete: date === todayISO() };
+  }
+  const fresh = (observation: { fetchedAt: number }) =>
+    Number.isFinite(observation.fetchedAt) && asOf - observation.fetchedAt < 24 * 60 * 60_000;
+  const snapshot = process.env.MENU_SNAPSHOTS_ENABLED === "1"
+    ? await getSnapshot(hall.slug, date, MENU_PAYLOAD_VERSION).catch(() => null)
+    : null;
+  if (snapshot && fresh(snapshot)) return { tabs: snapshot.tabs, complete: true };
+  const cached = await getLiveMenuObservations(hall, date, true).catch(() => null);
+  if (cached && fresh(cached)) return { tabs: cached.tabs, complete: true };
+  const live = await getLiveMenuObservations(hall, date, true, true).catch(() => null);
+  if (live && fresh(live)) return { tabs: live.tabs, complete: true };
+  return { tabs: snapshot?.tabs ?? cached?.tabs ?? [], complete: false };
 }
 
 /**
@@ -157,13 +182,18 @@ async function getWeek(
   "use cache";
   // Refreshed in the background after an hour, in case the hall edits it.
   cacheLife("hours");
+  return fetchWeek(schoolSlug, menuTypeSlug, sunday);
+}
+
+async function fetchWeek(schoolSlug: string, menuTypeSlug: string, sunday: string) {
   const res = await fetch(weekUrl(schoolSlug, menuTypeSlug, sunday), { signal: AbortSignal.timeout(15_000) });
   if (!res.ok) throw new Error(`Nutrislice returned ${res.status} for ${menuTypeSlug}`);
   const raw: unknown = await res.json();
+  const fetchedAt = Date.now();
   try {
-    return readMenuWeek(raw, sunday, []);
+    return { ...readMenuWeek(raw, sunday, []), fetchedAt };
   } catch {
     // Retain the pre-import reader for rollback. Strict fallback rejects this result.
-    return { dishes: parseWeek(raw as NutrisliceWeek), observations: null };
+    return { dishes: parseWeek(raw as NutrisliceWeek), observations: null, fetchedAt };
   }
 }

@@ -1,13 +1,19 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { markActivitySeenNow } from "./queries";
+import { acknowledgeActivity, readActivityReceipt } from "./pages";
+import type { ActivityWatermarks } from "./page-types";
 
 /**
  * Remember when you last opened Activity, so the next visit (on any device)
  * can highlight what's new. No refresh(): this page keeps its "New"
  * highlights until you come back.
  */
-export async function markActivitySeen() {
-  await markActivitySeenNow(await createClient(), null);
+export async function markActivitySeen(receipt: string): Promise<ActivityWatermarks | null> {
+  try {
+    return await acknowledgeActivity(await createClient(), readActivityReceipt(receipt));
+  } catch (error) {
+    console.warn("[activity] acknowledgment", error);
+    return null;
+  }
 }

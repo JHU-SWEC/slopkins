@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 import { EmptyState, PAGE_TITLE } from "@/lib/ui";
-import { ActivityList } from "./activity-list";
-import type { ActivityItem } from "./queries";
+import { PagedActivity, type ActivityDisplay } from "./paged-activity";
 
 type Loaded =
   | { signedIn: false }
-  | { signedIn: true; items: ActivityItem[]; now: number; lastSeen: string | null };
+  | { signedIn: true; visit: ActivityDisplay };
 
 /**
  * Laptops: notifications slide out from the left edge in place of the
@@ -19,13 +19,29 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
-    fetch("/activity/panel", { cache: "no-store" })
-      .then((res) => (res.ok ? (res.json() as Promise<Loaded>) : Promise.reject()))
-      .then((loaded) => !cancelled && setData(loaded))
-      .catch(() => !cancelled && setFailed(true));
+    let viewer: string | null | undefined;
+    let pending: AbortController | undefined;
+    const { data: auth } = createClient().auth.onAuthStateChange((_, session) => {
+      const id = session?.user.id ?? null;
+      if (viewer === id) return;
+      viewer = id;
+      pending?.abort();
+      setFailed(false);
+      if (!id) {
+        setData({ signedIn: false });
+        return;
+      }
+      setData(null);
+      const controller = new AbortController();
+      pending = controller;
+      fetch("/activity/panel/v2", { cache: "no-store", signal: controller.signal })
+        .then((res) => (res.ok ? (res.json() as Promise<Loaded>) : Promise.reject()))
+        .then((loaded) => { if (!controller.signal.aborted) setData(loaded); })
+        .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    });
     return () => {
-      cancelled = true;
+      auth.subscription.unsubscribe();
+      pending?.abort();
     };
   }, []);
 
@@ -66,13 +82,8 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
             <EmptyState action={{ label: "Log in", href: "/login" }}>
               Log in to see who followed you and who liked, commented on or bookmarked your posts.
             </EmptyState>
-          ) : data.items.length === 0 ? (
-            <EmptyState action={{ label: "Find people to follow", href: "/explore" }}>
-              No notifications yet. When people follow you, like, comment on or bookmark your posts, or a favorite dish is on the menu,
-              you&apos;ll see it here.
-            </EmptyState>
           ) : (
-            <ActivityList items={data.items} lastSeen={data.lastSeen} now={data.now} />
+            <PagedActivity visit={data.visit} preview />
           )}
         </div>
       </aside>
