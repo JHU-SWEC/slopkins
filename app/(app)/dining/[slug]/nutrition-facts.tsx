@@ -93,6 +93,12 @@ export function NutritionFacts({
     if (dish && !dialog.open) dialog.showModal();
     if (!dish && dialog.open) dialog.close();
   }, [dish]);
+  // A page Next hides stays mounted: never leave a modal open behind it.
+  // Closing fires onClose, so the label's dish is cleared too.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    return () => dialog?.close();
+  }, []);
 
   const hasNutrition = dish && Object.values(dish.nutrition).some((value) => value !== null);
   // Per 100 g needs the serving weight; fall back to per serving without it.

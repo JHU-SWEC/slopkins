@@ -62,7 +62,9 @@ export function DayMenu({ days, date, onLeave }: { days: MenuDay[]; date: string
   for (let d = first; d <= last; d = addDays(d, 1)) cells.push(d);
 
   return (
-    <div ref={box} className="relative">
+    // Phones: not relative, so the calendar opens from the left edge of the row
+    // around it (it would run off the screen from the day's word). Wider: under the word.
+    <div ref={box} className="md:relative">
       <button
         type="button"
         onClick={() => setOpen(!open)}

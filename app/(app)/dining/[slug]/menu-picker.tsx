@@ -16,12 +16,12 @@ import type { DishScore } from "@/features/ranking/queries";
 import { RARITIES, rarityOf } from "@/features/ranking/rarity";
 import { bandOf, formatScore, SCORE_RANGES } from "@/features/ranking/score";
 import { formatDay } from "@/lib/dates";
-import { formatTime, mealTiming, openTiming } from "@/lib/hours";
+import { formatTime, mealTiming, openTiming, servingNowIndex } from "@/lib/hours";
 import { stationLabel, type HallSlug } from "@/lib/halls";
 import type { MenuDish, MenuTab, Nutrition } from "@/lib/menus";
 import { mealTotals, nutritionFor, type Basis } from "@/lib/nutrition";
 import { DayMenu, type MenuDay } from "./day-switcher";
-import { SortMenu } from "./sort-menu";
+import { MacrosMenu } from "./macros-menu";
 import { NutritionFacts } from "./nutrition-facts";
 import { setShowMacros, useShowMacros } from "../use-macros";
 
@@ -127,6 +127,14 @@ export function MenuPicker({
   const [leaving, setLeaving] = useState(false);
   const [saved, setSaved] = useState(() => (savedFoodIds ? new Set(savedFoodIds) : null));
   const [favorites, setFavorites] = useState(() => (favoriteFoodIds ? new Set(favoriteFoodIds) : null));
+  // Both start from the server and change here at once on a tap. When the
+  // server sends new lists (a refresh, or a change made elsewhere), they win.
+  const [listsFromServer, setListsFromServer] = useState({ savedFoodIds, favoriteFoodIds });
+  if (listsFromServer.savedFoodIds !== savedFoodIds || listsFromServer.favoriteFoodIds !== favoriteFoodIds) {
+    setListsFromServer({ savedFoodIds, favoriteFoodIds });
+    setSaved(savedFoodIds ? new Set(savedFoodIds) : null);
+    setFavorites(favoriteFoodIds ? new Set(favoriteFoodIds) : null);
+  }
   const searchBox = useRef<HTMLInputElement>(null);
   // The draft this plate went to /rank as (its createdAt), until it's ranked.
   const sentDraft = useRef<string | null>(null);
@@ -158,7 +166,9 @@ export function MenuPicker({
   const canPick = signedIn && canLog;
   // "today", or e.g. "Friday" for the labels.
   const dayWord = canLog ? "today" : formatDay(date, { weekday: "long", month: undefined, day: undefined });
-  const tab = tabs[tabIndex];
+  // Clamped: a refresh can bring fewer tabs than the one you were on.
+  const activeTab = Math.min(tabIndex, tabs.length - 1);
+  const tab = tabs[activeTab];
   // The BLC cafe posts no nutrition, so it gets no Macros button or nutrient sorts.
   const hasNutrition = tab.dishes.some((dish) => dish.calories !== null);
   const activeSort: SortKey = showMacros && hasNutrition ? sortKey : "menu";
@@ -181,6 +191,21 @@ export function MenuPicker({
     endScan();
     setQuery("");
   }
+
+  // This page stays mounted while you're elsewhere, so coming back would show
+  // whatever tab you left on, even hours later. Each time it's shown, move to the
+  // meal being served now, as a fresh visit would, unless you're mid-plate on
+  // this tab or a scan is open.
+  useEffect(() => {
+    if (!canLog) return;
+    const now = servingNowIndex(hallSlug, tabs);
+    if (now < 0 || now === activeTab || plate.size > 0 || scanView !== "closed") return;
+    // Syncing with the clock, once per showing: one extra render is fine.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    switchTab(now);
+    // Runs only when the page is shown, not on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function openScan() {
     setScanView("open");
@@ -286,6 +311,12 @@ export function MenuPicker({
   );
   const sort = SORTS.find((s) => s.key === activeSort)!;
   const staples = useMemo(() => new Set(tab.staples), [tab.staples]);
+  // The best-liked everyday main (7+), for the folded "Always here" line. Mains
+  // only, as in "Best today": toppings ride along on good plates (Chopped Garlic 10.0).
+  const bestStaple = sections.staples
+    .flatMap(([, dishes]) => dishes)
+    .filter((dish) => dish.isMain && (scores[dish.id]?.score ?? -1) >= SCORE_RANGES.liked.min)
+    .sort((a, b) => scores[b.id].score - scores[a.id].score)[0];
   // Every dish from one station (the BLC cafe's Food): naming it on each row says nothing.
   const oneStation = useMemo(() => new Set(tab.dishes.map((dish) => dish.station)).size === 1, [tab.dishes]);
 
@@ -392,9 +423,9 @@ export function MenuPicker({
             key={t.label}
             type="button"
             onClick={() => switchTab(index)}
-            aria-pressed={index === tabIndex}
+            aria-pressed={index === activeTab}
             className={`shrink-0 whitespace-nowrap py-1.5 text-[15px] transition ${
-              index === tabIndex
+              index === activeTab
                 ? "text-foreground underline decoration-[1.5px] underline-offset-[7px]"
                 : "text-gray-400 hover:text-gray-600"
             }`}
@@ -404,8 +435,12 @@ export function MenuPicker({
         ))}
       </div>
 
-      <div className="mt-1 flex min-h-9 items-center gap-3 text-sm text-gray-500">
-        <div className="flex min-w-0 flex-1 items-center gap-1.5">
+      {/* The status and day, then the tools. On a phone with every tool showing
+          (signed in, Macros on), the tools wrap to a line of their own instead
+          of cutting the status off: the status never shrinks below its text. */}
+      {/* relative: on phones the day picker's calendar lines up with this row's left edge. */}
+      <div className="relative mt-1 flex min-h-9 flex-wrap items-center gap-x-3 text-sm text-gray-500">
+        <div className="flex min-h-9 min-w-0 flex-[1_0_auto] items-center gap-1.5">
           {status && <span className="truncate">{status}</span>}
           {/* No days to pick for a menu that never changes (the BLC cafe). */}
           {days.length > 0 && (
@@ -415,24 +450,10 @@ export function MenuPicker({
             </>
           )}
         </div>
-        {showMacros && hasNutrition && (
-          <SortMenu options={SORTS} value={sortKey} onChange={setSortKey} />
-        )}
-        {/* Macros on or off: calories on each dish, and the sort menu, which opens to its left
-            so the button itself never moves. */}
+        <div className="ml-auto flex min-h-9 items-center gap-3">
+        {/* Macros: on, calories on each dish and a menu to order by a nutrient or hide them. */}
         {signedIn && hasNutrition && (
-          <button
-            type="button"
-            onClick={() => setShowMacros(!showMacros)}
-            aria-pressed={showMacros}
-            className={`h-8 shrink-0 rounded-full border px-3 text-sm transition ${
-              showMacros
-                ? "border-foreground bg-foreground text-background hover:opacity-85"
-                : "border-gray-300 text-gray-500 hover:border-gray-400 hover:text-foreground"
-            }`}
-          >
-            Macros
-          </button>
+          <MacrosMenu on={showMacros} onToggle={setShowMacros} options={SORTS} value={sortKey} onChange={setSortKey} />
         )}
         {tab.dishes.length > 0 && (
           <button
@@ -450,18 +471,20 @@ export function MenuPicker({
             </svg>
           </button>
         )}
+        {/* Phones scan from "Scan your plate" on the plate bar, as you start a plate. */}
         {scanMeal !== null && scannable && (
           <button
             type="button"
             onClick={openScan}
             aria-label="Scan your plate"
             aria-haspopup="dialog"
-            className="-mr-2 inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full px-2 text-gray-500 transition hover:bg-gray-100 hover:text-foreground md:mr-0 md:border md:border-gray-300 md:px-3"
+            className="-mr-2 hidden h-9 shrink-0 items-center justify-center gap-2 rounded-full px-2 text-gray-500 transition hover:bg-gray-100 hover:text-foreground md:mr-0 md:inline-flex md:border md:border-gray-300 md:px-3"
           >
             <CameraIcon className="size-[19px]" />
             <span className="hidden text-sm font-medium md:inline">Scan your plate</span>
           </button>
         )}
+        </div>
       </div>
 
       {(searching || query) && (
@@ -563,6 +586,16 @@ export function MenuPicker({
           {!showStaples && !query ? (
             <p className="mt-1 text-[15px] leading-relaxed text-gray-500">
               {sections.staples.map(([station]) => stationLabel(station, tab.meal)).join(", ")}.
+              {/* Everyday dishes stay out of "Best today" (it's what's new), so a
+                  well-liked one is named here instead of hiding behind "Show all". */}
+              {bestStaple && (
+                <>
+                  {" "}Top-rated: <span className="text-foreground">{bestStaple.name}</span>{" "}
+                  <span className={`text-[12.5px] font-medium tabular-nums ${SENTIMENT_STYLES[bandOf(scores[bestStaple.id].score)].number}`}>
+                    {formatScore(scores[bestStaple.id].score)}
+                  </span>
+                </>
+              )}
               {picksIn(sections.staples, plate) > 0 && (
                 <span className="text-foreground"> {picksIn(sections.staples, plate)} on your plate.</span>
               )}
@@ -1251,6 +1284,12 @@ function DishSheet({
     if (dish && !dialog.open) dialog.showModal();
     if (!dish && dialog.open) dialog.close();
   }, [dish]);
+  // A page Next hides stays mounted: never leave a modal open behind it.
+  // Closing fires onClose, so the sheet's dish is cleared too.
+  useEffect(() => {
+    const dialog = ref.current;
+    return () => dialog?.close();
+  }, []);
 
   return (
     <dialog
