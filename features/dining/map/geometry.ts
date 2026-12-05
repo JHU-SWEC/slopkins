@@ -75,7 +75,9 @@ export function prism({ poly, height: h, pin }: HallShape): Prism {
     const ny = (p[0] - q[0]) * winding;
     const wall = path([p, q, [q[0] + lean, q[1] - h], [p[0] + lean, p[1] - h]]);
     if (nx * lean - ny * h >= 0) back += wall;
-    else if (Math.abs(ny) >= Math.abs(nx)) front += wall;
+    // Within 60° of facing south: so a diagonal building's walls, traced a few
+    // degrees either side of 45°, all get the same shade.
+    else if (Math.abs(ny) > 0.5 * Math.hypot(nx, ny)) front += wall;
     else side += wall;
   });
   const [px, py] = pin ?? [cx, cy];

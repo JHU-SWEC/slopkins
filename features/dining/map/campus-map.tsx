@@ -12,6 +12,8 @@ import { camera, HALL_SHAPES, MAP_LABELS, prism, toCard, VIEWBOX, type Camera } 
 const PRISMS = Object.fromEntries(halls.map((hall) => [hall.slug, prism(HALL_SHAPES[hall.slug])])) as Record<HallSlug, ReturnType<typeof prism>>;
 // Before the card is measured (the server render): a phone-sized card.
 const FALLBACK_SIZE = { width: 358, height: 340 };
+/** How far, in pixels, the map drifts from the mouse at the card's edge. */
+const DRIFT = 6;
 
 /** The card's size and where the map sits in it; measured false until the browser has measured it. */
 type View = { cam: Camera; width: number; height: number; measured: boolean };
@@ -49,14 +51,34 @@ export function CampusMap({ base, children }: { base: React.ReactNode; children:
   const { width, height } = size ?? FALLBACK_SIZE;
   const cam = camera(width, height);
 
+  // With a mouse, the map drifts a few pixels away from the cursor and settles
+  // back when it leaves, so it feels alive without being draggable. Set on the
+  // element directly, so moving the mouse never re-renders the halls.
+  const layer = useRef<HTMLDivElement>(null);
+  const drift = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = layer.current;
+    if (!el || e.pointerType !== "mouse" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const box = e.currentTarget.getBoundingClientRect();
+    const dx = ((e.clientX - box.left) / box.width - 0.5) * 2;
+    const dy = ((e.clientY - box.top) / box.height - 0.5) * 2;
+    el.style.transform = `translate(${(-dx * DRIFT).toFixed(1)}px, ${(-dy * DRIFT).toFixed(1)}px)`;
+  };
+  const settle = () => {
+    if (layer.current) layer.current.style.transform = "";
+  };
+
   return (
     <div className="-mx-1 mt-5 md:mx-0 md:mt-0">
       <div
         ref={card}
+        onPointerMove={drift}
+        onPointerLeave={settle}
         className="campus-map relative h-[min(340px,42svh)] overflow-hidden rounded-2xl bg-[var(--map-ground)] md:h-[380px]"
       >
-        {base}
-        <ViewContext value={{ cam, width, height, measured: size !== null }}>{children}</ViewContext>
+        <div ref={layer} className="absolute inset-0 transition-transform duration-700 ease-out">
+          {base}
+          <ViewContext value={{ cam, width, height, measured: size !== null }}>{children}</ViewContext>
+        </div>
       </div>
     </div>
   );
@@ -203,8 +225,11 @@ function HallBuilding({
   onPointerLeave: () => void;
 }) {
   const events = { onClick: onOpen, onPointerEnter, onPointerLeave };
-  // Brighter while its pin or building is pointed at.
-  const light = { filter: highlighted ? "brightness(1.15) saturate(1.1)" : undefined, transition: "filter 200ms ease-out" };
+  const band = summary?.open && summary.score !== null ? bandOf(summary.score) : "closed";
+  // Brighter while its pin or building is pointed at; an open hall also glows
+  // in its band's color (dark mode only: the glow is transparent in light).
+  const filters = [highlighted && "brightness(1.15) saturate(1.1)", band !== "closed" && `drop-shadow(0 0 7px var(--map-${band}-glow))`];
+  const light = { filter: filters.filter(Boolean).join(" ") || undefined, transition: "filter 200ms ease-out" };
   const shape = PRISMS[slug];
   // The whole building, plus a few units around it, so small ones (FFC) are easy to tap.
   const hit = (
@@ -217,7 +242,6 @@ function HallBuilding({
       pointerEvents="all"
     />
   );
-  const band = summary?.open && summary.score !== null ? bandOf(summary.score) : "closed";
   return (
     <g {...events} className="cursor-pointer" style={light}>
       <path d={shape.shadow} className="m-sh" />
@@ -253,37 +277,26 @@ function ForkKnife({ className }: { className: string }) {
   );
 }
 
-/** A score marker centered on the hall, its name beside it. */
+/**
+ * A score marker centered on the hall, its name beside it. The best hall right
+ * now gets a pin filled with its score's color, the others a colored ring.
+ */
 function Pin({ name, summary, labelLeft }: { name: string; summary: HallSummary | undefined; labelLeft: boolean }) {
   const colors = markerColors(summary);
   const size = 28;
   const score = summary?.score != null ? mapScore(summary.score) : null;
   const friends = summary?.open ? summary.friends.slice(0, 3) : [];
+  const filled = summary?.isBest && summary.open && score !== null;
   return (
     <>
-      {summary?.isBest && (
-        <span
-          className={`absolute animate-ping rounded-full opacity-40 [animation-duration:2.6s] [animation-iteration-count:2] motion-reduce:hidden ${colors.bg}`}
-          style={{ left: -size / 2, top: -size / 2, width: size, height: size }}
-        />
-      )}
       <span
-        className={`absolute box-border grid place-items-center rounded-full border-[1.5px] bg-background shadow-[0_3px_10px_rgb(0_0_0/0.22)] ${colors.border}`}
+        className={`absolute box-border grid place-items-center rounded-full border-[1.5px] shadow-[0_3px_10px_rgb(0_0_0/0.22)] ${colors.border} ${filled ? colors.bg : "bg-background"}`}
         style={{ left: -size / 2, top: -size / 2, width: size, height: size }}
       >
-        <span className={`flex text-[12.5px] font-medium tabular-nums tracking-tight ${colors.text}`}>
+        <span className={`flex text-[12.5px] tabular-nums tracking-tight ${filled ? "font-semibold text-white" : `font-medium ${colors.text}`}`}>
           {score ?? <ForkKnife className="size-[13px]" />}
         </span>
       </span>
-      {summary?.isBest && (
-        <span
-          aria-hidden="true"
-          className="absolute grid size-3.5 place-items-center rounded-full border-[1.5px] border-white bg-[#e0a93a]"
-          style={{ left: size / 2 - 9, top: -size / 2 - 5 }}
-        >
-          <svg viewBox="0 0 24 24" fill="#fff" className="size-2"><path d="M12 2l2.9 6.9 7.1.6-5.4 4.7 1.7 7-6.3-3.9-6.3 3.9 1.7-7L2 9.5l7.1-.6z" /></svg>
-        </span>
-      )}
       <span
         className={`absolute flex flex-col gap-[3px] whitespace-nowrap ${labelLeft ? "items-end" : "items-start"}`}
         style={{ top: -8, ...(labelLeft ? { right: size / 2 + 6 } : { left: size / 2 + 6 }) }}
