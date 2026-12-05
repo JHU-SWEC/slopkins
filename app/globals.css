@@ -24,26 +24,31 @@
      buildings, then each dining hall's faces (roof, south wall, side wall)
      in its score's band, or gray when it isn't serving. */
   --map-ground: #ebe7df;
-  --map-grass: #d3e8cf;
-  --map-plaza: #e6e4de;
-  --map-field: #b9dbb2;
-  --map-path: #e9f3e5;
+  /* Grass is a quiet warm sage, not green: green on the map means "liked". */
+  --map-grass: #e3e6d7;
+  --map-plaza: #e8e5de;
+  --map-field: #d8decb;
+  --map-path: #f2f3ec;
   --map-road: #ffffff;
-  --map-roof: #f7f5f1;
-  --map-wall: #d9d4cc;
-  --map-side: #cbc5bb;
-  --map-shadow: rgb(60 50 35 / 0.1);
-  --map-quad: #3f7d55;
-  --map-street: #8a8273;
-  --map-liked-roof: #9fdcbc;
-  --map-liked-front: #4fae84;
-  --map-liked-side: #3f9a73;
-  --map-fine-roof: #f3d396;
-  --map-fine-front: #d0a24d;
-  --map-fine-side: #b88a37;
-  --map-disliked-roof: #f4b1be;
-  --map-disliked-front: #d26b81;
-  --map-disliked-side: #bb5a6f;
+  --map-roof: #f8f6f2;
+  --map-wall: #e2ddd4;
+  --map-side: #d7d1c6;
+  --map-shadow: rgb(60 50 35 / 0.07);
+  --map-quad: #958d7e;
+  --map-street: #a59d8e;
+  --map-liked-roof: #86cfa8;
+  --map-liked-front: #3f9e74;
+  --map-liked-side: #348a64;
+  --map-fine-roof: #efc77c;
+  --map-fine-front: #c4923a;
+  --map-fine-side: #a97b2c;
+  --map-disliked-roof: #eea0b0;
+  --map-disliked-front: #c95a72;
+  --map-disliked-side: #b04b62;
+  /* Open halls glow in their band's color at night (dark mode) only. */
+  --map-liked-glow: transparent;
+  --map-fine-glow: transparent;
+  --map-disliked-glow: transparent;
   --map-closed-roof: #f2efea;
   --map-closed-front: #d9d4cc;
   --map-closed-side: #cbc5bb;
@@ -111,30 +116,34 @@
   /* GitHub's link blue reads better on the dark canvas than Heritage Blue. */
   --jhu-blue: #58a6ff;
 
-  --map-ground: #161b22;
-  --map-grass: #1b3524;
-  --map-plaza: #21262d;
-  --map-field: #1f5130;
-  --map-path: #2a3d31;
-  --map-road: #0d1117;
-  --map-roof: #6e7681;
-  --map-wall: #484f58;
-  --map-side: #3d444d;
-  --map-shadow: rgb(1 4 9 / 0.45);
-  --map-quad: #56d364;
-  --map-street: #8b949e;
-  --map-liked-roof: #56d364;
-  --map-liked-front: #2ea043;
-  --map-liked-side: #238636;
-  --map-fine-roof: #e3b341;
-  --map-fine-front: #bb8009;
-  --map-fine-side: #9e6a03;
-  --map-disliked-roof: #ff7b72;
-  --map-disliked-front: #da3633;
-  --map-disliked-side: #b62324;
-  --map-closed-roof: #30363d;
-  --map-closed-front: #21262d;
-  --map-closed-side: #1c2128;
+  /* Campus at night: a near-neutral base, so the halls are the only color. */
+  --map-ground: #11151a;
+  --map-grass: #141a17;
+  --map-plaza: #181c22;
+  --map-field: #17201a;
+  --map-path: #1d251f;
+  --map-road: #242a32;
+  --map-roof: #272d35;
+  --map-wall: #1d2228;
+  --map-side: #191d23;
+  --map-shadow: rgb(0 0 0 / 0.35);
+  --map-quad: #6e7681;
+  --map-street: #6e7681;
+  --map-liked-roof: #4cc468;
+  --map-liked-front: #2b8f40;
+  --map-liked-side: #237535;
+  --map-fine-roof: #dba535;
+  --map-fine-front: #a8741a;
+  --map-fine-side: #8a5f12;
+  --map-disliked-roof: #f26a62;
+  --map-disliked-front: #c23d38;
+  --map-disliked-side: #a0302c;
+  --map-closed-roof: #272d35;
+  --map-closed-front: #1d2228;
+  --map-closed-side: #191d23;
+  --map-liked-glow: rgb(63 185 80 / 0.45);
+  --map-fine-glow: rgb(210 153 34 / 0.45);
+  --map-disliked-glow: rgb(248 81 73 / 0.45);
 
   --color-heritage-blue: #e6edf3;
   --color-brand: #e6edf3;
@@ -281,7 +290,8 @@ body {
 .campus-map .m-rf { fill: var(--map-roof); }
 /* Map text stays readable over buildings and grass. */
 .map-halo {
-  text-shadow: 0 0 2px var(--background), 0 0 2px var(--background), 0 0 3px var(--background);
+  /* The grass's color, which is what labels mostly sit on. */
+  text-shadow: 0 0 2px var(--map-grass), 0 0 2px var(--map-grass), 0 0 4px var(--map-grass);
 }
 @keyframes meal-log-ripple {
   0% { box-shadow: 0 0 0 0 var(--ripple-color); opacity: 1; }
