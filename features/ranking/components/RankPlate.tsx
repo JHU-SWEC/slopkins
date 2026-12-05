@@ -134,7 +134,6 @@ export function RankPlate({
           ) : (
             <MyPlateName names={names} className="flex-1 text-[1.2rem] leading-[1.15] text-gray-500" />
           ))}
-          <Thumb path={meal.photo_path} preview={photoPreview} size="lg" />
         </div>
         {extras}
 

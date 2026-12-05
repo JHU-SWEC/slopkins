@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { startTransition, useMemo, useRef, useState, useSyncExternalStore, useTransition } from "react";
 import { logAndRankMealAction, rankPlateAction, rerankPlateAction, type ActionResult } from "../actions";
@@ -17,6 +18,7 @@ import type { TaggedPerson } from "@/features/feed/queries";
 import { TagFriends } from "@/features/feed/tag-friends";
 import { SENTIMENT_STYLES } from "./styles";
 import { plateTitle } from "@/features/feed/plate-title";
+import { mealPhotoSrc } from "../photo";
 
 /**
  * Ranking for one logged meal: the plate as a whole, then a summary.
@@ -109,7 +111,7 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
   const [caption, setCaption] = useState("");
   const [customTitle, setCustomTitle] = useState("");
   const [tagged, setTagged] = useState<TaggedPerson[]>([]);
-  const [tagging, setTagging] = useState(false);
+  const [draftPhotoRemoved, setDraftPhotoRemoved] = useState(false);
 
   if (saved) {
     return <Summary meal={saved.meal} list={saved.list} celebrate onRank={() => {}} />;
@@ -129,7 +131,7 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
     );
   }
 
-  const photoPath = photo.preview ? photo.path : draft.photoPath;
+  const photoPath = photo.preview ? photo.path : draftPhotoRemoved ? null : draft.photoPath;
   const meal = { ...draftAsMeal(draft), photo_path: photoPath };
 
   function save(result: RankResult) {
@@ -169,11 +171,6 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
   })), draft.meal);
   const extras = (
     <div className="mt-3">
-      {!tagging && (
-        <button type="button" onClick={() => setTagging(true)} className={link}>
-          Tag friends
-        </button>
-      )}
       {/* Always there, one line that grows as you type; no autofocus, so the keyboard waits until you tap it. */}
       <textarea
         value={caption}
@@ -185,15 +182,45 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
         className="mt-2 max-h-40 w-full resize-none border-b border-gray-300 bg-transparent py-2 text-[17px] [field-sizing:content] placeholder:text-gray-400 focus:border-foreground focus:outline-none"
       />
       <div className="mt-2 flex flex-col items-start gap-1">
-        <span className="text-xs font-bold">Upload photos</span>
-        <PhotoButton photo={photo} hasPhoto={Boolean(photo.preview || draft.photoPath)} className={link} />
+        <span className="text-xs font-bold">Tag Friends</span>
+        <TagFriends tagged={tagged} onChange={setTagged} />
       </div>
-      {photo.error && <p className="mt-1 text-sm text-disliked">{photo.error}</p>}
-      {tagging && (
-        <div className="mt-3">
-          <TagFriends tagged={tagged} onChange={setTagged} autoFocus={tagged.length === 0} />
-        </div>
-      )}
+      <div className="mt-2 flex flex-col items-start gap-1">
+        <span className="text-xs font-bold">Upload photos</span>
+        {(photo.preview || photoPath) && (
+          <div aria-label="Meal photos" className="mt-2 flex w-full min-w-0 items-center gap-2 overflow-x-auto overscroll-x-contain pb-2">
+            <div role="group" aria-label="Photos attached to this post" className="flex w-max min-w-0 flex-nowrap snap-x snap-mandatory gap-3">
+              <div className="relative size-24 shrink-0 snap-start overflow-hidden rounded-xl bg-gray-100">
+                {photo.preview ? (
+                  // A local blob: URL, so a plain img rather than next/image.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={photo.preview} alt="" className="size-full object-cover" />
+                ) : photoPath ? (
+                  <Image src={mealPhotoSrc(photoPath)} alt="" fill sizes="96px" className="object-cover" />
+                ) : null}
+              </div>
+            </div>
+            {photoPath && !photo.uploading && (
+              <button
+                type="button"
+                onClick={() => {
+                  photo.remove();
+                  setDraftPhotoRemoved(true);
+                }}
+                aria-label="Remove photo"
+                title="Remove photo"
+                className="grid size-10 shrink-0 place-items-center rounded-full border border-gray-300 text-gray-500 transition hover:border-red-300 hover:bg-red-50 hover:text-red-600"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-[18px]">
+                  <path d="M4 7h16M10 11v6M14 11v6M5.5 7l1 13h11l1-13M9 7V4h6v3" />
+                </svg>
+              </button>
+            )}
+          </div>
+        )}
+        {photo.error && <p className="mt-1 text-sm text-disliked">{photo.error}</p>}
+        {!photoPath && <PhotoButton photo={photo} hasPhoto={Boolean(photo.preview)} />}
+      </div>
     </div>
   );
 
@@ -232,7 +259,7 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
 }
 
 /** "Add a photo" (camera or library on phones), or change and remove it. */
-function PhotoButton({ photo, hasPhoto, className }: { photo: MealPhoto; hasPhoto: boolean; className: string }) {
+function PhotoButton({ photo, hasPhoto }: { photo: MealPhoto; hasPhoto: boolean }) {
   const input = useRef<HTMLInputElement>(null);
   const label = photo.uploading ? "Uploading photo" : hasPhoto ? "Change photo" : "Add a photo";
   return (
@@ -260,11 +287,6 @@ function PhotoButton({ photo, hasPhoto, className }: { photo: MealPhoto; hasPhot
       >
         <PhotoPlusIcon />
       </button>
-      {photo.preview && !photo.uploading && (
-        <button type="button" onClick={photo.remove} className={className}>
-          Remove photo
-        </button>
-      )}
     </>
   );
 }
