@@ -49,6 +49,8 @@ export type FeedPost = {
   photoPath: string | null;
   /** What the poster wrote when logging it, if anything. */
   caption: string | null;
+  /** Optional custom post title; when null, derive the title from its dishes. */
+  customTitle?: string | null;
   /** Who the poster tagged as eating with them, by name. Missing from older readers. */
   tagged?: TaggedPerson[];
   dishes: FeedDish[];

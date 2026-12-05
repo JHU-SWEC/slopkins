@@ -20,6 +20,7 @@ export type ActionResult = { error?: string };
 
 const MAX_DISHES = 50;
 const MAX_CAPTION = 500;
+const MAX_TITLE = 80;
 
 function isId(value: unknown): value is number {
   return Number.isInteger(value) && (value as number) > 0;
@@ -180,6 +181,8 @@ export async function logAndRankMealAction(input: {
   scan?: MealScanAttribution;
   /** Optional caption for the post. */
   caption?: string | null;
+  /** Optional title that replaces the generated dish title on the post. */
+  customTitle?: string | null;
   /** Profile ids of friends you ate with (log_meal keeps real ones, up to 10). */
   tagged?: string[];
   sentiment: Sentiment;
@@ -198,6 +201,7 @@ export async function logAndRankMealAction(input: {
   if (foodIds.length > MAX_DISHES) return { error: `A meal can have up to ${MAX_DISHES} dishes.` };
 
   const photoPath = input.photoPath || null;
+  const customTitle = input.customTitle?.trim().slice(0, MAX_TITLE) || null;
   if (photoPath && (!MEAL_PHOTO_PATH.test(photoPath) || !photoPath.startsWith(`${user.id}/`))) {
     return { error: "That photo couldn't be used. Try adding it again." };
   }
@@ -223,6 +227,7 @@ export async function logAndRankMealAction(input: {
     p_rank: true,
     p_photo_path: photoPath ?? undefined,
     p_caption: input.caption?.trim().slice(0, MAX_CAPTION) || undefined,
+    p_custom_title: customTitle ?? undefined,
     p_eaten_on: date,
     p_tagged: tagIds(input.tagged),
   });
@@ -248,10 +253,12 @@ export async function logAndRankMealAction(input: {
     const source = recorded.verifiedSources[id];
     return source ? [[dishIds.get(id)!, source]] : [];
   }));
-  if (Object.keys(titleSources).length) {
+  const mealMetadata: { plate_title_sources?: Record<string, MealDishSources[number]> } = {};
+  if (Object.keys(titleSources).length) mealMetadata.plate_title_sources = titleSources;
+  if (Object.keys(mealMetadata).length) {
     const { error: titleError } = await createAdminClient()
       .from("meals")
-      .update({ plate_title_sources: titleSources })
+      .update(mealMetadata)
       .eq("id", mealId)
       .eq("user_id", user.id)
       .eq("eaten_on", date)

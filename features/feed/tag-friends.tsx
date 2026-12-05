@@ -139,26 +139,20 @@ export function TagFriends({
   return (
     // scroll-mt clears the phone header when bringUp() scrolls here.
     <div ref={field} className="scroll-mt-24">
-      {tagged.length > 0 && (
-        <ul className="mb-2 flex flex-wrap gap-2" aria-label="Tagged">
-          {tagged.map((person) => (
-            <li key={person.id} className="flex items-center gap-1.5 rounded-full bg-gray-100 py-1 pl-1 pr-2 text-sm">
-              <Avatar src={avatarSrc(person.avatar_url)} name={shownName(person)} size={22} />
-              <span className="max-w-40 truncate">{shownName(person)}</span>
-              <button
-                type="button"
-                onClick={() => onChange(tagged.filter((other) => other.id !== person.id))}
-                aria-label={`Untag ${shownName(person)}`}
-                className="-mr-1 px-1 text-base leading-none text-gray-400 hover:text-gray-700"
-              >
-                ×
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
       {!full && (
         <div className="relative">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+            strokeLinecap="round"
+            className="pointer-events-none absolute left-3.5 top-1/2 size-[17px] -translate-y-1/2 text-gray-400"
+          >
+            <circle cx="10.8" cy="10.8" r="6.3" />
+            <path d="m15.5 15.5 4.2 4.2" />
+          </svg>
           <input
             ref={input}
             value={query}
@@ -184,7 +178,7 @@ export function TagFriends({
             aria-expanded={showing}
             aria-controls={listId}
             aria-activedescendant={showing ? `${listId}-${active}` : undefined}
-            className="w-full border-b border-gray-300 bg-transparent py-2 text-[17px] placeholder:text-gray-400 focus:border-foreground focus:outline-none"
+            className="w-full rounded-full border border-gray-300 bg-background py-2.5 pl-10 pr-4 text-[15px] placeholder:text-gray-400 focus:border-slopkins-blue focus:outline-none focus:ring-2 focus:ring-slopkins-blue/15"
           />
           {showing && (
             <ul
@@ -226,6 +220,24 @@ export function TagFriends({
             </ul>
           )}
         </div>
+      )}
+      {tagged.length > 0 && (
+        <ul className="mt-2 flex flex-wrap gap-2" aria-label="Tagged">
+          {tagged.map((person) => (
+            <li key={person.id} className="flex items-center gap-1.5 rounded-full bg-gray-100 py-1 pl-1 pr-2 text-sm">
+              <Avatar src={avatarSrc(person.avatar_url)} name={shownName(person)} size={22} />
+              <span className="max-w-40 truncate">{shownName(person)}</span>
+              <button
+                type="button"
+                onClick={() => onChange(tagged.filter((other) => other.id !== person.id))}
+                aria-label={`Untag ${shownName(person)}`}
+                className="-mr-1 px-1 text-base leading-none text-gray-400 hover:text-gray-700"
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );

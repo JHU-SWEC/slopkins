@@ -54,6 +54,8 @@ export function RankPlate({
   onRank,
   failed = false,
   extras,
+  customTitle,
+  titleEditor,
   photoPreview,
   holdVerdict = false,
   onBack,
@@ -66,6 +68,10 @@ export function RankPlate({
   failed?: boolean;
   /** Under the plate on the first step, e.g. Add a photo and a caption. */
   extras?: React.ReactNode;
+  /** A title override for the plate while ranking. */
+  customTitle?: string;
+  /** Replaces the generated plate name with an editable title bar on draft posts. */
+  titleEditor?: React.ReactNode;
   /** A local preview of a photo that's still uploading. */
   photoPreview?: string | null;
   /** Verdicts wait (e.g. while a photo uploads), so the save has everything. */
@@ -123,8 +129,11 @@ export function RankPlate({
       <div className="flex min-h-[calc(100dvh-10rem)] flex-col md:min-h-0">
         <TopBar onBack={onBack} center={context} />
         <div className="mt-8 flex items-start gap-4">
-          <MyPlateName names={names} className="flex-1 text-[1.2rem] leading-[1.15] text-gray-500" />
-          <Thumb path={meal.photo_path} preview={photoPreview} size="lg" />
+          {titleEditor ?? (customTitle ? (
+            <p className="min-w-0 flex-1 font-serif text-[1.2rem] leading-[1.15] text-gray-500">{customTitle}</p>
+          ) : (
+            <MyPlateName names={names} className="flex-1 text-[1.2rem] leading-[1.15] text-gray-500" />
+          ))}
         </div>
         {extras}
 
@@ -198,7 +207,11 @@ export function RankPlate({
           <span className="text-[13px] text-gray-500">{context}</span>
           {/* The photo sits by the food, on the right so both names line up with or without one. */}
           <span className="flex items-center gap-4">
-            <MyPlateName names={names} className="min-w-0 flex-1 text-[1.5rem] leading-[1.05] transition group-hover:opacity-70" />
+            {customTitle ? (
+              <span className="min-w-0 flex-1 text-pretty font-serif text-[1.5rem] leading-[1.05] transition group-hover:opacity-70">{customTitle}</span>
+            ) : (
+              <MyPlateName names={names} className="min-w-0 flex-1 text-[1.5rem] leading-[1.05] transition group-hover:opacity-70" />
+            )}
             <Thumb path={meal.photo_path} preview={photoPreview} />
           </span>
         </button>

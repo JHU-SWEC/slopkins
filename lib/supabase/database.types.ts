@@ -544,6 +544,7 @@ export type Database = {
         Row: {
           caption: string | null
           created_at: string
+          custom_title: string | null
           deleted_at: string | null
           dining_hall_id: number
           eaten_on: string
@@ -558,6 +559,7 @@ export type Database = {
         Insert: {
           caption?: string | null
           created_at?: string
+          custom_title?: string | null
           deleted_at?: string | null
           dining_hall_id: number
           eaten_on?: string
@@ -571,6 +573,7 @@ export type Database = {
         Update: {
           caption?: string | null
           created_at?: string
+          custom_title?: string | null
           deleted_at?: string | null
           dining_hall_id?: number
           eaten_on?: string
@@ -1277,6 +1280,7 @@ export type Database = {
       log_meal: {
         Args: {
           p_caption?: string
+          p_custom_title?: string
           p_dining_hall_id: number
           p_dish_ids: number[]
           p_eaten_on?: string
