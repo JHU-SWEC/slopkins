@@ -20,10 +20,10 @@ const everyDay = (span: Span): Week => [span, span, span, span, span, span, span
 
 /**
  * Halls with meals list each meal's hours; halls without (Levering's kitchens,
- * the BLC cafe) list when they're open. A hall missing here has no known hours
- * and is treated as open.
+ * the BLC cafe) list when they're open; the student center lists each stall's,
+ * by tab slug. A hall missing here has no known hours and is treated as open.
  */
-const HOURS: Partial<Record<HallSlug, { meals: Record<Meal, Week> } | { open: Week }>> = {
+const HOURS: Partial<Record<HallSlug, { meals: Record<Meal, Week> } | { open: Week } | { stalls: Record<string, Week> }>> = {
   // Hopkins Café. Breakfast runs on as continental breakfast until 11. Weekend
   // brunch (Sat from 9, Sun from 10) is the lunch menu. Lite lunch (3–5) isn't
   // a menu of its own, so it isn't listed.
@@ -45,6 +45,19 @@ const HOURS: Partial<Record<HallSlug, { meals: Record<Meal, Week> } | { open: We
   // Daily Grind in Brody Learning Commons. Not on Hopkins Dining's hours page:
   // these are from the cafe's own listing.
   blc: { open: [[at(11), at(21)], [at(8), at(21)], [at(8), at(21)], [at(8), at(21)], [at(8), at(21)], [at(8), at(19)], [at(10), at(17)]] },
+  // The Bloomberg Student Center's stalls (lib/stuce-menu.ts). Stalls without
+  // a tab yet are here for when they get one.
+  stuce: {
+    stalls: {
+      "bsc-connies": [[at(11, 30), at(22, 30)], ...weekdays([at(10), at(22, 30)]).slice(1, 6), [at(11, 30), at(22, 30)]],
+      "bsc-lucky-danger": [[at(11), at(20)], ...weekdays([at(11), at(21)]).slice(1, 6), [at(11), at(20)]],
+      "bsc-mos-place": [null, null, [at(12), at(21)], [at(12), at(21)], [at(12), at(21, 30)], [at(12), at(21, 30)], [at(15), at(21)]],
+      "bsc-koshary": [null, [at(11), at(20, 30)], [at(11), at(20, 30)], [at(11), at(20, 30)], [at(11), at(20, 30)], [at(11), at(18, 30)], null],
+      "bsc-kitsch": [null, ...weekdays([at(7, 30), at(19)]).slice(1, 6), [at(10), at(17)]],
+      "bsc-bento-sushi": [[at(11), at(19)], ...weekdays([at(11), at(19)]).slice(1, 6), null],
+      "bsc-any-day-now": weekdays([at(8), at(17)]),
+    },
+  },
 };
 
 /**
@@ -89,19 +102,53 @@ export function mealTiming(hall: HallSlug, meal: Meal, now = new Date()): Timing
   return timing(hours && "meals" in hours ? hours.meals[meal] : undefined, now);
 }
 
-/** A hall without meals (Levering's kitchens, the BLC cafe) today. */
-export function openTiming(hall: HallSlug, now = new Date()): Timing {
+/**
+ * A hall without meals (Levering's kitchens, the BLC cafe) today. Pass a tab
+ * for one student center stall; without one, the student center is open while
+ * any stall is (until the last of those closes), or opens with the first one.
+ */
+export function openTiming(hall: HallSlug, menuTypeSlug?: string, now = new Date()): Timing {
   const hours = HOURS[hall];
-  return timing(hours && "open" in hours ? hours.open : undefined, now);
+  if (!hours || "meals" in hours) return { state: "unknown" };
+  if ("open" in hours) return timing(hours.open, now);
+  if (menuTypeSlug) return timing(hours.stalls[menuTypeSlug], now);
+  return combined(Object.values(hours.stalls).map((week) => timing(week, now)));
+}
+
+/** Whether a tab of the hall's has hours of its own (the student center's stalls). */
+export function hasStallHours(hall: HallSlug) {
+  const hours = HOURS[hall];
+  return !!hours && "stalls" in hours;
+}
+
+function combined(timings: Timing[]): Timing {
+  const spans = timings.filter((t): t is Extract<Timing, { start: number }> => "start" in t);
+  const now = spans.filter((t) => t.state === "now");
+  if (now.length) return { state: "now", start: Math.min(...now.map((t) => t.start)), end: Math.max(...now.map((t) => t.end)) };
+  const later = spans.filter((t) => t.state === "later").sort((a, b) => a.start - b.start)[0];
+  if (later) return later;
+  if (spans.length) return { state: "ended", start: Math.min(...spans.map((t) => t.start)), end: Math.max(...spans.map((t) => t.end)) };
+  return timings.length ? { state: "none" } : { state: "unknown" };
 }
 
 /**
  * Today's tab for the meal being served now, or else the next one today that
- * has food. -1 when nothing is left today, and for halls without meals.
+ * has food; at the student center, the stall open now or opening next. -1 when
+ * nothing is left today, and for other halls without meals.
  */
-export function servingNowIndex(hall: HallSlug, tabs: { meal: Meal | null; dishes: unknown[] }[], now = new Date()): number {
+export function servingNowIndex(
+  hall: HallSlug,
+  tabs: { meal: Meal | null; menuTypeSlug: string; dishes: unknown[] }[],
+  now = new Date(),
+): number {
+  const stalls = hasStallHours(hall);
+  const tabTiming = (tab: (typeof tabs)[number]) =>
+    tab.dishes.length === 0 ? null
+    : tab.meal ? mealTiming(hall, tab.meal, now)
+    : stalls ? openTiming(hall, tab.menuTypeSlug, now)
+    : null;
   const withFood = tabs
-    .map((tab, index) => ({ index, timing: tab.meal && tab.dishes.length > 0 ? mealTiming(hall, tab.meal, now) : null }))
+    .map((tab, index) => ({ index, timing: tabTiming(tab) }))
     .filter((t): t is { index: number; timing: Extract<Timing, { start: number }> } => t.timing !== null && "start" in t.timing);
   const serving = withFood.find((t) => t.timing.state === "now");
   if (serving) return serving.index;

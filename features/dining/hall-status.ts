@@ -2,7 +2,7 @@ import "server-only";
 import { connection } from "next/server";
 import { todayISO } from "@/lib/dates";
 import type { Hall } from "@/lib/halls";
-import { formatTime, mealTiming, openTiming, servingNowIndex } from "@/lib/hours";
+import { formatTime, hasStallHours, mealTiming, openTiming, servingNowIndex } from "@/lib/hours";
 import { getMenus } from "@/lib/menus";
 
 /** A hall's status when it serves nothing more today. */
@@ -10,7 +10,7 @@ export const CLOSED = "Closed";
 
 /**
  * Whether a hall is serving now, and one line saying so: "Serving dinner",
- * "Dinner at 5 pm", "Opens at 11 am", "Closed", "4 kitchens", … From today's
+ * "Dinner at 5 pm", "Opens at 11 am", "Closed", "4 kitchens", "2 stalls open", … From today's
  * menu (cached) and the hall's hours. Calls connection(): render in Suspense.
  */
 export async function hallStatus(hall: Hall): Promise<{ open: boolean; status: string }> {
@@ -27,6 +27,10 @@ export async function hallStatus(hall: Hall): Promise<{ open: boolean; status: s
     if (open.state === "later") return { open: false, status: `Opens at ${formatTime(open.start)}` };
     if (open.state === "ended" || open.state === "none") return { open: false, status: CLOSED };
     if (hall.source === "square") return { open: true, status: "Café" };
+    if (hasStallHours(hall.slug)) {
+      const open = withFood.filter((t) => openTiming(hall.slug, t.menuTypeSlug).state === "now").length;
+      return { open: true, status: `${open} stall${open === 1 ? "" : "s"} open` };
+    }
     return { open: true, status: `${withFood.length} kitchen${withFood.length === 1 ? "" : "s"}` };
   }
   const index = servingNowIndex(hall.slug, tabs);

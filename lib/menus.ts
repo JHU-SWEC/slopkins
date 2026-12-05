@@ -5,6 +5,7 @@ import { cacheLife } from "next/cache";
 import { todayISO, weekStart } from "@/lib/dates";
 import { getHall, type Hall, type HallMenu } from "@/lib/halls";
 import { parseWeek, weekUrl, type DishDetails, type FullDish, type MenuDish, type NutrisliceWeek } from "@/lib/menu-parse";
+import { stuceDishes } from "@/lib/stuce-menu";
 import { parseSquareProducts, squareProductsUrl, type SquareProductsPage } from "@/lib/square-menu";
 import { ambiguousIds, isSnapshotTabs, makeSnapshotTab, MENU_PAYLOAD_VERSION, readMenuWeek, staplesOf } from "@/lib/menu-snapshot";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -31,6 +32,7 @@ export type MenuTab<Dish extends MenuDish = MenuDish> = {
  */
 export async function getMenus(hall: Hall, date: string): Promise<MenuTab<FullDish>[]> {
   if (hall.source === "square") return getSquareMenus(hall);
+  if (hall.source === "transact") return getStuceMenus(hall);
   if (process.env.MENU_SNAPSHOTS_ENABLED !== "1") return getLiveMenus(hall, date, false);
 
   const snapshot = await getSnapshot(hall.slug, date, MENU_PAYLOAD_VERSION).catch((error: Error) => {
@@ -88,8 +90,8 @@ async function getLiveMenuObservations(hall: Hall, date: string, requireValid: b
 
 /** Strict observations for a notification visit whose Baltimore date is pinned by the caller. */
 export async function getNotificationMenu(hall: Hall, date: string, asOf: number) {
-  if (hall.source === "square") {
-    const tabs = await getSquareMenus(hall);
+  if (hall.source !== "nutrislice") {
+    const tabs = await getMenus(hall, date);
     return { tabs, complete: date === todayISO() };
   }
   const fresh = (observation: { fetchedAt: number }) =>
@@ -117,6 +119,17 @@ async function getSquareMenus(hall: Hall): Promise<MenuTab<FullDish>[]> {
     meal: menu.meal,
     menuTypeSlug: menu.menuTypeSlug,
     dishes: dishes[menu.menuTypeSlug] ?? [],
+    staples: [],
+  }));
+}
+
+/** The student center's stalls: fixed menus kept in code, the same every day. */
+function getStuceMenus(hall: Hall): MenuTab<FullDish>[] {
+  return hall.menus.map((menu) => ({
+    label: menu.label,
+    meal: menu.meal,
+    menuTypeSlug: menu.menuTypeSlug,
+    dishes: stuceDishes(menu.menuTypeSlug),
     staples: [],
   }));
 }

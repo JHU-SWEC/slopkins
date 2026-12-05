@@ -26,7 +26,7 @@ function isId(value: unknown): value is number {
   return Number.isInteger(value) && (value as number) > 0;
 }
 
-/** Nutrislice food ids are positive; the BLC cafe's are negative (lib/square-menu.ts). */
+/** Nutrislice food ids are positive; the BLC cafe's and the student center's are negative (lib/square-menu.ts, lib/stuce-menu.ts). */
 function isFoodId(value: unknown): value is number {
   return Number.isSafeInteger(value) && value !== 0;
 }

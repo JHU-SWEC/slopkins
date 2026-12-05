@@ -23,6 +23,7 @@ import { mealTotals, nutritionFor, type Basis } from "@/lib/nutrition";
 import { DayMenu, type MenuDay } from "./day-switcher";
 import { MacrosMenu } from "./macros-menu";
 import { NutritionFacts } from "./nutrition-facts";
+import { ROW_FADE, useCurrentInView } from "./scroll-row";
 import { setShowMacros, useShowMacros } from "../use-macros";
 import { CloseMealLogGuide, StartMealLogButton, useEntryPulse, useMealLogGuide } from "../../meal-log-guide";
 
@@ -181,6 +182,7 @@ export function MenuPicker({
   const dayWord = isToday ? "today" : formatDay(date, { weekday: "long", month: undefined, day: undefined });
   // Clamped: a refresh can bring fewer tabs than the one you were on.
   const activeTab = Math.min(tabIndex, tabs.length - 1);
+  const tabRow = useCurrentInView<HTMLDivElement>(activeTab);
   const tab = tabs[activeTab];
   // The BLC cafe posts no nutrition, so it gets no Macros button or nutrient sorts.
   const hasNutrition = tab.dishes.some((dish) => dish.calories !== null);
@@ -492,13 +494,14 @@ export function MenuPicker({
       className="relative pb-40 xl:static xl:pb-32">
       <div className="min-w-0">
       {/* Meals (or Levering's kitchens): plain words under the hall, the current one in ink. */}
-      <div className="-mx-4 mt-3 flex gap-5 overflow-x-auto px-4 [scrollbar-width:none]">
+      <div ref={tabRow} className={`-mx-4 mt-3 flex gap-5 overflow-x-auto px-4 [scrollbar-width:none] ${ROW_FADE}`}>
         {tabs.map((t, index) => (
           <button
             key={t.label}
             type="button"
             onClick={() => switchTab(index)}
             aria-pressed={index === activeTab}
+            data-current={index === activeTab || undefined}
             className={`shrink-0 whitespace-nowrap py-1.5 text-[15px] transition ${
               index === activeTab
                 ? "text-foreground underline decoration-[1.5px] underline-offset-[7px]"
@@ -841,10 +844,11 @@ function picksIn(groups: [string, MenuDish[]][], plate: Map<number, MenuDish>) {
 /**
  * Today's line under the meals, from the hall's hours: "Serving until 2 pm",
  * "Starts at 5 pm", "Ended". The day picker beside it already says "Today", so
- * these don't repeat it. Kitchens and the cafe go by the hall's opening hours.
+ * these don't repeat it. Kitchens and the cafe go by the hall's opening hours,
+ * the student center's stalls by their own.
  */
 function mealStatus(hall: HallSlug, tab: MenuTab) {
-  const timing = tab.meal === null ? openTiming(hall) : mealTiming(hall, tab.meal);
+  const timing = tab.meal === null ? openTiming(hall, tab.menuTypeSlug) : mealTiming(hall, tab.meal);
   switch (timing.state) {
     case "unknown":
       return "Open";

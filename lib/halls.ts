@@ -11,9 +11,10 @@ export type HallMenu = {
   menuTypeSlug: string;
 };
 
-// The JHU dining halls, plus the BLC cafe (Daily Grind, in Brody Learning Commons).
-// `source` says where the menu comes from: Nutrislice (dated menus), or the
-// cafe's Square Online store (one fixed menu; see lib/square-menu.ts).
+// The JHU dining halls, plus the BLC cafe (Daily Grind, in Brody Learning Commons)
+// and the student center's food stalls. `source` says where the menu comes from:
+// Nutrislice (dated menus), the cafe's Square Online store (one fixed menu; see
+// lib/square-menu.ts), or menus copied by hand from Transact (lib/stuce-menu.ts).
 export const halls = [
   {
     slug: "ffc",
@@ -62,9 +63,23 @@ export const halls = [
       { label: "Snacks", meal: null, menuTypeSlug: "blc-snacks" },
     ],
   },
+  {
+    // The Bloomberg Student Center: one tab per stall, each with its own hours
+    // (lib/hours.ts). Koshary, Kitsch, Bento Sushi and Any Day Now come next
+    // (their rows are already in nutrislice_menus).
+    slug: "stuce",
+    source: "transact",
+    name: "Stuce",
+    schoolSlug: "transact-bsc",
+    menus: [
+      { label: "Connie's", meal: null, menuTypeSlug: "bsc-connies" },
+      { label: "Lucky Danger", meal: null, menuTypeSlug: "bsc-lucky-danger" },
+      { label: "Mo's Place", meal: null, menuTypeSlug: "bsc-mos-place" },
+    ],
+  },
 ] as const satisfies readonly {
   slug: string;
-  source: "nutrislice" | "square";
+  source: "nutrislice" | "square" | "transact";
   name: string;
   schoolSlug: string;
   menus: readonly HallMenu[];

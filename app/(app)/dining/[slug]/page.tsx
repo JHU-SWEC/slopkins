@@ -51,9 +51,10 @@ async function HallMenu({
   // from the shared menu cache, so this stays fast.
   await connection();
   const today = todayISO();
-  // The BLC cafe's menu is the same every day, so it has no other days: it
-  // always shows today (even arriving from another hall's Friday) with no day picker.
-  const fixedMenu = hall.source === "square";
+  // The BLC cafe's and the student center's menus are the same every day, so
+  // they have no other days: always today (even arriving from another hall's
+  // Friday), with no day picker.
+  const fixedMenu = hall.source !== "nutrislice";
   const date = fixedMenu ? today : pickMenuDate((await searchParams).date, today);
   const days = fixedMenu ? [] : dayLinks(hall.slug, today);
   const isToday = date === today;
@@ -115,7 +116,8 @@ async function HallMenu({
   const tabs = menus.tabs;
 
   // Today opens on the meal being served now (or the next one that has food);
-  // other days start on the first tab. Levering starts on its first kitchen.
+  // other days start on the first tab. Levering starts on its first kitchen;
+  // the student center on the first stall open now (or opening next).
   const firstTab = isToday ? Math.max(servingNowIndex(hall.slug, tabs), 0) : 0;
 
   return (
