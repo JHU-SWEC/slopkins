@@ -111,12 +111,6 @@ export function requestPersist() {
 type StationStatus = "loading" | "none" | "ready" | "partial" | "empty" | "failed" | "timeout" | "cancelled";
 export type StationResults = { status: StationStatus; items: Record<string, Chip[]> };
 
-export async function setVectorConsent(allow: boolean) {
-  const { data, error } = await createClient().rpc("set_plate_scan_vector_consent", { p_allow: allow });
-  if (error) throw new Error(error.message);
-  return data;
-}
-
 /** Exposed results get exactly one snapshot, even when station work is cancelled. */
 export function recordScan(
   id: string,
