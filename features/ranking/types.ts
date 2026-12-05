@@ -53,6 +53,8 @@ export type Meal = {
   eaten_on: string;
   /** Path in the meal-photos bucket, or null if the meal has no photo. */
   photo_path: string | null;
+  /** Optional user supplied post title; null uses the generated dish title. */
+  custom_title?: string | null;
 };
 
 /** One dish in a logged meal and where it stands in the rank queue. */

@@ -109,10 +109,10 @@ export function Post({
         )}
 
         {/* What was on the plate, as one line: a short generated title. */}
-        {post.dishes.length > 0 && (
+        {(post.customTitle || post.dishes.length > 0) && (
           <div className="mt-2">
             <p className="break-words font-serif text-[1.2rem] leading-[1.12] text-pretty">
-              {plateTitle(post.dishes, post.meal)}
+              {post.customTitle || plateTitle(post.dishes, post.meal)}
             </p>
             <details className="group mt-2 text-sm">
               <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-gray-500 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current [&::-webkit-details-marker]:hidden">
