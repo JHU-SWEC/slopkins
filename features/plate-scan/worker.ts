@@ -1,12 +1,13 @@
-// The plate scanner's Web Worker: runs CLIP's image encoder on overlapping crops of
+// The plate scanner's Web Worker: runs CLIP's image encoder on overview, grid, and SLIC crops of
 // the photo and ranks the tab's candidates (score.ts). The only file in the
 // app that loads Transformers.js, so it stays out of every page bundle.
 import { AutoProcessor, CLIPVisionModelWithProjection, RawImage, env } from "@huggingface/transformers";
 import { normalize } from "./codec";
-import { OVERVIEW_CROPS, PAD_RGB, plateCrops, type Crop } from "./crops";
+import { OVERVIEW_CROPS, PAD_RGB, gridCrops, type Crop } from "./crops";
 import { CLIP_MODEL, CLIP_REVISION, ORT_WASM_PATHS, VISION_DTYPE } from "./model";
 import type { ScanRequest, ScanResponse, Timings } from "./protocol";
 import { suggest } from "./score";
+import { slicCrops, slicSampleSize } from "./slic";
 
 env.allowLocalModels = false;
 const wasm = env.backends.onnx.wasm!;
@@ -60,14 +61,36 @@ function cropImages(bitmap: ImageBitmap, regions: Crop[]) {
   });
 }
 
+function colorGuidedCrops(bitmap: ImageBitmap): Crop[] {
+  try {
+    const { width, height } = slicSampleSize(bitmap.width, bitmap.height);
+    const canvas = new OffscreenCanvas(width, height);
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) return [];
+    context.fillStyle = `rgb(${PAD_RGB.join(",")})`;
+    context.fillRect(0, 0, width, height);
+    context.drawImage(bitmap, 0, 0, width, height);
+    const thumbnail = context.getImageData(0, 0, width, height);
+    return slicCrops(thumbnail.data, width, height, bitmap.width, bitmap.height);
+  } catch {
+    // A failed thumbnail read should still leave the overview and grid crops usable.
+    return [];
+  }
+}
+
 self.onmessage = async (event: MessageEvent<ScanRequest>) => {
   const request = event.data;
   try {
     const { processor, model, timings } = await load();
     if (request.type === "load") return post({ type: "loaded", id: request.id });
 
+    const selectionStart = performance.now();
+    const regions = [
+      ...gridCrops(request.bitmap.width, request.bitmap.height),
+      ...colorGuidedCrops(request.bitmap),
+    ];
     const start = performance.now();
-    const regions = plateCrops(request.bitmap.width, request.bitmap.height);
+    const cropSelection = start - selectionStart;
     const crops: Float32Array[] = [];
     // Keep the original two-image inference batch size on phones.
     for (let offset = 0; offset < regions.length; offset += OVERVIEW_CROPS) {
@@ -78,7 +101,7 @@ self.onmessage = async (event: MessageEvent<ScanRequest>) => {
       for (let i = 0; i < count; i++) crops.push(normalize(data.slice(i * dim, (i + 1) * dim)));
     }
     const chips = suggest(request.groups, crops, { priorMain: request.priorMain });
-    post({ type: "suggestions", id: request.id, chips, crops, timings: { ...timings, inference: performance.now() - start } });
+    post({ type: "suggestions", id: request.id, chips, crops, timings: { ...timings, cropSelection, inference: performance.now() - start } });
   } catch (error) {
     post({ type: "error", id: request.id, message: error instanceof Error ? error.message : String(error) });
   } finally {

@@ -2,7 +2,10 @@
 // "Go/no-go first"). Runs the same candidate and scoring code as phones on
 // labeled plate photos, and compares it with the no-photo baseline.
 //
-//   npx tsx scripts/eval-plate-scan.ts            primary configuration + decision
+//   npx tsx scripts/eval-plate-scan.ts              current scanner, grid and SLIC
+//   npx tsx scripts/eval-plate-scan.ts --no-slic    fixed grid close-ups only
+//   npx tsx scripts/eval-plate-scan.ts --slic-only  SLIC close-ups only
+//   npx tsx scripts/eval-plate-scan.ts --timing     bypass cached vectors to measure crop and encoder time
 //   npx tsx scripts/eval-plate-scan.ts --grid     also the exploratory grid (q8 too)
 //
 // Everything lives in scripts/plate-scan-data/ (gitignored; --data <dir> to change):
@@ -21,11 +24,12 @@ import sharp from "sharp";
 import type { MenuDish } from "@/lib/menu-parse";
 import { buildCandidates, dishCandidates, type Group } from "@/features/plate-scan/candidates";
 import { decodeEmbedding } from "@/features/plate-scan/codec";
-import { CROP_LAYOUT, PAD_RGB, plateCrops, LONG_SIDE } from "@/features/plate-scan/crops";
+import { GRID_LAYOUT, OVERVIEW_CROPS, PAD_RGB, gridCrops, overviewCrops, LONG_SIDE } from "@/features/plate-scan/crops";
 import { MODEL, VISION_DTYPE, type VisionDtype } from "@/features/plate-scan/model";
 import { isComposite, normalizeName, SKIP_STATIONS, type Meal } from "@/features/plate-scan/names";
 import { PROMPT_VERSION } from "@/features/plate-scan/prompts";
 import { suggest, toChip, type Chip } from "@/features/plate-scan/score";
+import { SLIC_LAYOUT, slicCrops, slicSampleSize } from "@/features/plate-scan/slic";
 import { imageEncoder } from "./plate-scan/clip";
 import { findMenu } from "./plate-scan/menus";
 
@@ -33,6 +37,11 @@ const dataFlag = process.argv.indexOf("--data");
 const DATA = dataFlag >= 0 ? process.argv[dataFlag + 1] : "scripts/plate-scan-data";
 const PRIMARY = { dtype: VISION_DTYPE, priorMain: Math.log(1.5), groupCos: 0.9 };
 const PASS = { recall: 0.6, gain: 0.2, minPhotos: 25 };
+const USE_SLIC = !process.argv.includes("--no-slic");
+const USE_GRID = !process.argv.includes("--slic-only");
+const MEASURE_TIME = process.argv.includes("--timing");
+const BASE_LAYOUT = USE_GRID ? GRID_LAYOUT : "full-center-60";
+const LAYOUT = USE_SLIC ? `${BASE_LAYOUT}-${SLIC_LAYOUT}` : BASE_LAYOUT;
 
 type Label = { hall: string; meal?: string; menuTypeSlug?: string; date: string; items: (number | string)[] };
 type Config = { dtype: VisionDtype; priorMain: number; groupCos: number };
@@ -48,6 +57,7 @@ type Photo = {
 };
 
 async function main() {
+  if (!USE_SLIC && !USE_GRID) fail("Choose either --no-slic or --slic-only.");
   const grid = process.argv.includes("--grid");
   const labels = await readJson<Record<string, Label>>(path.join(DATA, "labels.json"), "labels.json");
   const embed = await readJson<{ model: string; promptVersion: number; items: Record<string, { embedding: string; scale: number }> }>(
@@ -184,25 +194,38 @@ function baseline(groups: Group[], dishes: MenuDish[]): Chip[] {
 
 // Crop embeddings per photo, cached on disk per model file.
 async function photoVectors(photos: Photo[], dtype: VisionDtype) {
-  const cacheFile = path.join(DATA, `.vectors-${dtype}-${CROP_LAYOUT}.json`);
-  const cache: Record<string, { mtime: number; crops: number[][] }> = existsSync(cacheFile)
+  const cacheFile = path.join(DATA, `.vectors-${dtype}-${LAYOUT}.json`);
+  const cache: Record<string, { mtime: number; crops: number[][] }> = !MEASURE_TIME && existsSync(cacheFile)
     ? JSON.parse(await readFile(cacheFile, "utf8"))
     : {};
   let encode: Awaited<ReturnType<typeof imageEncoder>> | undefined;
   const out = new Map<string, Float32Array[]>();
   let changed = false;
+  let elapsed = 0;
+  let imageCount = 0;
   for (const photo of photos) {
     const file = path.join(DATA, "photos", photo.file);
     const mtime = (await stat(file)).mtimeMs;
     if (cache[photo.file]?.mtime !== mtime) {
       encode ??= await imageEncoder(dtype);
-      const vectors = await encode(await cropImages(file));
+      const start = performance.now();
+      const images = await cropImages(file);
+      const vectors: Float32Array[] = [];
+      for (let offset = 0; offset < images.length; offset += OVERVIEW_CROPS) {
+        vectors.push(...await encode(images.slice(offset, offset + OVERVIEW_CROPS)));
+      }
+      elapsed += performance.now() - start;
+      imageCount += images.length;
       cache[photo.file] = { mtime, crops: vectors.map((v) => Array.from(v)) };
       changed = true;
     }
     out.set(photo.file, cache[photo.file].crops.map((c) => Float32Array.from(c)));
   }
-  if (changed) await writeFile(cacheFile, JSON.stringify(cache));
+  if (MEASURE_TIME && photos.length) {
+    console.log(`${dtype} ${LAYOUT}: ${(elapsed / photos.length).toFixed(0)} ms/photo for crops and encoding, ${(imageCount / photos.length).toFixed(1)} images/photo (model load excluded)`);
+  } else if (changed) {
+    await writeFile(cacheFile, JSON.stringify(cache));
+  }
   return out;
 }
 
@@ -216,8 +239,18 @@ async function cropImages(file: string) {
     .raw()
     .toBuffer({ resolveWithObject: true });
   const [r, g, b] = PAD_RGB;
+  const regions = USE_GRID ? gridCrops(info.width, info.height) : overviewCrops(info.width, info.height);
+  if (USE_SLIC) {
+    const { width, height } = slicSampleSize(info.width, info.height);
+    const thumbnail = await sharp(data, { raw: { width: info.width, height: info.height, channels: 3 } })
+      .resize(width, height, { fit: "fill" })
+      .ensureAlpha()
+      .raw()
+      .toBuffer();
+    regions.push(...slicCrops(thumbnail, width, height, info.width, info.height));
+  }
   return Promise.all(
-    plateCrops(info.width, info.height).map(async (c) => {
+    regions.map(async (c) => {
       const square = await sharp(data, { raw: { width: info.width, height: info.height, channels: 3 } })
         .extract({ left: c.sx, top: c.sy, width: c.sw, height: c.sh })
         .extend({ top: c.dy, bottom: c.size - c.sh - c.dy, left: c.dx, right: c.size - c.sw - c.dx, background: { r, g, b } })
@@ -246,7 +279,7 @@ const pct = (x: number) => x.toFixed(2);
 function printPrimary(rows: Row[]) {
   const decision = rows.filter((r) => r.photo.decision);
   const s = stats(decision);
-  console.log(`\nPrimary: ${PRIMARY.dtype}, PRIOR_MAIN log 1.5, GROUP_COS ${PRIMARY.groupCos}`);
+  console.log(`\nPrimary: ${PRIMARY.dtype}, ${LAYOUT}, PRIOR_MAIN log 1.5, GROUP_COS ${PRIMARY.groupCos}`);
   console.log(`Decision photos (${s.n}): scanner recall@8 ${pct(s.scanner)}, baseline ${pct(s.base)}, paired gain ${pct(s.gain)} ± ${pct(s.se)}`);
   for (const hall of new Set(decision.map((r) => r.photo.hall))) {
     const h = stats(decision.filter((r) => r.photo.hall === hall));
