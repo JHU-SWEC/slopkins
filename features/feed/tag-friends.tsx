@@ -35,13 +35,56 @@ export function TagFriends({
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
 
+  const field = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+
   useEffect(() => () => clearTimeout(timer.current), []);
   // autoFocus doesn't fire onFocus, so load people you follow here.
   useEffect(() => {
-    if (autoFocus) lookUp("");
+    if (autoFocus) {
+      lookUp("");
+      bringUp();
+    }
     // Only on mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  /**
+   * On phones, move the field near the top of the screen once the keyboard
+   * is up, so the suggestions fit between it and the keyboard instead of
+   * under it. Works in a scrolling dialog too (scrollIntoView scrolls it).
+   */
+  function bringUp() {
+    if (!window.matchMedia("(pointer: coarse)").matches) return;
+    const viewport = window.visualViewport;
+    let done = false;
+    const go = () => {
+      if (done) return;
+      done = true;
+      viewport?.removeEventListener("resize", go);
+      const el = field.current;
+      if (!el) return;
+      // In a scrolling box (Edit post's dialog), scroll just that box, to
+      // just under its top edge: there's no page header to clear there.
+      let box = el.parentElement;
+      while (box && !/(auto|scroll)/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+      if (box) {
+        const top = box.scrollTop + el.getBoundingClientRect().top - box.getBoundingClientRect().top - 8;
+        box.scrollTo({ top, behavior: "smooth" });
+      } else {
+        el.scrollIntoView({ block: "start", behavior: "smooth" });
+      }
+    };
+    // The keyboard opening resizes the visual viewport; if it's already
+    // open (or the browser doesn't say), go after a beat anyway.
+    viewport?.addEventListener("resize", go);
+    setTimeout(go, 400);
+  }
+
+  // Arrow keys move through a list that may scroll: keep the active one in view.
+  useEffect(() => {
+    list.current?.children[active]?.scrollIntoView({ block: "nearest" });
+  }, [active]);
 
   const picked = new Set(tagged.map((person) => person.id));
   const suggestions = found.filter((person) => !picked.has(person.id));
@@ -94,7 +137,8 @@ export function TagFriends({
   }
 
   return (
-    <div>
+    // scroll-mt clears the phone header when bringUp() scrolls here.
+    <div ref={field} className="scroll-mt-24">
       {!full && (
         <div className="relative">
           <svg
@@ -120,6 +164,7 @@ export function TagFriends({
             onFocus={() => {
               setOpen(true);
               lookUp(query);
+              bringUp();
             }}
             onBlur={() => setOpen(false)}
             onKeyDown={onKeyDown}
@@ -140,7 +185,11 @@ export function TagFriends({
               id={listId}
               role="listbox"
               aria-label="People to tag"
-              className="absolute left-0 top-full z-20 mt-2 w-64 max-w-full overflow-hidden rounded-xl bg-white py-1 shadow-lg ring-1 ring-black/5 dark:ring-white/10"
+              ref={list}
+              // In the flow, not floating: the page (or dialog) grows and
+              // scrolls instead of the list being cut off or covering what's
+              // below. Capped so it scrolls itself on short screens.
+              className="mt-2 max-h-[min(20rem,45dvh)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-xl bg-white py-1 ring-1 ring-black/5 dark:ring-white/10"
             >
               {suggestions.map((person, index) => (
                 <li
