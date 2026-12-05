@@ -1,4 +1,5 @@
 import { DeveloperBadge } from "./developer-badge";
+import { ProfileBadges } from "@/features/badges/profile-badges";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Eatmap } from "@/features/ranking/components/eatmap";
@@ -152,6 +153,11 @@ export function ProfileView({
           <ShareButton username={profile.username} className={`w-full cursor-pointer ${button("secondary", { size: "sm" })}`} />
         </div>
       </section>
+
+      {/* Badges load on their own so the header never waits on them. */}
+      <Suspense fallback={null}>
+        <ProfileBadges userId={profile.id} isOwner={isOwner} />
+      </Suspense>
 
       {/* ---------- 2. Tabs: Activity (posts by date), Rankings (your list, best first), Want to Try ---------- */}
       <Suspense fallback={<TabsSkeleton />}>
