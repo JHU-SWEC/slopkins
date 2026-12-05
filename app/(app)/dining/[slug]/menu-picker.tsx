@@ -108,7 +108,7 @@ export function MenuPicker({
 }) {
   const router = useRouter();
   const [going, startGoing] = useTransition();
-  const { active: guideActive, checkboxFlashPending } = useMealLogGuide();
+  const { active: guideActive, scanPulsePending, checkboxFlashPending } = useMealLogGuide();
   const pulse = useEntryPulse();
   const dishGuideRef = useRef<HTMLDivElement>(null);
   const scanRevealRef = useRef<HTMLDivElement>(null);
@@ -563,7 +563,7 @@ export function MenuPicker({
           </div>
           {guideActive && scanMeal !== null && scannable && !minimizedScan && (
             <div ref={scanRevealRef} className="meal-guide-scan-expand">
-              <ScanGuideButton onScan={openScan} revealRef={scanRevealRef} />
+              <ScanGuideButton onScan={openScan} pulsePending={scanPulsePending} revealRef={scanRevealRef} />
             </div>
           )}
         </div>
@@ -1014,11 +1014,13 @@ function afterScanReveal(reveal: HTMLDivElement | null, run: () => void) {
   return () => { canceled = true; };
 }
 
-function ScanGuideButton({ onScan, revealRef }: {
+function ScanGuideButton({ onScan, pulsePending, revealRef }: {
   onScan: () => void;
+  pulsePending: RefObject<boolean>;
   revealRef: RefObject<HTMLDivElement | null>;
 }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const rippleRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
     const wrapper = revealRef.current;
@@ -1054,17 +1056,67 @@ function ScanGuideButton({ onScan, revealRef }: {
     };
   }, [revealRef]);
 
+  useEffect(() => {
+    const button = buttonRef.current;
+    const ripples = rippleRef.current?.children;
+    if (!button || !ripples || !pulsePending.current ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const animations: Animation[] = [];
+    let frame: number | undefined;
+    const play = () => {
+      if (!pulsePending.current) return;
+      pulsePending.current = false;
+      for (const [index, ripple] of Array.from(ripples).entries()) {
+        const strength = index === 0 ? 30 : 22;
+        const color = `color-mix(in srgb, var(--color-slopkins-blue) ${strength}%, transparent)`;
+        animations.push(ripple.animate(
+          [
+            { boxShadow: `0 0 0 0 ${color}`, opacity: 1 },
+            { boxShadow: `0 0 0 32px ${color}`, opacity: 0, offset: 0.75 },
+            { boxShadow: `0 0 0 32px ${color}`, opacity: 0 },
+          ],
+          { delay: index * 650, duration: 2400, easing: "ease-out" },
+        ));
+      }
+    };
+
+    // Wait for the expanded button to be on screen before consuming the cue.
+    const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(([entry]) => {
+      if (!entry || entry.intersectionRatio < 0.75) return;
+      observer?.disconnect();
+      play();
+    }, { threshold: 0.75 });
+    const stopWaiting = afterScanReveal(revealRef.current, () => {
+      if (observer) observer.observe(button);
+      else frame = requestAnimationFrame(play);
+    });
+    return () => {
+      stopWaiting();
+      observer?.disconnect();
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      animations.forEach((animation) => animation.cancel());
+    };
+  }, [pulsePending, revealRef]);
+
   return (
-    <button
-      ref={buttonRef}
-      type="button"
-      onClick={onScan}
-      aria-haspopup="dialog"
-      className="absolute right-0 top-0 flex min-h-11 w-max shrink-0 items-center gap-2 overflow-hidden whitespace-nowrap rounded-full bg-slopkins-blue px-4 text-sm font-medium text-on-slopkins-blue transition hover:opacity-85 focus-visible:outline-none focus-visible:brightness-90 motion-safe:active:scale-95"
-    >
-      <CameraIcon className="size-5" />
-      Scan your plate
-    </button>
+    <>
+      {/* Keep the rings outside the button's clipped reveal content. */}
+      <span ref={rippleRef} aria-hidden="true" className="pointer-events-none absolute inset-0">
+        <span className="absolute inset-0 rounded-full opacity-0" />
+        <span className="absolute inset-0 rounded-full opacity-0" />
+      </span>
+      <button
+        ref={buttonRef}
+        type="button"
+        onClick={onScan}
+        aria-haspopup="dialog"
+        className="absolute right-0 top-0 flex min-h-11 w-max shrink-0 items-center gap-2 overflow-hidden whitespace-nowrap rounded-full bg-slopkins-blue px-4 text-sm font-medium text-on-slopkins-blue transition hover:opacity-85 focus-visible:outline-none focus-visible:brightness-90 motion-safe:active:scale-95"
+      >
+        <CameraIcon className="size-5" />
+        Scan your plate
+      </button>
+    </>
   );
 }
 
