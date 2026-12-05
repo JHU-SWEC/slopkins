@@ -14,6 +14,7 @@ import { RARITIES, rarityOf } from "../rarity";
 import { formatScore } from "../score";
 import { button } from "@/lib/ui";
 import { SENTIMENT_STYLES } from "./styles";
+import { plateTitle } from "@/features/feed/plate-title";
 
 /**
  * Ranking for one logged meal: the plate as a whole, then a summary.
@@ -104,6 +105,7 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
   // A photo picked here (the menu's scanner may have added one already).
   const photo = useMealPhoto();
   const [caption, setCaption] = useState("");
+  const [customTitle, setCustomTitle] = useState("");
 
   if (saved) {
     return <Summary meal={saved.meal} list={saved.list} celebrate onRank={() => {}} />;
@@ -139,6 +141,7 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
         photoPath,
         scan: draft.scan,
         caption,
+        customTitle,
         sentiment: result.sentiment,
         position: result.position,
       });
@@ -148,18 +151,19 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
       }
       clearDraft();
       // Updates after an await need their own transition, so the plate glides to the summary.
-      const done = { meal: { ...draftAsMeal(draft, response.mealId), photo_path: photoPath }, list: response.list };
+      const done = { meal: { ...draftAsMeal(draft, response.mealId), photo_path: photoPath, custom_title: customTitle.trim() || null }, list: response.list };
       startTransition(() => setSaved(done));
     });
   }
 
   const link = "py-2 text-[15px] text-foreground underline decoration-gray-300 underline-offset-4 transition hover:decoration-foreground";
+  const generatedTitle = plateTitle(draft.foodIds.map((id, index) => ({
+    id,
+    name: draft.dishNames[index] ?? "",
+    source: draft.dishSources?.[id] ?? null,
+  })), draft.meal);
   const extras = (
     <div className="mt-3">
-      <div className="flex flex-wrap gap-x-5">
-        <PhotoButton photo={photo} hasPhoto={Boolean(photo.preview || draft.photoPath)} className={link} />
-      </div>
-      {photo.error && <p className="mt-1 text-sm text-disliked">{photo.error}</p>}
       {/* Always there, one line that grows as you type; no autofocus, so the keyboard waits until you tap it. */}
       <textarea
         value={caption}
@@ -170,6 +174,11 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
         aria-label="Caption"
         className="mt-2 max-h-40 w-full resize-none border-b border-gray-300 bg-transparent py-2 text-[17px] [field-sizing:content] placeholder:text-gray-400 focus:border-foreground focus:outline-none"
       />
+      <div className="mt-2 flex flex-col items-start gap-1">
+        <span className="text-xs font-bold">Upload photos</span>
+        <PhotoButton photo={photo} hasPhoto={Boolean(photo.preview || draft.photoPath)} className={link} />
+      </div>
+      {photo.error && <p className="mt-1 text-sm text-disliked">{photo.error}</p>}
     </div>
   );
 
@@ -180,6 +189,18 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
         meal={meal}
         list={list}
         onRank={save}
+        customTitle={customTitle}
+        titleEditor={
+          <input
+            type="text"
+            value={customTitle}
+            onChange={(event) => setCustomTitle(event.target.value)}
+            maxLength={80}
+            placeholder={generatedTitle}
+            aria-label="Custom post title"
+            className="min-w-0 flex-1 border-b border-gray-200 bg-transparent py-1 font-serif text-[1.2rem] leading-[1.15] text-foreground placeholder:text-gray-400 focus:border-slopkins-blue focus:outline-none"
+          />
+        }
         failed={error !== null}
         extras={extras}
         photoPreview={photo.preview}
@@ -198,6 +219,7 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
 /** "Add a photo" (camera or library on phones), or change and remove it. */
 function PhotoButton({ photo, hasPhoto, className }: { photo: MealPhoto; hasPhoto: boolean; className: string }) {
   const input = useRef<HTMLInputElement>(null);
+  const label = photo.uploading ? "Uploading photo" : hasPhoto ? "Change photo" : "Add a photo";
   return (
     <>
       <input
@@ -213,8 +235,15 @@ function PhotoButton({ photo, hasPhoto, className }: { photo: MealPhoto; hasPhot
           if (file) photo.pick(file);
         }}
       />
-      <button type="button" onClick={() => input.current?.click()} disabled={photo.uploading} className={className}>
-        {photo.uploading ? "Uploading photo…" : hasPhoto ? "Change photo" : "Add a photo"}
+      <button
+        type="button"
+        onClick={() => input.current?.click()}
+        disabled={photo.uploading}
+        aria-label={label}
+        title={label}
+        className="grid h-10 w-14 place-items-center rounded-full border border-gray-300 text-gray-500 transition hover:bg-gray-100 hover:text-foreground disabled:opacity-50"
+      >
+        <PhotoPlusIcon />
       </button>
       {photo.preview && !photo.uploading && (
         <button type="button" onClick={photo.remove} className={className}>
@@ -222,6 +251,18 @@ function PhotoButton({ photo, hasPhoto, className }: { photo: MealPhoto; hasPhot
         </button>
       )}
     </>
+  );
+}
+
+function PhotoPlusIcon() {
+  return (
+    <svg viewBox="0 0 36 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-7">
+      <rect x="17.5" y="2.5" width="15" height="13" rx="2" />
+      <rect x="20.5" y="6.5" width="15" height="13" rx="2" fill="var(--background)" />
+      <circle cx="24.5" cy="10.5" r="1.25" />
+      <path d="m22.5 17 3.5-3.5 2.5 2 2.5-3 3.5 4.5" />
+      <path d="M5 7v10M0 12h10" />
+    </svg>
   );
 }
 
@@ -275,12 +316,20 @@ function Summary({
             <p className="mt-5 text-[17px]">
               #{ranking.rank} of {list.length} on your list
             </p>
-            <MyPlateName names={names} className="mt-6 max-w-md text-[1.09rem] leading-[1.2] text-gray-500" />
+            {meal.custom_title ? (
+              <p className="mt-6 max-w-md font-serif text-[1.09rem] leading-[1.2] text-gray-500">{meal.custom_title}</p>
+            ) : (
+              <MyPlateName names={names} className="mt-6 max-w-md text-[1.09rem] leading-[1.2] text-gray-500" />
+            )}
           </>
         ) : (
           <>
             <p className="text-sm text-gray-500">{mealTitle(meal)}</p>
-            <MyPlateName names={names} className="mt-3 max-w-md text-[1.5rem] leading-[1.1]" />
+            {meal.custom_title ? (
+              <p className="mt-3 max-w-md font-serif text-[1.5rem] leading-[1.1]">{meal.custom_title}</p>
+            ) : (
+              <MyPlateName names={names} className="mt-3 max-w-md text-[1.5rem] leading-[1.1]" />
+            )}
             <p className="mt-4 text-gray-500">Logged, not ranked yet.</p>
             <button type="button" onClick={onRank} className={`mt-6 ${button("primary")}`}>
               Rank it

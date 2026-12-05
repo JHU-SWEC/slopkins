@@ -105,7 +105,7 @@ export function MenuPicker({
 }) {
   const router = useRouter();
   const [going, startGoing] = useTransition();
-  const { active: guideActive, scanPulsePending, checkboxFlashPending } = useMealLogGuide();
+  const { active: guideActive, checkboxFlashPending } = useMealLogGuide();
   const pulse = useEntryPulse();
   const dishGuideRef = useRef<HTMLDivElement>(null);
   const scanRevealRef = useRef<HTMLDivElement>(null);
@@ -560,7 +560,7 @@ export function MenuPicker({
           </div>
           {guideActive && scanMeal !== null && scannable && !minimizedScan && (
             <div ref={scanRevealRef} className="meal-guide-scan-expand">
-              <ScanGuideButton onScan={openScan} pulsePending={scanPulsePending} revealRef={scanRevealRef} />
+              <ScanGuideButton onScan={openScan} revealRef={scanRevealRef} />
             </div>
           )}
         </div>
@@ -1011,9 +1011,8 @@ function afterScanReveal(reveal: HTMLDivElement | null, run: () => void) {
   return () => { canceled = true; };
 }
 
-function ScanGuideButton({ onScan, pulsePending, revealRef }: {
+function ScanGuideButton({ onScan, revealRef }: {
   onScan: () => void;
-  pulsePending: RefObject<boolean>;
   revealRef: RefObject<HTMLDivElement | null>;
 }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -1052,54 +1051,13 @@ function ScanGuideButton({ onScan, pulsePending, revealRef }: {
     };
   }, [revealRef]);
 
-  useEffect(() => {
-    const button = buttonRef.current;
-    if (!button || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    const animations: Animation[] = [];
-    let frame: number | undefined;
-    const play = () => {
-      if (!pulsePending.current) return;
-      pulsePending.current = false;
-      const blue = getComputedStyle(button).getPropertyValue("--color-slopkins-blue").trim();
-      for (const [delay, strength] of [[0, 30], [650, 22]]) {
-        const color = `color-mix(in srgb, ${blue} ${strength}%, transparent)`;
-        animations.push(button.animate(
-          [
-            { boxShadow: `0 0 0 0 ${color}` },
-            { boxShadow: "0 0 0 32px transparent", offset: 0.75 },
-            { boxShadow: "0 0 0 32px transparent" },
-          ],
-          { delay, duration: 2400, easing: "ease-out", composite: "add" },
-        ));
-      }
-    };
-
-    // The guide can mount while navigation or a scroll still has the button offscreen.
-    const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(([entry]) => {
-      if (!entry || entry.intersectionRatio < 0.75) return;
-      observer?.disconnect();
-      play();
-    }, { threshold: 0.75 });
-    const stopWaiting = afterScanReveal(revealRef.current, () => {
-      if (observer) observer.observe(button);
-      else frame = requestAnimationFrame(play);
-    });
-    return () => {
-      stopWaiting();
-      observer?.disconnect();
-      if (frame !== undefined) cancelAnimationFrame(frame);
-      animations.forEach((animation) => animation.cancel());
-    };
-  }, [pulsePending, revealRef]);
-
   return (
     <button
       ref={buttonRef}
       type="button"
       onClick={onScan}
       aria-haspopup="dialog"
-      className="absolute right-0 top-0 flex min-h-11 w-max shrink-0 items-center gap-2 overflow-hidden whitespace-nowrap rounded-full bg-slopkins-blue px-4 text-sm font-medium text-on-slopkins-blue transition hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-slopkins-blue motion-safe:active:scale-95"
+      className="absolute right-0 top-0 flex min-h-11 w-max shrink-0 items-center gap-2 overflow-hidden whitespace-nowrap rounded-full bg-slopkins-blue px-4 text-sm font-medium text-on-slopkins-blue transition hover:opacity-85 focus-visible:outline-none focus-visible:brightness-90 motion-safe:active:scale-95"
     >
       <CameraIcon className="size-5" />
       Scan your plate

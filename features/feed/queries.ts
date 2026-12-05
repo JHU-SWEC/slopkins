@@ -46,6 +46,8 @@ export type FeedPost = {
   photoPath: string | null;
   /** What the poster wrote when logging it, if anything. */
   caption: string | null;
+  /** Optional custom post title; when null, derive the title from its dishes. */
+  customTitle?: string | null;
   dishes: FeedDish[];
   /** Null until the poster ranks the plate. */
   ranking: PlateRanking | null;

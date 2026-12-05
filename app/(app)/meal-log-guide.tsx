@@ -7,23 +7,20 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 const LogGuideContext = createContext<{
   active: boolean;
   setActive: (active: boolean) => void;
-  scanPulsePending: RefObject<boolean>;
   checkboxFlashPending: RefObject<boolean>;
 } | null>(null);
 
 export function MealLogGuideProvider({ children }: { children: ReactNode }) {
   const [active, setGuideActive] = useState(false);
-  const scanPulsePending = useRef(false);
   const checkboxFlashPending = useRef(false);
 
   function setActive(next: boolean) {
-    scanPulsePending.current = next;
     checkboxFlashPending.current = next;
     setGuideActive(next);
   }
 
   return (
-    <LogGuideContext.Provider value={{ active, setActive, scanPulsePending, checkboxFlashPending }}>
+    <LogGuideContext.Provider value={{ active, setActive, checkboxFlashPending }}>
       {children}
     </LogGuideContext.Provider>
   );
@@ -82,7 +79,7 @@ export function CloseMealLogGuide({ stopPulse }: { stopPulse?: () => void }) {
 export function MealLogEntry() {
   const pathname = usePathname();
   const [openedOnHome] = useState(pathname === "/feed");
-  const { active, setActive, scanPulsePending, checkboxFlashPending } = useMealLogGuide();
+  const { active, setActive, checkboxFlashPending } = useMealLogGuide();
   const previousPathname = useRef(pathname);
   const { pulsing, stopPulse } = useEntryPulse();
 
@@ -92,11 +89,10 @@ export function MealLogEntry() {
   useLayoutEffect(() => {
     const previous = previousPathname.current;
     if (active && previous.startsWith("/dining/") && previous !== pathname) {
-      scanPulsePending.current = true;
       checkboxFlashPending.current = true;
     }
     previousPathname.current = pathname;
-  }, [active, checkboxFlashPending, pathname, scanPulsePending]);
+  }, [active, checkboxFlashPending, pathname]);
 
   if (pathname === "/feed") {
     return (
