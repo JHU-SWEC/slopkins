@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Avatar } from "@/features/auth-social/profile/avatar";
 import { avatarSrc, shownName } from "@/features/auth-social/profile/shared";
 import { timeAgo } from "@/features/auth-social/activity/shared";
+import { addDays, formatDay, todayISO } from "@/lib/dates";
 import { SerifScore } from "@/features/ranking/components/serif-score";
 import { mealPhotoSrc } from "@/features/ranking/photo";
 import { LikeButton } from "./like-button";
@@ -69,7 +70,7 @@ export function Post({
               ) : (
                 "A dining hall"
               )}
-              {post.meal && <span className="capitalize"> · {post.meal}</span>}
+              <MealWhen meal={post.meal} eatenOn={post.eatenOn} at={post.at} now={now} />
               {" · "}
               <time dateTime={post.at}>{timeAgo(post.at, now)}</time>
             </p>
@@ -162,5 +163,27 @@ export function Post({
         )}
       </div>
     </li>
+  );
+}
+
+/**
+ * " · Dinner" after the hall. A meal logged on a later day than it was eaten
+ * also says when: " · Dinner yesterday", " · Dinner on Tuesday", " · Lunch on Nov 22".
+ */
+function MealWhen({ meal, eatenOn, at, now }: { meal: string | null; eatenOn?: string; at: string; now: number }) {
+  const late = eatenOn && eatenOn < todayISO(new Date(at)) ? eatenOn : null;
+  const today = todayISO(new Date(now));
+  const day = !late
+    ? null
+    : late === addDays(today, -1)
+      ? "yesterday"
+      : `on ${formatDay(late, late >= addDays(today, -6) ? { weekday: "long", month: undefined, day: undefined } : { weekday: undefined })}`;
+  if (!meal && !day) return null;
+  return (
+    <>
+      {" · "}
+      {meal ? <span className="capitalize">{meal}</span> : null}
+      {day && (meal ? ` ${day}` : day.replace(/^on /, "").replace(/^./, (c) => c.toUpperCase()))}
+    </>
   );
 }

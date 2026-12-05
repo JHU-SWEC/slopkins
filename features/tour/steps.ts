@@ -23,7 +23,7 @@ const COMMON_STEPS: TourStep[] = [
     route: `/dining/${halls[0].slug}`,
     target: "menu-list",
     title: "Log and rank what you ate",
-    body: "Tap the plus to start logging. Choose dishes from the menu or scan your plate, then tap the arrow to rank your meal.",
+    body: "Tap + to start logging. The best-rated dishes are at the top. Choose what you had or scan your plate, then tap Rate to score your meal and compare plates.",
   },
 ];
 

@@ -2,6 +2,7 @@
 // database until it's ranked (logAndRankMealAction), so the menu hands it to
 // /rank through sessionStorage: it lasts for the tab, survives a refresh, and
 // vanishes when the tab closes. Browser only.
+import { todayISO } from "@/lib/dates";
 import type { HallSlug } from "@/lib/halls";
 import type { MealType, MealWithDishes } from "./types";
 
@@ -75,6 +76,7 @@ export function draftAsMeal(draft: MealDraft, id = 0): MealWithDishes {
     hall_slug: draft.hallSlug,
     meal: draft.meal,
     created_at: draft.createdAt,
+    eaten_on: draft.serviceDate ?? todayISO(new Date(draft.createdAt)),
     photo_path: draft.photoPath,
     dishes: draft.foodIds.map((foodId, index) => ({
       meal_id: id,

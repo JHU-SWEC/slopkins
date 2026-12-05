@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { getHall, halls, type Hall } from "@/lib/halls";
-import { addDays, formatDay, menuDays, pickMenuDate, todayISO } from "@/lib/dates";
+import { addDays, canLogOn, formatDay, menuDays, pickMenuDate, todayISO } from "@/lib/dates";
 import { servingNowIndex } from "@/lib/hours";
 import { getMenus, listMenus, type MenuTab } from "@/lib/menus";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
@@ -131,7 +131,9 @@ async function HallMenu({
         tabs={user ? listMenus(tabs) : withoutMacros(listMenus(tabs))}
         firstTab={firstTab}
         signedIn={!!user}
-        canLog={isToday}
+        canLog={canLogOn(date, today)}
+        isToday={isToday}
+        future={date > today}
         date={date}
         savedFoodIds={savedFoodIds}
         favoriteFoodIds={favoriteFoodIds}
@@ -164,8 +166,8 @@ function withoutMacros(tabs: MenuTab[]): MenuTab[] {
   }));
 }
 
-// Last week, this week and next week. Only today can be logged; other
-// days are for looking.
+// Last week, this week and next week. Every day up to today can be logged;
+// later days are for looking.
 function dayLinks(slug: string, today: string): MenuDay[] {
   const relative: Record<string, string> = { [addDays(today, -1)]: "Yesterday", [today]: "Today", [addDays(today, 1)]: "Tomorrow" };
   return menuDays(today).map((day) => ({

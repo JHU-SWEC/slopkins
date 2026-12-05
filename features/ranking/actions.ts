@@ -4,7 +4,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { pickMenuDate, todayISO } from "@/lib/dates";
+import { canLogOn, pickMenuDate, todayISO } from "@/lib/dates";
 import { getHall } from "@/lib/halls";
 import { getMenus, type FullDish } from "@/lib/menus";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -164,6 +164,7 @@ export async function logAndRankMealAction(input: {
   menuTypeSlug: string;
   foodIds: number[];
   dishSources?: MealDishSources;
+  /** The day the meal was eaten (YYYY-MM-DD): today or an earlier day on the menu (canLogOn). Missing means today. */
   serviceDate?: string;
   /** Optional photo, already uploaded to the meal-photos bucket by the browser. */
   photoPath?: string | null;
@@ -194,11 +195,12 @@ export async function logAndRankMealAction(input: {
     return { error: "Couldn't save that ranking." };
   }
 
-  // Meals are logged on the day they're eaten.
-  const date = todayISO();
-  const recorded = await recordDishes(
-    hall, current.menuTypeSlug, date, foodIds, input.serviceDate === date ? input.dishSources : undefined,
-  );
+  // Meals are logged on the day they were eaten, the day of the menu they were
+  // picked from: not the clock, so a dinner ranked after midnight still counts
+  // (and checks against) the day it was served.
+  const date = input.serviceDate ?? todayISO();
+  if (!canLogOn(date)) return { error: "That day is too far back to log. Pick a day from last week or this week." };
+  const recorded = await recordDishes(hall, current.menuTypeSlug, date, foodIds, input.dishSources);
   if ("error" in recorded) return recorded;
   const { dishIds, hallId } = recorded;
 
@@ -210,6 +212,7 @@ export async function logAndRankMealAction(input: {
     p_rank: true,
     p_photo_path: photoPath ?? undefined,
     p_caption: input.caption?.trim().slice(0, MAX_CAPTION) || undefined,
+    p_eaten_on: date,
   });
   if (error || typeof mealId !== "number") {
     console.error("[ranking] log_meal failed", error);

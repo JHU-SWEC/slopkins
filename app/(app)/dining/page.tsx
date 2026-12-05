@@ -10,7 +10,8 @@ import { bandOf, formatScore } from "@/features/ranking/score";
 import { halls } from "@/lib/halls";
 
 // Menus opens here: the campus map with every hall on it, and the same halls
-// in a list under it. Pick a hall to see its menu and log a plate.
+// in a list under it, each with its top-rated dish and score. Pick a hall to
+// see its menu and log a plate.
 export default function DiningOverview() {
   return (
     <Suspense fallback={<HallChoices summaries={null} ready={false} />}>
@@ -55,14 +56,22 @@ function HallList({ summaries }: { summaries: HallSummary[] | null }) {
               >
                 <span className="min-w-0 flex-1">
                   <span className="block font-serif text-[1.12rem] leading-[1.1]">{hall.name}</span>
-                  {/* Only when it isn't serving: "Serving lunch" on every open hall says nothing. */}
-                  {summary && !summary.open && (
-                    <span className="mt-1 block truncate text-[13px] text-gray-500">{summary.status}</span>
-                  )}
-                  {/* Phones: what's good there. Wide screens have Today's menu beside the list. */}
-                  {summary?.open && summary.topDishes.length > 0 && (
-                    <span className="mt-1.5 line-clamp-2 text-[13px] leading-snug text-gray-500 text-pretty xl:hidden">
-                      Top-rated: <span className="text-foreground">{summary.topDishes.join(", ")}</span>
+                  {/* Its best dish beside its score, so the number explains itself. Only when
+                      closed, the status first: "Serving lunch" on every open hall says nothing. */}
+                  {summary && (!summary.open || summary.topDish) && (
+                    <span className="mt-1 block text-[13px] leading-snug text-gray-500 text-pretty">
+                      {!summary.open && summary.status}
+                      {!summary.open && summary.topDish && " · "}
+                      {summary.topDish && (
+                        <>
+                          <span className={summary.open ? "text-foreground" : undefined}>{summary.topDish}</span>{" "}
+                          <span
+                            className={`font-medium tabular-nums ${summary.open ? SENTIMENT_STYLES[bandOf(summary.score!)].number : ""}`}
+                          >
+                            {formatScore(summary.score!)}
+                          </span>
+                        </>
+                      )}
                     </span>
                   )}
                 </span>
@@ -75,13 +84,6 @@ function HallList({ summaries }: { summaries: HallSummary[] | null }) {
                     ))}
                   </span>
                 )}
-                <span
-                  className={`min-w-7 shrink-0 text-right text-[14.5px] font-medium tabular-nums ${
-                    summary?.score == null ? "text-gray-400" : !summary.open ? "text-gray-500" : SENTIMENT_STYLES[bandOf(summary.score)].number
-                  }`}
-                >
-                  {summary?.score == null ? "–" : formatScore(summary.score)}
-                </span>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4 shrink-0 text-gray-400">
                   <path d="M9 6l6 6-6 6" />
                 </svg>

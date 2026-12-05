@@ -59,8 +59,8 @@ const BEST_COUNT = 5;
  * of the menu, then the stations that never change ("Always here"). Signed in, tapping a dish puts it on your plate, and
  * the bar at the bottom lists them back ("Butter Chicken & Naan"); its arrow
  * goes to /rank. Nothing is saved until the plate is ranked there.
- * canLog is false for future days, which are browse-only: no picking, just
- * the menu, its scores and each dish's sheet.
+ * canLog is true for today and the earlier days on the menu (a late or forgotten
+ * meal). Future days are browse-only: no picking, just the menu, its scores and each dish's sheet.
  */
 export function MenuPicker({
   days,
@@ -70,6 +70,8 @@ export function MenuPicker({
   tabs,
   firstTab = 0,
   canLog,
+  isToday,
+  future,
   date,
   savedFoodIds,
   favoriteFoodIds,
@@ -84,7 +86,12 @@ export function MenuPicker({
   tabs: MenuTab[];
   /** The tab to open on (today: the meal being served now). */
   firstTab?: number;
+  /** Today or an earlier day on the menu: picking a plate logs it for this day. */
   canLog: boolean;
+  /** The menu is today's: what's being served now applies. */
+  isToday: boolean;
+  /** A day still to come. */
+  future: boolean;
   /** The menu's day, YYYY-MM-DD. */
   date: string;
   /** Dishes on your Want to try list; null when signed out. */
@@ -165,10 +172,10 @@ export function MenuPicker({
   }, []);
 
   const showMacros = useShowMacros() && signedIn;
-  // Only today's menu is a log; other days are for looking.
+  // Today's and earlier days' menus are a log; future days are for looking.
   const canPick = signedIn && canLog;
   // "today", or e.g. "Friday" for the labels.
-  const dayWord = canLog ? "today" : formatDay(date, { weekday: "long", month: undefined, day: undefined });
+  const dayWord = isToday ? "today" : formatDay(date, { weekday: "long", month: undefined, day: undefined });
   // Clamped: a refresh can bring fewer tabs than the one you were on.
   const activeTab = Math.min(tabIndex, tabs.length - 1);
   const tab = tabs[activeTab];
@@ -200,7 +207,7 @@ export function MenuPicker({
   // meal being served now, as a fresh visit would, unless you're mid-plate on
   // this tab or a scan is open.
   useEffect(() => {
-    if (!canLog) return;
+    if (!isToday) return;
     const now = servingNowIndex(hallSlug, tabs);
     if (now < 0 || now === activeTab || plate.size > 0 || scanView !== "closed") return;
     // Syncing with the clock, once per showing: one extra render is fine.
@@ -470,7 +477,7 @@ export function MenuPicker({
     );
   }
 
-  const status = canLog ? mealStatus(hallSlug, tab) : null;
+  const status = isToday ? mealStatus(hallSlug, tab) : null;
 
   return (
     // Wide screens: the menu, with your plate in a column beside it. Not
@@ -564,7 +571,7 @@ export function MenuPicker({
       <div ref={menuResults} className="scroll-mt-24" />
       {tab.dishes.length === 0 && (
         <p className="mt-10 font-serif text-xl text-gray-400">
-          Nothing posted for {tab.label.toLowerCase()} {canLog ? "today" : `on ${dayWord}`}.
+          Nothing posted for {tab.label.toLowerCase()} {isToday ? "today" : `on ${dayWord}`}.
         </p>
       )}
       {tab.dishes.length > 0 && sections.empty && (
@@ -660,6 +667,8 @@ export function MenuPicker({
         picks={picks}
         calories={calories}
         canLog={canLog}
+        isToday={isToday}
+        future={future}
         date={date}
         hallName={hallName}
         mealLabel={tab.meal ? tab.label : null}
@@ -667,6 +676,7 @@ export function MenuPicker({
         busyLabel={photo.uploading ? "Uploading photo…" : null}
         onNext={() => next()}
         onRemove={toggle}
+        onScan={canScan ? openScan : undefined}
         pulse={pulse}
         scanStrip={minimizedScan && <ScanStrip summary={minimizedScan} onOpen={openScan} />}
       />
@@ -1075,6 +1085,8 @@ function PlateBar({
   picks,
   calories,
   canLog,
+  isToday,
+  future,
   date,
   hallName,
   mealLabel,
@@ -1082,6 +1094,7 @@ function PlateBar({
   busyLabel,
   onNext,
   onRemove,
+  onScan,
   pulse,
   scanStrip,
 }: {
@@ -1090,6 +1103,8 @@ function PlateBar({
   picks: MenuDish[];
   calories: number | null;
   canLog: boolean;
+  isToday: boolean;
+  future: boolean;
   date: string;
   hallName: string;
   mealLabel: string | null;
@@ -1097,6 +1112,7 @@ function PlateBar({
   busyLabel: string | null;
   onNext: () => void;
   onRemove: (dish: MenuDish) => void;
+  onScan?: () => void;
   pulse: ReturnType<typeof useEntryPulse>;
   /** A minimized scan, shown above the plate. */
   scanStrip?: React.ReactNode;
@@ -1166,7 +1182,7 @@ function PlateBar({
       </div>
 
       {/* Wide screens: the guide and plate sit beside the menu. */}
-      {empty ? (
+      {empty && active ? (
         <SideColumn>
           <aside className="sticky top-8 rounded-xl border border-slopkins-blue/20 bg-[color-mix(in_srgb,var(--color-slopkins-blue)_12%,var(--background))] p-4">
             {scanStrip && <div className="mb-3">{scanStrip}</div>}
@@ -1183,10 +1199,33 @@ function PlateBar({
             className="sticky top-8 flex max-h-[calc(100vh-4rem)] flex-col overflow-y-auto rounded-xl bg-gray-50 p-5"
           >
             <p className="text-[13px] text-gray-500">
-              {canLog ? "Your plate" : weekday} · {hallName}
+              {isToday ? "Your plate" : canLog ? `Your plate · ${weekday}` : weekday} · {hallName}
               {mealLabel ? ` · ${mealLabel}` : ""}
             </p>
             {scanStrip && <div className="mt-3">{scanStrip}</div>}
+            {!canLog ? (
+              <>
+                <p className="mt-3 font-serif text-[1.2rem] leading-tight text-gray-500">
+                  {future ? `Just looking. Log it on ${weekday}.` : "Just looking."}
+                </p>
+                <div className="mt-6">{todayLink}</div>
+              </>
+            ) : !signedIn ? (
+              <>
+                <p className="mt-3 font-serif text-[1.2rem] leading-tight text-gray-500">Log in to rank what you had.</p>
+                <Link href="/login" className="mt-6 flex h-12 items-center justify-center rounded-full bg-foreground text-[15px] text-background transition hover:opacity-85">Log in</Link>
+              </>
+            ) : empty ? (
+              <>
+                <p className="mt-3 font-serif text-[1.2rem] leading-tight text-gray-400">{isToday ? "Tap what you had." : `Tap what you had on ${weekday}.`}</p>
+                {canLog && signedIn && onScan && (
+                  <button type="button" onClick={onScan} className="mt-6 flex items-center gap-2 self-start text-sm text-foreground underline decoration-gray-300 underline-offset-4 hover:decoration-foreground">
+                    <CameraIcon className="size-4" /> Or scan your plate
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
             <ul className="mt-3">
               {picks.map((dish) => (
                 <li key={dish.id} className="flex items-center gap-2 border-b border-gray-300/50 py-2">
@@ -1209,11 +1248,13 @@ function PlateBar({
               disabled={busy}
               className="mt-6 flex h-12 items-center justify-center gap-2 rounded-full bg-slopkins-blue text-[15px] text-on-slopkins-blue transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-30"
             >
-              How was it?
+              Rate
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
                 <path d="M5 12h14M13 6l6 6-6 6" />
               </svg>
             </button>
+              </>
+            )}
           </aside>
         </SideColumn>
       )}
@@ -1221,17 +1262,21 @@ function PlateBar({
   );
 }
 
-/** The round arrow to /rank, on the plate bar and the scan sheet. */
+/**
+ * "Rate →" to /rank on the plate bar and the scan sheet. Words, not a bare
+ * arrow, make the next step clear; the meal is saved after it is rated.
+ */
 function NextButton({ onNext, busy }: { onNext: () => void; busy: boolean }) {
   return (
     <button
       type="button"
       onClick={onNext}
       disabled={busy}
-      aria-label="Next: rate this plate"
-      className="grid size-[52px] shrink-0 place-items-center rounded-full bg-slopkins-blue text-on-slopkins-blue transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-30"
+      aria-label="Rate this plate"
+      className="flex h-[52px] shrink-0 items-center gap-2 rounded-full bg-slopkins-blue pl-5 pr-4 text-[15px] text-on-slopkins-blue transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-30"
     >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-[21px]">
+      Rate
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-[18px]">
         <path d="M5 12h14M13 6l6 6-6 6" />
       </svg>
     </button>

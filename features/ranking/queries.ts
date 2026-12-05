@@ -14,7 +14,7 @@ import type {
 } from "./types";
 
 const DISH_COLUMNS = "id, name, calories, rankable";
-const MEAL_COLUMNS = `id, user_id, meal, created_at, photo_path, hall:dining_halls(slug), meal_dishes(dish_id, rank_status, dish:dishes(${DISH_COLUMNS}))`;
+const MEAL_COLUMNS = `id, user_id, meal, created_at, eaten_on, photo_path, hall:dining_halls(slug), meal_dishes(dish_id, rank_status, dish:dishes(${DISH_COLUMNS}))`;
 
 type DishRow = { id: number; name: string; calories: number | string | null; rankable: boolean };
 
@@ -111,6 +111,7 @@ type MealRow = {
   user_id: string;
   meal: MealType | null;
   created_at: string;
+  eaten_on: string;
   photo_path: string | null;
   hall: unknown;
   meal_dishes: { dish_id: number; rank_status: MealDish["rank_status"]; dish: unknown }[];
@@ -131,6 +132,7 @@ async function toMeals(supabase: SupabaseClient, rows: MealRow[]): Promise<MealW
         hall_slug: slug,
         meal: row.meal,
         created_at: row.created_at,
+        eaten_on: row.eaten_on,
         photo_path: row.photo_path,
         dishes: row.meal_dishes.flatMap((md) => {
           const dish = dishes.get(md.dish_id);
