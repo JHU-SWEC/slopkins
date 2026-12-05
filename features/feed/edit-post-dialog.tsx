@@ -22,6 +22,7 @@ const MAX_NOTES = 500;
 export function EditPostDialog({ post, now, onClose }: { post: FeedPost; now: number; onClose: () => void }) {
   const { id: mealId, caption: notes, photoPath, hall, meal, dishes } = post;
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const pressedBackdrop = useRef(false);
   const [draft, setDraft] = useState(notes ?? "");
   const [removePhoto, setRemovePhoto] = useState(false);
   const [tagged, setTagged] = useState(post.tagged ?? []);
@@ -69,7 +70,11 @@ export function EditPostDialog({ post, now, onClose }: { post: FeedPost; now: nu
         event.preventDefault(); // Esc: close through our state instead
         close();
       }}
-      onClick={(event) => event.target === dialogRef.current && close()}
+      // Close on the backdrop only when the press started there too. Pressing
+      // Save blurs the tag field, which shrinks the dialog; the release can
+      // then land on the backdrop and closed it without saving.
+      onPointerDown={(event) => (pressedBackdrop.current = event.target === dialogRef.current)}
+      onClick={(event) => event.target === dialogRef.current && pressedBackdrop.current && close()}
       className="m-auto w-[calc(100%-2rem)] max-w-md rounded-2xl bg-white p-0 text-heritage-blue dark:text-white backdrop:bg-black/40"
     >
       <div className="flex max-h-[85vh] flex-col">

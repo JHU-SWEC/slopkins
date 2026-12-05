@@ -39,6 +39,20 @@ export function TagFriends({
   const list = useRef<HTMLUListElement>(null);
 
   useEffect(() => () => clearTimeout(timer.current), []);
+  // Whether a mouse button or finger is down, for closeAfterPress.
+  const pressing = useRef(false);
+  useEffect(() => {
+    const down = () => (pressing.current = true);
+    const up = () => (pressing.current = false);
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
+    return () => {
+      window.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", up, true);
+    };
+  }, []);
   // autoFocus doesn't fire onFocus, so load people you follow here.
   useEffect(() => {
     if (autoFocus) {
@@ -114,6 +128,25 @@ export function TagFriends({
     }, q ? DEBOUNCE_MS : 0);
   }
 
+  /**
+   * Hides the suggestions when the field loses focus. If a press caused it
+   * (say, on Save), wait until the press ends: hiding them shrinks what's
+   * around the field, and the button pressed would move out from under the
+   * pointer before the click lands.
+   */
+  function closeAfterPress() {
+    if (!pressing.current) return setOpen(false);
+    const done = () => {
+      window.removeEventListener("pointerup", done);
+      window.removeEventListener("pointercancel", done);
+      setTimeout(() => {
+        if (document.activeElement !== input.current) setOpen(false);
+      });
+    };
+    window.addEventListener("pointerup", done);
+    window.addEventListener("pointercancel", done);
+  }
+
   function pick(person: TaggedPerson) {
     onChange([...tagged, person]);
     setQuery("");
@@ -172,7 +205,7 @@ export function TagFriends({
               lookUp(query);
               bringUp();
             }}
-            onBlur={() => setOpen(false)}
+            onBlur={closeAfterPress}
             onKeyDown={onKeyDown}
             autoFocus={autoFocus}
             autoComplete="off"
