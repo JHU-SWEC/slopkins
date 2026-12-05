@@ -1,0 +1,183 @@
+"use client";
+
+import { useEffect, useId, useRef, useState } from "react";
+import { Avatar } from "@/features/auth-social/profile/avatar";
+import { avatarSrc, shownName } from "@/features/auth-social/profile/shared";
+import type { TaggedPerson } from "./queries";
+
+/** Same cap as log_meal and set_meal_tags. */
+export const MAX_TAGS = 10;
+const DEBOUNCE_MS = 120;
+
+/**
+ * Who you ate with: the people picked so far, each with ×, then a search box.
+ * Suggestions come from GET /mentions, like @mentions in comments: people you
+ * follow first, and with nothing typed, just them. Used on /rank's first step
+ * and in Edit post.
+ */
+export function TagFriends({
+  tagged,
+  onChange,
+  autoFocus = false,
+}: {
+  tagged: TaggedPerson[];
+  onChange: (tagged: TaggedPerson[]) => void;
+  autoFocus?: boolean;
+}) {
+  const [query, setQuery] = useState("");
+  // Opened from "Tag friends", focused already: show suggestions right away.
+  const [open, setOpen] = useState(autoFocus);
+  const [found, setFound] = useState<TaggedPerson[]>([]);
+  const [active, setActive] = useState(0);
+  const cache = useRef(new Map<string, TaggedPerson[]>());
+  const latest = useRef("");
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const input = useRef<HTMLInputElement>(null);
+  const listId = useId();
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+  // autoFocus doesn't fire onFocus, so load people you follow here.
+  useEffect(() => {
+    if (autoFocus) lookUp("");
+    // Only on mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const picked = new Set(tagged.map((person) => person.id));
+  const suggestions = found.filter((person) => !picked.has(person.id));
+  const showing = open && suggestions.length > 0;
+  const full = tagged.length >= MAX_TAGS;
+
+  function lookUp(text: string) {
+    const q = text.trim().replace(/^@/, "").toLowerCase();
+    latest.current = q;
+    setActive(0);
+    clearTimeout(timer.current);
+    const cached = cache.current.get(q);
+    if (cached) {
+      setFound(cached);
+      return;
+    }
+    timer.current = setTimeout(async () => {
+      try {
+        const response = await fetch(`/mentions?q=${encodeURIComponent(q)}`);
+        if (!response.ok) return;
+        const people = (await response.json()) as TaggedPerson[];
+        cache.current.set(q, people);
+        if (latest.current === q) setFound(people);
+      } catch {
+        // No suggestions this time; typing again retries.
+      }
+    }, q ? DEBOUNCE_MS : 0);
+  }
+
+  function pick(person: TaggedPerson) {
+    onChange([...tagged, person]);
+    setQuery("");
+    lookUp("");
+  }
+
+  function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (showing && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+      event.preventDefault();
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      setActive((at) => (at + step + suggestions.length) % suggestions.length);
+    } else if (showing && event.key === "Enter") {
+      event.preventDefault();
+      pick(suggestions[Math.min(active, suggestions.length - 1)]);
+    } else if (event.key === "Backspace" && !query && tagged.length > 0) {
+      onChange(tagged.slice(0, -1));
+    } else if (event.key === "Escape" && showing) {
+      event.preventDefault();
+      setOpen(false);
+    }
+  }
+
+  return (
+    <div>
+      {tagged.length > 0 && (
+        <ul className="mb-2 flex flex-wrap gap-2" aria-label="Tagged">
+          {tagged.map((person) => (
+            <li key={person.id} className="flex items-center gap-1.5 rounded-full bg-gray-100 py-1 pl-1 pr-2 text-sm">
+              <Avatar src={avatarSrc(person.avatar_url)} name={shownName(person)} size={22} />
+              <span className="max-w-40 truncate">{shownName(person)}</span>
+              <button
+                type="button"
+                onClick={() => onChange(tagged.filter((other) => other.id !== person.id))}
+                aria-label={`Untag ${shownName(person)}`}
+                className="-mr-1 px-1 text-base leading-none text-gray-400 hover:text-gray-700"
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!full && (
+        <div className="relative">
+          <input
+            ref={input}
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setOpen(true);
+              lookUp(event.target.value);
+            }}
+            onFocus={() => {
+              setOpen(true);
+              lookUp(query);
+            }}
+            onBlur={() => setOpen(false)}
+            onKeyDown={onKeyDown}
+            autoFocus={autoFocus}
+            autoComplete="off"
+            maxLength={21}
+            placeholder={tagged.length ? "Tag someone else…" : "Who did you eat with?"}
+            aria-label="Tag friends"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={showing}
+            aria-controls={listId}
+            aria-activedescendant={showing ? `${listId}-${active}` : undefined}
+            className="w-full border-b border-gray-300 bg-transparent py-2 text-[17px] placeholder:text-gray-400 focus:border-foreground focus:outline-none"
+          />
+          {showing && (
+            <ul
+              id={listId}
+              role="listbox"
+              aria-label="People to tag"
+              className="absolute left-0 top-full z-20 mt-2 w-64 max-w-full overflow-hidden rounded-xl bg-white py-1 shadow-lg ring-1 ring-black/5 dark:ring-white/10"
+            >
+              {suggestions.map((person, index) => (
+                <li
+                  key={person.id}
+                  id={`${listId}-${index}`}
+                  role="option"
+                  aria-selected={index === active}
+                  // pointerdown, not click: the field keeps focus (and the
+                  // keyboard stays up on phones) to tag the next person.
+                  onPointerDown={(event) => {
+                    event.preventDefault();
+                    pick(person);
+                  }}
+                  onPointerEnter={() => setActive(index)}
+                  className={`flex cursor-pointer items-center gap-2 px-3 py-2 text-sm ${
+                    index === active ? "bg-gray-100" : ""
+                  }`}
+                >
+                  <Avatar src={avatarSrc(person.avatar_url)} name={shownName(person)} size={28} />
+                  <span className="min-w-0">
+                    <span className="block truncate font-semibold text-gray-900">{shownName(person)}</span>
+                    {person.display_name?.trim() && (
+                      <span className="block truncate text-xs text-gray-500">@{person.username}</span>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

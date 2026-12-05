@@ -13,6 +13,8 @@ import { MyPlateName, RankPlate, type RankResult } from "./RankPlate";
 import { RARITIES, rarityOf } from "../rarity";
 import { formatScore } from "../score";
 import { button } from "@/lib/ui";
+import type { TaggedPerson } from "@/features/feed/queries";
+import { TagFriends } from "@/features/feed/tag-friends";
 import { SENTIMENT_STYLES } from "./styles";
 
 /**
@@ -104,6 +106,8 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
   // A photo picked here (the menu's scanner may have added one already).
   const photo = useMealPhoto();
   const [caption, setCaption] = useState("");
+  const [tagged, setTagged] = useState<TaggedPerson[]>([]);
+  const [tagging, setTagging] = useState(false);
 
   if (saved) {
     return <Summary meal={saved.meal} list={saved.list} celebrate onRank={() => {}} />;
@@ -139,6 +143,7 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
         photoPath,
         scan: draft.scan,
         caption,
+        tagged: tagged.map((person) => person.id),
         sentiment: result.sentiment,
         position: result.position,
       });
@@ -158,6 +163,11 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
     <div className="mt-3">
       <div className="flex flex-wrap gap-x-5">
         <PhotoButton photo={photo} hasPhoto={Boolean(photo.preview || draft.photoPath)} className={link} />
+        {!tagging && (
+          <button type="button" onClick={() => setTagging(true)} className={link}>
+            Tag friends
+          </button>
+        )}
       </div>
       {photo.error && <p className="mt-1 text-sm text-disliked">{photo.error}</p>}
       {/* Always there, one line that grows as you type; no autofocus, so the keyboard waits until you tap it. */}
@@ -170,6 +180,11 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
         aria-label="Caption"
         className="mt-2 max-h-40 w-full resize-none border-b border-gray-300 bg-transparent py-2 text-[17px] [field-sizing:content] placeholder:text-gray-400 focus:border-foreground focus:outline-none"
       />
+      {tagging && (
+        <div className="mt-3">
+          <TagFriends tagged={tagged} onChange={setTagged} autoFocus={tagged.length === 0} />
+        </div>
+      )}
     </div>
   );
 

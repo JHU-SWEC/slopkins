@@ -64,7 +64,7 @@ function Row({ item, highlighted, now }: { item: ActivityItem; highlighted: bool
         <Link
           // Comment notifications open the post scrolled to that comment.
           href={`/post/${post.id}${"commentId" in item ? `?comment=${item.commentId}` : ""}`}
-          aria-label={`Open ${item.kind === "reply" || item.kind === "mention" ? "the" : "your"} ${post.meal ?? "meal"}${
+          aria-label={`Open ${item.kind === "reply" || item.kind === "mention" ? "the" : item.kind === "tag" ? "their" : "your"} ${post.meal ?? "meal"}${
             post.hall ? ` at ${post.hall.name}` : ""
           }`}
           className="absolute inset-0 rounded-2xl"
@@ -186,6 +186,12 @@ function Sentence({ item }: { item: Exclude<ActivityItem, FavoriteOnMenuItem> })
       return (
         <>
           mentioned you in a comment: <Quote body={item.body} />
+        </>
+      );
+    case "tag":
+      return (
+        <>
+          tagged you in their <PostName post={item.post} />.
         </>
       );
     case "like":

@@ -7,6 +7,7 @@ import { mealPhotoSrc } from "@/features/ranking/photo";
 import { editPostAction } from "./actions";
 import { publishPostMutation } from "./post-mutation";
 import type { FeedPost } from "./queries";
+import { TagFriends } from "./tag-friends";
 import { button } from "@/lib/ui";
 
 const MAX_NOTES = 500;
@@ -14,7 +15,7 @@ const MAX_NOTES = 500;
 /**
  * "Edit post" from your post's ⋯ menu, laid out like the post itself: where
  * and when, the photo, the notes, and what was on the plate. The notes and
- * photo can be changed; nothing is saved until Save, and Remove photo can be
+ * photo can be changed, and who you tagged; nothing is saved until Save, and Remove photo can be
  * undone until then. Render it only while editing: it opens when it mounts,
  * starting from what's saved.
  */
@@ -23,6 +24,7 @@ export function EditPostDialog({ post, now, onClose }: { post: FeedPost; now: nu
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState(notes ?? "");
   const [removePhoto, setRemovePhoto] = useState(false);
+  const [tagged, setTagged] = useState(post.tagged ?? []);
   const [error, setError] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
 
@@ -37,7 +39,8 @@ export function EditPostDialog({ post, now, onClose }: { post: FeedPost; now: nu
   }, []);
 
   const notesChanged = draft.trim() !== (notes ?? "");
-  const changed = notesChanged || removePhoto;
+  const tagsChanged = tagged.map((person) => person.id).join() !== (post.tagged ?? []).map((person) => person.id).join();
+  const changed = notesChanged || removePhoto || tagsChanged;
 
   function close() {
     if (!saving) onClose();
@@ -50,6 +53,7 @@ export function EditPostDialog({ post, now, onClose }: { post: FeedPost; now: nu
       const result = await editPostAction(mealId, {
         notes: notesChanged ? draft.trim() : undefined,
         removePhoto,
+        tagged: tagsChanged ? tagged.map((person) => person.id) : undefined,
       });
       publishPostMutation(mealId, result);
       if (result.error) setError(result.error);
@@ -147,6 +151,13 @@ export function EditPostDialog({ post, now, onClose }: { post: FeedPost; now: nu
                 {MAX_NOTES - draft.length} left
               </p>
             )}
+          </div>
+
+          <div>
+            <p className="text-sm font-semibold">Ate with</p>
+            <div className="mt-1">
+              <TagFriends tagged={tagged} onChange={setTagged} />
+            </div>
           </div>
 
           {/* What was on the plate (not editable yet). */}

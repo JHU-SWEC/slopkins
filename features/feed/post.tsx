@@ -11,7 +11,7 @@ import type { CommentFocus } from "./pages";
 import { PostComments } from "./post-comments";
 import { plateTitle } from "./plate-title";
 import { PostMenu } from "./post-menu";
-import type { FeedComment, FeedPost } from "./queries";
+import type { FeedComment, FeedPost, TaggedPerson } from "./queries";
 import { SaveCount, SavePlateButton } from "./save-plate-button";
 
 /**
@@ -59,9 +59,12 @@ export function Post({
       <div className="min-w-0 flex-1">
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
-            <Link href={profileHref} className="break-words font-medium hover:underline">
-              {name}
-            </Link>
+            <p className="break-words">
+              <Link href={profileHref} className="font-medium hover:underline">
+                {name}
+              </Link>
+              {post.tagged && post.tagged.length > 0 && <TaggedWith people={post.tagged} />}
+            </p>
             <p className="text-sm text-gray-500">
               {post.hall ? (
                 <Link href={`/dining/${post.hall.slug}`} className="hover:underline">
@@ -163,6 +166,38 @@ export function Post({
         )}
       </div>
     </li>
+  );
+}
+
+/**
+ * " with Sam and Alex" after the poster's name. Past three names, the rest
+ * fold into "and 2 others" (hover for who).
+ */
+function TaggedWith({ people }: { people: TaggedPerson[] }) {
+  const shown = people.length > 3 ? people.slice(0, 2) : people;
+  const rest = people.slice(shown.length);
+  const names = shown.map((person) => (
+    <Link key={person.id} href={`/u/${person.username}`} className="font-medium text-foreground hover:underline">
+      {shownName(person)}
+    </Link>
+  ));
+  const last = rest.length ? (
+    <span key="rest" title={rest.map(shownName).join(", ")}>
+      {rest.length} others
+    </span>
+  ) : names.pop();
+  return (
+    <span className="text-gray-500">
+      {" with "}
+      {names.map((link, index) => (
+        <span key={index}>
+          {index > 0 && ", "}
+          {link}
+        </span>
+      ))}
+      {names.length > 0 && " and "}
+      {last}
+    </span>
   );
 }
 
