@@ -5,7 +5,7 @@ import type { RankedPlate, SavedPlate, WantToTryItem } from "./types";
 
 export type RankingOrder = "best" | "worst";
 export type EatmapData = { today: string; firstDay: string; days: Record<string, number>; total: number | null };
-export type EatmapPlate = Pick<RankedPlate, "meal_id" | "score" | "sentiment" | "meal" | "hall_slug" | "dish_names">;
+export type EatmapPlate = Pick<RankedPlate, "meal_id" | "score" | "sentiment" | "meal" | "hall_slug" | "dish_names" | "tabs">;
 export type RankingPage<T = RankedPlate> = Page<T> & { total: number; revision: string };
 export type BookmarkKind = "dishes" | "plates";
 export type BookmarkPage<K extends BookmarkKind> = Page<K extends "dishes" ? WantToTryItem : SavedPlate> & { total: number };

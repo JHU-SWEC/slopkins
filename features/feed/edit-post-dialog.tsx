@@ -1,5 +1,6 @@
 "use client";
 
+import { placeName } from "@/lib/halls";
 import Image from "next/image";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { timeAgo } from "@/features/auth-social/activity/shared";
@@ -95,7 +96,7 @@ export function EditPostDialog({ post, now, onClose }: { post: FeedPost; now: nu
         <div className="space-y-4 overflow-y-auto px-5 py-4">
           {/* Where and when, like the post's header. */}
           <p className="text-sm text-gray-500">
-            <span className="font-semibold">{hall ? hall.name : "A dining hall"}</span>
+            <span className="font-semibold">{hall ? placeName(hall.slug, dishes.map((dish) => dish.source?.tab), hall.name) : "A dining hall"}</span>
             {meal && <span className="capitalize"> · {meal}</span>}
             {" · "}
             <time dateTime={post.at}>{timeAgo(post.at, now)}</time>

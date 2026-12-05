@@ -1,6 +1,6 @@
 // Server-side reads for meals and rankings. Writes are in actions.ts.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { getHall, type HallSlug } from "@/lib/halls";
+import { getHall, sourceTabs, type HallSlug } from "@/lib/halls";
 import { SENTIMENT_ORDER } from "./insertion";
 import type {
   Dish,
@@ -14,7 +14,7 @@ import type {
 } from "./types";
 
 const DISH_COLUMNS = "id, name, calories, rankable";
-const MEAL_COLUMNS = `id, user_id, meal, created_at, eaten_on, photo_path, hall:dining_halls(slug), meal_dishes(dish_id, rank_status, dish:dishes(${DISH_COLUMNS}))`;
+const MEAL_COLUMNS = `id, user_id, meal, created_at, eaten_on, photo_path, plate_title_sources, hall:dining_halls(slug), meal_dishes(dish_id, rank_status, dish:dishes(${DISH_COLUMNS}))`;
 
 type DishRow = { id: number; name: string; calories: number | string | null; rankable: boolean };
 
@@ -66,7 +66,7 @@ export async function getRankedPlates(supabase: SupabaseClient, userId: string):
   const { data } = await supabase
     .from("plate_rankings")
     .select(
-      "meal_id, sentiment, score, comment, meal:meals!inner(meal, eaten_on, created_at, photo_path, hall:dining_halls(slug), meal_dishes(dish:dishes(name)))",
+      "meal_id, sentiment, score, comment, meal:meals!inner(meal, eaten_on, created_at, photo_path, plate_title_sources, hall:dining_halls(slug), meal_dishes(dish:dishes(name)))",
     )
     .eq("user_id", userId)
     .order("score", { ascending: false });
@@ -82,6 +82,7 @@ export async function getRankedPlates(supabase: SupabaseClient, userId: string):
       eaten_on: string;
       created_at: string;
       photo_path: string | null;
+      plate_title_sources: unknown;
       hall: unknown;
       meal_dishes: { dish: unknown }[];
     }>(
@@ -101,6 +102,7 @@ export async function getRankedPlates(supabase: SupabaseClient, userId: string):
         eaten_on: meal.eaten_on,
         dish_names: (meal.meal_dishes ?? []).flatMap((md) => one<{ name: string }>(md.dish)?.name ?? []),
         photo_path: meal.photo_path,
+        tabs: sourceTabs(meal.plate_title_sources),
       },
     ];
   });
@@ -113,6 +115,7 @@ type MealRow = {
   created_at: string;
   eaten_on: string;
   photo_path: string | null;
+  plate_title_sources: unknown;
   hall: unknown;
   meal_dishes: { dish_id: number; rank_status: MealDish["rank_status"]; dish: unknown }[];
 };
@@ -134,6 +137,7 @@ async function toMeals(supabase: SupabaseClient, rows: MealRow[]): Promise<MealW
         created_at: row.created_at,
         eaten_on: row.eaten_on,
         photo_path: row.photo_path,
+        tabs: sourceTabs(row.plate_title_sources),
         dishes: row.meal_dishes.flatMap((md) => {
           const dish = dishes.get(md.dish_id);
           // The meal's hall is where this dish was eaten, so prefer it.

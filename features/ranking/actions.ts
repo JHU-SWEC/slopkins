@@ -93,6 +93,11 @@ async function recordDishes(
       verifiedSources[foodId] = { tab: source.tab, station: source.station };
     }
   }
+  // Each student center item is on one stall's menu only, so its stall is
+  // known even when the browser didn't say: posts name the stall ("Mo's Place, Student Center").
+  if (hall.source === "transact") {
+    for (const { menuTypeSlug, dish } of picked) verifiedSources[dish.id] ??= { tab: menuTypeSlug, station: dish.station };
+  }
 
   let admin;
   try {

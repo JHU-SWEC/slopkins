@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { placeName } from "@/lib/halls";
 import Link from "next/link";
 import { Avatar } from "@/features/auth-social/profile/avatar";
 import { avatarSrc, shownName } from "@/features/auth-social/profile/shared";
@@ -69,7 +70,7 @@ export function Post({
             <p className="text-sm text-gray-500">
               {post.hall ? (
                 <Link href={`/dining/${post.hall.slug}`} className="hover:underline">
-                  {post.hall.name}
+                  {placeName(post.hall.slug, post.dishes.map((dish) => dish.source?.tab), post.hall.name)}
                 </Link>
               ) : (
                 "A dining hall"
@@ -101,7 +102,7 @@ export function Post({
           <div className="relative mt-4 aspect-square w-full max-w-sm overflow-hidden rounded-[14px] bg-gray-100">
             <Image
               src={mealPhotoSrc(post.photoPath)}
-              alt={`${name}'s meal${post.hall ? ` at ${post.hall.name}` : ""}`}
+              alt={`${name}'s meal${post.hall ? ` at ${placeName(post.hall.slug, post.dishes.map((dish) => dish.source?.tab), post.hall.name)}` : ""}`}
               fill
               sizes="(max-width: 480px) calc(100vw - 84px), 384px"
               className="object-cover"

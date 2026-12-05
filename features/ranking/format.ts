@@ -1,9 +1,9 @@
-import { getHall, type HallSlug } from "@/lib/halls";
+import { placeName, type HallSlug } from "@/lib/halls";
 import type { MealType } from "./types";
 
-/** "FFC · Lunch", or just "Levering" for kitchens without a meal. */
-export function mealTitle(meal: { hall_slug: HallSlug | null; meal: MealType | null }): string {
-  const hall = meal.hall_slug ? (getHall(meal.hall_slug)?.name ?? meal.hall_slug) : "A dining hall";
+/** "FFC · Lunch", just "Levering" for kitchens without a meal, "Mo's Place, Student Center" at the student center. */
+export function mealTitle(meal: { hall_slug: HallSlug | null; meal: MealType | null; tabs?: string[] }): string {
+  const hall = placeName(meal.hall_slug, meal.tabs, meal.hall_slug ?? "A dining hall");
   return meal.meal ? `${hall} · ${meal.meal[0].toUpperCase()}${meal.meal.slice(1)}` : hall;
 }
 

@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { PageControls, usePagedList } from "@/lib/use-paged-list";
 import { shownName } from "@/features/auth-social/profile/shared";
-import { getHall } from "@/lib/halls";
+import { getHall, placeName } from "@/lib/halls";
 import type { SavedPlate, WantToTryItem } from "../types";
 import type { BookmarkPage } from "../pages";
 import { EmptyState } from "@/lib/ui";
@@ -146,6 +146,6 @@ function BookmarkTraversal({ dishes, plates, endpoint, isOwner, reload, latestTo
 
 /** "FFC · Lunch", like a ranked plate's detail line. */
 function mealTitle(plate: SavedPlate): string {
-  const hall = plate.hall?.name ?? "A dining hall";
+  const hall = placeName(plate.hall?.slug, plate.tabs, plate.hall?.name ?? "A dining hall");
   return plate.meal ? `${hall} · ${plate.meal[0].toUpperCase()}${plate.meal.slice(1)}` : hall;
 }

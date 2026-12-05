@@ -40,6 +40,8 @@ export type RankedPlate = {
   dish_names: string[];
   /** Path in the meal-photos bucket, or null if the meal has no photo. */
   photo_path: string | null;
+  /** The tabs its dishes came from (for the stall at the student center; see placeName). */
+  tabs?: string[];
 };
 
 /** A logged meal: one visit to one hall. */
@@ -55,6 +57,8 @@ export type Meal = {
   photo_path: string | null;
   /** Optional user supplied post title; null uses the generated dish title. */
   custom_title?: string | null;
+  /** The tabs its dishes came from (for the stall at the student center; see placeName). */
+  tabs?: string[];
 };
 
 /** One dish in a logged meal and where it stands in the rank queue. */
@@ -86,6 +90,8 @@ export type SavedPlate = {
   hall: { slug: string; name: string } | null;
   meal: string | null;
   dishes: { id: number; name: string }[];
+  /** The tabs its dishes came from, if the post still exists (see placeName). */
+  tabs?: string[];
   /** Whose plate it was, if their post still exists. */
   from: { username: string; display_name: string | null } | null;
   /** The original post's photo, if it has one and still exists. */

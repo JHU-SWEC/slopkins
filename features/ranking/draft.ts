@@ -78,6 +78,7 @@ export function draftAsMeal(draft: MealDraft, id = 0): MealWithDishes {
     created_at: draft.createdAt,
     eaten_on: draft.serviceDate ?? todayISO(new Date(draft.createdAt)),
     photo_path: draft.photoPath,
+    tabs: [...new Set(Object.values(draft.dishSources ?? {}).flatMap((source) => (source ? [source.tab] : [])))],
     dishes: draft.foodIds.map((foodId, index) => ({
       meal_id: id,
       dish_id: foodId,

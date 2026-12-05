@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PageControls, usePagedList } from "@/lib/use-paged-list";
-import { getHall } from "@/lib/halls";
+import { placeName } from "@/lib/halls";
 import { addDays, formatDay, todayISO } from "@/lib/dates";
 import { MONTHS, monthBlocks } from "../eatmap-data";
 import type { EatmapData, EatmapPlate, RankingPage } from "../pages";
@@ -252,7 +252,7 @@ function EatmapDayRows({ initial, url, reload }: {
             <SerifScore score={plate.score} sentiment={plate.sentiment} className="min-w-7 text-[0.95rem]" />
             <span className="min-w-0 flex-1 text-pretty break-words">{plate.dish_names.join(", ") || "A plate"}</span>
             <span className="shrink-0 text-xs text-gray-500">
-              {[plate.hall_slug && getHall(plate.hall_slug)?.name, plate.meal].filter(Boolean).join(" · ")}
+              {[plate.hall_slug && placeName(plate.hall_slug, plate.tabs), plate.meal].filter(Boolean).join(" · ")}
             </span>
           </li>
         ))}

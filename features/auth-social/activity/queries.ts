@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { startOfDay, todayISO } from "@/lib/dates";
+import { placeName, sourceTabs } from "@/lib/halls";
 import { getFavorites, type MenuPlace } from "@/features/ranking/favorites";
 import type { Profile } from "../profile/shared";
 import { getRelationships } from "../social/queries";
@@ -94,22 +95,25 @@ const MAX_LIKES = 300;
 // table or foreign key makes PostgREST look for replies instead of the parent.
 const ON_REPLY_TO = "parent:parent_id!inner(user_id)";
 // The meal a row is on, for its PostRef. Filter on meal.user_id for "your meals".
-const ON_MEAL = "meal:meals!inner(id, user_id, meal, photo_path, photo_deleted_at, hall:dining_halls(slug, name))";
+const ON_MEAL = "meal:meals!inner(id, user_id, meal, photo_path, photo_deleted_at, plate_title_sources, hall:dining_halls(slug, name))";
 
 type MealRow = {
   id: number;
   meal: string | null;
   photo_path: string | null;
   photo_deleted_at: string | null;
+  plate_title_sources: unknown;
   hall: unknown;
 };
 
 function toPostRef(value: unknown): PostRef | null {
   const meal = one<MealRow>(value);
   if (!meal) return null;
+  const hall = one<{ slug: string; name: string }>(meal.hall);
   return {
     id: meal.id,
-    hall: one<{ slug: string; name: string }>(meal.hall),
+    // "Mo's Place, Student Center" at the student center, so "lunch at …" names the stall.
+    hall: hall && { slug: hall.slug, name: placeName(hall.slug, sourceTabs(meal.plate_title_sources), hall.name) },
     meal: meal.meal ?? null,
     // A removed photo stays in storage but isn't shown (same as get_posts).
     photoPath: meal.photo_deleted_at ? null : meal.photo_path,
