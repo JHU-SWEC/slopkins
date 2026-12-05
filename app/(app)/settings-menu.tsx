@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { logOut } from "@/features/auth-social/actions";
 import { createClient } from "@/lib/supabase/client";
 import { toggleTheme } from "@/app/theme-toggle";
+import { PlateScanPrivacySettings } from "@/features/plate-scan/privacy-settings";
 import { toggleRarityScores } from "@/features/ranking/rarity";
 import { startTour } from "@/features/tour/Tour";
 
@@ -119,6 +120,7 @@ export function SettingsMenu({
             <span className="rarity:hidden">Loot Rarity Scores</span>
             <span className="hidden rarity:inline">Numeric Scores</span>
           </button>
+          {signedIn && <PlateScanPrivacySettings itemClassName={ITEM} />}
           {signedIn === false ? (
             <Link href="/login" role="menuitem" onClick={() => setOpen(false)} className={`${ITEM} text-gray-700`}>
               Log In
