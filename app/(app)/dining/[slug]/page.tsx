@@ -128,6 +128,7 @@ async function HallMenu({
         days={days}
         hallSlug={hall.slug}
         hallName={hall.name}
+        fixedMenu={fixedMenu}
         tabs={user ? listMenus(tabs) : withoutMacros(listMenus(tabs))}
         firstTab={firstTab}
         signedIn={!!user}

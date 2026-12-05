@@ -180,7 +180,9 @@ export function NutritionFacts({
           ) : (
             shown.ingredients && (
               <div className="mt-4">
-                <h3 className="text-sm font-semibold uppercase tracking-wide text-gray-400">Ingredients</h3>
+                <h3 className="text-sm font-semibold uppercase tracking-wide text-gray-400">
+                  {shown.ingredientsLabel ?? "Ingredients"}
+                </h3>
                 <p className="mt-1 text-sm text-gray-600">{shown.ingredients}</p>
               </div>
             )

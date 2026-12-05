@@ -4,8 +4,8 @@ import type { HallMenu, HallSlug } from "@/lib/halls";
  * When each hall serves, from Hopkins Dining's hours page
  * (https://studentaffairs.jhu.edu/dining/where-to-eat/hours-of-operation/).
  * Hardcoded: they change only between semesters. Holidays need no entry here:
- * Nutrislice posts no menu on days a hall is closed, so the hall shows "No menu
- * today". Times are New York time.
+ * Nutrislice posts no menu on days a hall is closed, so the hall shows
+ * "Closed". Times are New York time.
  */
 
 type Meal = NonNullable<HallMenu["meal"]>;

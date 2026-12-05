@@ -33,6 +33,26 @@ const CATEGORIES: Record<string, { tab: string; station: string }> = {
 };
 const OTHER_TAB = "blc-snacks";
 
+/**
+ * Products that Square sells as one item but that are really several dishes,
+ * listed only in the description (with typos, so it isn't parsed). Keyed by
+ * Square product id; update by hand if the cafe changes the kinds.
+ */
+const KINDS: Record<string, string[]> = {
+  // "Breakfast - Egg Sandwich"
+  "54UCY4BR7LJJO67VZJNETBFC": [
+    "Egg & Cheese",
+    "Bacon Egg & Cheese",
+    "Sausage Egg & Cheese",
+    "Steak Egg & Cheese",
+    "Ham Egg & Cheese",
+    "Turkey Egg & Cheese",
+  ],
+};
+
+/** Products whose description lists toppings to choose from, not ingredients. */
+const TOPPINGS = new Set(["FEJ45XO46Z24FKWYCPSXYZDQ"]); // Bagel
+
 // Only the Square fields we use.
 export type SquareProductsPage = {
   data?: {
@@ -66,7 +86,10 @@ export function parseSquareProducts(pages: SquareProductsPage[]): Map<string, Fu
   const order = [...new Set(Object.values(CATEGORIES).map((c) => c.station))];
   const tabs = new Map<string, FullDish[]>();
   for (const product of pages.flatMap((page) => page.data ?? [])) {
-    const name = product.name?.replace(/\s*\$\s*\d+(\.\d+)?\s*$/, "").trim(); // "Wrap $ 7.50"
+    const name = product.name
+      ?.replace(/\s*\$\s*\d+(\.\d+)?\s*$/, "") // "Wrap $ 7.50"
+      .replace(/^breakfast\s*[-–—:]\s*/i, "") // "Breakfast - Egg Sandwich"
+      .trim();
     if (!product.id || !name || product.badges?.out_of_stock) continue;
     const category = product.categories?.data?.[0];
     const place = (category?.site_category_id && CATEGORIES[category.site_category_id]) || {
@@ -74,7 +97,7 @@ export function parseSquareProducts(pages: SquareProductsPage[]): Map<string, Fu
       station: category?.name?.trim() || "More",
     };
     const dishes = tabs.get(place.tab) ?? [];
-    dishes.push({
+    const dish: FullDish = {
       id: squareFoodId(product.id),
       name,
       station: place.station,
@@ -87,7 +110,17 @@ export function parseSquareProducts(pages: SquareProductsPage[]): Map<string, Fu
       isMain: true,
       ingredients: plainText(product.short_description),
       ...priceOf(product.price),
-    });
+    };
+    const kinds = KINDS[product.id];
+    if (kinds) {
+      // Each kind is its own dish, with an id of its own; the description only listed the kinds.
+      for (const kind of kinds) {
+        dishes.push({ ...dish, id: squareFoodId(`${product.id}:${kind}`), name: kind, ingredients: null });
+      }
+    } else {
+      if (TOPPINGS.has(product.id)) dish.ingredientsLabel = "Toppings";
+      dishes.push(dish);
+    }
     tabs.set(place.tab, dishes);
   }
   const rank = (station: string) => (order.includes(station) ? order.indexOf(station) : order.length);

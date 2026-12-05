@@ -185,7 +185,7 @@ export function NavLinks({ pathname }: { pathname?: string }) {
           const active = isBell ? panelOpen || (!panelOpenOn && pathname?.startsWith(tab.href)) : !panelOpen && pathname?.startsWith(tab.href);
           const color = active
             ? "text-slopkins-blue"
-            : "text-gray-400 hover:text-gray-600 md:hover:text-gray-700";
+            : "text-gray-500 hover:text-gray-700";
           if (isBell) {
             return (
               <li key={tab.href} className="hidden md:block">
@@ -246,7 +246,7 @@ export function NavLinks({ pathname }: { pathname?: string }) {
 
       {/* Laptop only: tutorial and settings, at the bottom like Instagram's "More". */}
       <div className="pointer-events-auto absolute inset-x-3 bottom-6 hidden flex-col gap-1 md:flex">
-        <button type="button" onClick={startTour} aria-label="How Slopkins works" className={`${ROW} cursor-pointer text-gray-400 hover:text-gray-700`}>
+        <button type="button" onClick={startTour} aria-label="How Slopkins works" className={`${ROW} cursor-pointer text-gray-500 hover:text-gray-700`}>
           <Icon>
             {/* Question mark in a circle. */}
             <circle cx="12" cy="12" r="9" />

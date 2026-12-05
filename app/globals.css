@@ -28,6 +28,9 @@
   --map-grass: #e3e6d7;
   --map-plaza: #e8e5de;
   --map-field: #d8decb;
+  --map-infield: #dcd7c5;
+  --map-court: #d5dcd6;
+  --map-court-panel: #dbe1db;
   --map-path: #f2f3ec;
   --map-road: #ffffff;
   --map-roof: #f8f6f2;
@@ -121,6 +124,9 @@
   --map-grass: #141a17;
   --map-plaza: #181c22;
   --map-field: #17201a;
+  --map-infield: #1d1f19;
+  --map-court: #151c1e;
+  --map-court-panel: #182022;
   --map-path: #1d251f;
   --map-road: #242a32;
   --map-roof: #272d35;
@@ -282,6 +288,9 @@ body {
 .campus-map .m-g { fill: var(--map-grass); }
 .campus-map .m-pl { fill: var(--map-plaza); }
 .campus-map .m-fd { fill: var(--map-field); }
+.campus-map .m-if { fill: var(--map-infield); }
+.campus-map .m-tc { fill: var(--map-court); }
+.campus-map .m-tp { fill: var(--map-court-panel); }
 .campus-map .m-pt { stroke: var(--map-path); }
 .campus-map .m-rd { stroke: var(--map-road); }
 .campus-map .m-sh { fill: var(--map-shadow); }

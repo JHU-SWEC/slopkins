@@ -149,16 +149,17 @@ export function HallMarkers({ summaries }: { summaries: HallSummary[] | null }) 
             key={hall.slug}
             href={`/dining/${hall.slug}`}
             aria-label={pinLabel(hall.name, summary)}
-            className={`absolute block h-0 w-0 ${appear} ${hovered === hall.slug ? "z-[4]" : "z-[3]"}`}
+            className={`group absolute block h-0 w-0 ${appear} ${hovered === hall.slug ? "z-[4]" : "z-[3]"}`}
             style={{ left: pin.x, top: pin.y }}
             {...hover(hall.slug)}
             onFocus={() => setHovered(hall.slug)}
             onBlur={() => setHovered((h) => (h === hall.slug ? null : h))}
           >
-            {/* Grows from its middle, the point on the hall. */}
+            {/* Grows from its middle, the point on the hall; dips while pressed, so a tap feels like a button. */}
             <span
-              className="absolute left-0 top-0 transition-transform duration-200 ease-out motion-reduce:transition-none"
-              style={{ transform: hovered === hall.slug ? "scale(1.12)" : undefined }}
+              className={`absolute left-0 top-0 transition-[scale] duration-200 ease-out group-active:scale-90 group-active:duration-75 motion-reduce:transition-none ${
+                hovered === hall.slug ? "scale-[1.12]" : ""
+              }`}
             >
               <Pin name={hall.name} summary={summary} labelLeft={pin.x > width * 0.74} />
             </span>
@@ -230,7 +231,7 @@ function HallBuilding({
   // Brighter while its pin or building is pointed at; an open hall also glows
   // in its band's color (dark mode only: the glow is transparent in light).
   const filters = [highlighted && "brightness(1.15) saturate(1.1)", band !== "closed" && `drop-shadow(0 0 7px var(--map-${band}-glow))`];
-  const light = { filter: filters.filter(Boolean).join(" ") || undefined, transition: "filter 200ms ease-out" };
+  const light = { filter: filters.filter(Boolean).join(" ") || undefined };
   const shape = PRISMS[slug];
   // The whole building, plus a few units around it, so small ones (FFC) are easy to tap.
   const hit = (
@@ -244,7 +245,12 @@ function HallBuilding({
     />
   );
   return (
-    <g {...events} className="cursor-pointer" style={light}>
+    // Dips a little while pressed (from its own middle), like its pin.
+    <g
+      {...events}
+      className="cursor-pointer origin-center transition-[filter,scale] duration-200 ease-out [transform-box:fill-box] active:scale-[0.96] active:duration-75 motion-reduce:transition-none"
+      style={light}
+    >
       <path d={shape.shadow} className="m-sh" />
       <path d={shape.back} style={{ fill: `var(--map-${band}-side)` }} />
       <path d={shape.front} style={{ fill: `var(--map-${band}-front)` }} />
@@ -303,8 +309,14 @@ function Pin({ name, summary, labelLeft }: { name: string; summary: HallSummary 
         className={`absolute flex flex-col gap-[3px] whitespace-nowrap ${labelLeft ? "items-end" : "items-start"}`}
         style={{ top: -8, ...(labelLeft ? { right: size / 2 + 6 } : { left: size / 2 + 6 }) }}
       >
-        <span className={`map-halo font-semibold leading-4 tracking-tight text-xs ${summary?.open === false ? "text-gray-500" : "text-foreground"}`}>
-          {name}
+        <span className="flex items-center">
+          <span className={`map-halo font-semibold leading-4 tracking-tight text-xs ${summary?.open === false ? "text-gray-500" : "text-foreground"}`}>
+            {name}
+          </span>
+          {/* On touch there's no hover to show a hall opens: a chevron does. */}
+          <span aria-hidden="true" className="map-halo ml-0.5 hidden text-xs leading-4 text-gray-400 pointer-coarse:inline">
+            ›
+          </span>
         </span>
         {summary && !summary.open && <span className="map-halo text-[10.5px] font-medium leading-3 text-gray-500">{summary.status}</span>}
         {friends.length > 0 && (

@@ -115,7 +115,7 @@ export function Post({
               {plateTitle(post.dishes, post.meal)}
             </p>
             <details className="group mt-2 text-sm">
-              <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-slopkins-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current [&::-webkit-details-marker]:hidden">
+              <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-gray-500 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current [&::-webkit-details-marker]:hidden">
                 All Items
                 <svg
                   aria-hidden="true"

@@ -66,6 +66,7 @@ export function MenuPicker({
   days,
   hallSlug,
   hallName,
+  fixedMenu = false,
   signedIn,
   tabs,
   firstTab = 0,
@@ -82,6 +83,8 @@ export function MenuPicker({
   days: MenuDay[];
   hallSlug: HallSlug;
   hallName: string;
+  /** The same menu every day (the BLC cafe), so the best of it isn't "today's". */
+  fixedMenu?: boolean;
   signedIn: boolean;
   tabs: MenuTab[];
   /** The tab to open on (today: the meal being served now). */
@@ -316,8 +319,8 @@ export function MenuPicker({
   }
 
   const sections = useMemo(
-    () => buildSections(tab, scores, query, activeSort, basis, dayWord, stationFilter),
-    [tab, scores, query, activeSort, basis, dayWord, stationFilter],
+    () => buildSections(tab, scores, query, activeSort, basis, fixedMenu ? null : dayWord, stationFilter),
+    [tab, scores, query, activeSort, basis, fixedMenu, dayWord, stationFilter],
   );
   const showDishGuide = guideActive && canPick;
 
@@ -879,8 +882,8 @@ function buildSections(
   query: string,
   sortKey: SortKey,
   basis: Basis,
-  /** "today", or the weekday being browsed. */
-  dayWord: string,
+  /** "today", or the weekday being browsed; null for a menu that never changes. */
+  dayWord: string | null,
   stationFilter: string | null,
 ): Sections {
   const search = query.trim().toLowerCase();
@@ -924,7 +927,7 @@ function buildSections(
     const others = mains.filter((dish) => !best.includes(dish));
     // Every dish a main (the BLC cafe): "Mains" would be the whole menu in one
     // list, so the mains go by station instead. A tab with one station needs
-    // no heading for it, except to set the rest apart from "Best today".
+    // no heading for it, except to set the rest apart from "Top rated".
     const stations = byStation(others);
     const mainSections: Sections["headline"] = mains.length < daily.length
       ? [{ title: "Mains", dishes: others }]
@@ -932,7 +935,7 @@ function buildSections(
         ? [{ title: best.length > 0 ? "On the menu" : "", dishes: others, byStation: true }]
         : stations.map(([station, dishes]) => ({ title: stationLabel(station, tab.meal), dishes, byStation: true }));
     headline = [
-      { title: dayWord === "today" ? "Best today" : `Best on ${dayWord}`, dishes: best },
+      { title: dayWord === null ? "Top rated" : dayWord === "today" ? "Best today" : `Best on ${dayWord}`, dishes: best },
       ...mainSections,
     ].filter((section) => section.dishes.length > 0);
     rest = daily.filter((dish) => !dish.isMain);

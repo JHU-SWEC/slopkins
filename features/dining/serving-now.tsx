@@ -1,4 +1,6 @@
 import { connection } from "next/server";
+import { CLOSED, hallStatus } from "@/features/dining/hall-status";
+import { normalizeName } from "@/features/plate-scan/names";
 import { getDishScoresByFoodId } from "@/features/ranking/queries";
 import { SCORE_RANGES } from "@/features/ranking/score";
 import { todayISO } from "@/lib/dates";
@@ -21,12 +23,13 @@ const MIN_PICK_PLATES = 1;
  * now (or next), e.g. "Top-rated at lunch: Butter Chicken, Jerk Chicken".
  * Scores stay on the menu page; here they read as unexplained numbers.
  * Only liked-band dishes on at least MIN_PICK_PLATES plates count as picks;
- * with none, it renders nothing.
+ * with none, it renders nothing. A hall done for the day says "Closed".
  * Levering has no meals, so it uses every kitchen's menu today.
  * Render in Suspense.
  */
 export default async function ServingNow({ hall }: { hall: Hall }) {
-  const top = await topPicks(hall, PICKS);
+  const [{ status }, top] = await Promise.all([hallStatus(hall), topPicks(hall, PICKS)]);
+  if (status === CLOSED) return <span className="mt-1.5 block text-sm text-gray-500">{CLOSED}</span>;
   if (!top) return null;
 
   return (
@@ -56,9 +59,23 @@ export async function topPicks(hall: Hall, count: number) {
   // Mains only: sides and toppings ride along on good plates and would crowd out the real picks.
   const mains = new Map(shown.flatMap((t) => t.dishes.filter((d) => d.isMain).map((d) => [d.id, d.name])));
   const scores = await getDishScoresByFoodId(await createClient(), [...mains.keys()]).catch(() => ({}));
-  const picks = Object.entries(scores)
-    .map(([foodId, score]) => ({ name: mains.get(Number(foodId)) ?? "", ...score }))
-    .filter((p) => p.name && p.score > SCORE_RANGES.liked.min && p.plates >= MIN_PICK_PLATES)
+  // Nutrislice sometimes has one dish under two food ids ("Char Grilled" and
+  // "Char-Grilled Chicken Thighs"), so merge by name: best score, plates summed.
+  const byName = new Map<string, { name: string; score: number; plates: number }>();
+  for (const [foodId, s] of Object.entries(scores)) {
+    const name = mains.get(Number(foodId));
+    if (!name) continue;
+    const key = normalizeName(name);
+    const prev = byName.get(key);
+    if (!prev) byName.set(key, { name, score: s.score, plates: s.plates });
+    else
+      byName.set(key, {
+        ...(s.score > prev.score ? { name, score: s.score } : { name: prev.name, score: prev.score }),
+        plates: prev.plates + s.plates,
+      });
+  }
+  const picks = [...byName.values()]
+    .filter((p) => p.score > SCORE_RANGES.liked.min && p.plates >= MIN_PICK_PLATES)
     .sort((a, b) => b.score - a.score || b.plates - a.plates)
     .slice(0, count);
   return picks.length > 0 ? { label, picks } : null;

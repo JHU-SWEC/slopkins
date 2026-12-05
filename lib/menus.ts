@@ -148,7 +148,7 @@ export function listMenus(tabs: MenuTab<FullDish>[]): MenuTab[] {
   return tabs.map((tab) => ({
     ...tab,
     // eslint-disable-next-line @typescript-eslint/no-unused-vars -- pulled out to drop it
-    dishes: tab.dishes.map(({ ingredients, ...dish }) => dish),
+    dishes: tab.dishes.map(({ ingredients, ingredientsLabel, ...dish }) => dish),
   }));
 }
 
@@ -156,7 +156,7 @@ export function listMenus(tabs: MenuTab<FullDish>[]): MenuTab[] {
 export async function getDishDetails(hall: Hall, date: string, foodId: number): Promise<DishDetails | null> {
   for (const tab of await getMenus(hall, date)) {
     const dish = tab.dishes.find((d) => d.id === foodId);
-    if (dish) return { ingredients: dish.ingredients };
+    if (dish) return { ingredients: dish.ingredients, ingredientsLabel: dish.ingredientsLabel };
   }
   return null;
 }

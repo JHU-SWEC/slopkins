@@ -3,10 +3,9 @@ import { cache } from "react";
 import { connection } from "next/server";
 import { avatarSrc, shownName } from "@/features/auth-social/profile/shared";
 import { topPicks } from "@/features/dining/serving-now";
+import { hallStatus } from "@/features/dining/hall-status";
 import { todayISO } from "@/lib/dates";
-import { halls, type Hall, type HallSlug } from "@/lib/halls";
-import { formatTime, mealTiming, openTiming, servingNowIndex } from "@/lib/hours";
-import { getMenus } from "@/lib/menus";
+import { halls, type HallSlug } from "@/lib/halls";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 
 export type Friend = { id: string; name: string; avatar: string | null };
@@ -56,29 +55,6 @@ export const getHallSummaries = cache(async (): Promise<HallSummary[]> => {
   if (best) best.isBest = true;
   return summaries;
 });
-
-async function hallStatus(hall: Hall): Promise<{ open: boolean; status: string }> {
-  const tabs = await getMenus(hall, todayISO()).catch(() => null);
-  if (!tabs) return { open: false, status: "No menu right now" };
-  if (tabs.every((t) => t.meal === null)) {
-    // No meals (Levering's kitchens, the BLC cafe): open or not, then what's there.
-    const withFood = tabs.filter((t) => t.dishes.length > 0);
-    if (withFood.length === 0) return { open: false, status: "No menu today" };
-    const open = openTiming(hall.slug);
-    if (open.state === "later") return { open: false, status: `Opens at ${formatTime(open.start)}` };
-    if (open.state === "ended") return { open: false, status: "Closed" };
-    if (open.state === "none") return { open: false, status: "Closed today" };
-    if (hall.source === "square") return { open: true, status: "Café" };
-    return { open: true, status: `${withFood.length} kitchen${withFood.length === 1 ? "" : "s"}` };
-  }
-  const index = servingNowIndex(hall.slug, tabs);
-  if (index < 0) return { open: false, status: "Closed" };
-  const label = tabs[index].label;
-  // servingNowIndex only picks a meal that's on now or later today.
-  const timing = mealTiming(hall.slug, tabs[index].meal!);
-  if (timing.state === "now") return { open: true, status: `Serving ${label.toLowerCase()}` };
-  return { open: false, status: timing.state === "later" ? `${label} at ${formatTime(timing.start)}` : `${label} later today` };
-}
 
 /**
  * Halls by slug, each with the people you follow who logged a meal there today.

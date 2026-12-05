@@ -48,6 +48,7 @@ export type MenuDish = {
 // opens. At the bottom, it fills in without moving anything above it.
 export type DishDetails = {
   ingredients: string | null;
+  ingredientsLabel?: string; // heading over them, when not "Ingredients" (the BLC bagel's "Toppings")
 };
 
 export type FullDish = MenuDish & DishDetails;
