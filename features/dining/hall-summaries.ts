@@ -16,7 +16,7 @@ export type HallSummary = {
   name: string;
   /** Serving something right now (or, for halls without meals, has a menu today). */
   open: boolean;
-  /** "Serving dinner", "Dinner at 5 pm", "Done for today", "Opens at 11 am", "4 kitchens", … */
+  /** "Serving dinner", "Dinner at 5 pm", "Closed", "Opens at 11 am", "4 kitchens", … */
   status: string;
   /** The top-rated main being served now (or next), liked band on MIN_PICK_PLATES+ plates only (serving-now.ts); null when none. */
   score: number | null;
@@ -66,13 +66,13 @@ async function hallStatus(hall: Hall): Promise<{ open: boolean; status: string }
     if (withFood.length === 0) return { open: false, status: "No menu today" };
     const open = openTiming(hall.slug);
     if (open.state === "later") return { open: false, status: `Opens at ${formatTime(open.start)}` };
-    if (open.state === "ended") return { open: false, status: "Done for today" };
+    if (open.state === "ended") return { open: false, status: "Closed" };
     if (open.state === "none") return { open: false, status: "Closed today" };
     if (hall.source === "square") return { open: true, status: "Café" };
     return { open: true, status: `${withFood.length} kitchen${withFood.length === 1 ? "" : "s"}` };
   }
   const index = servingNowIndex(hall.slug, tabs);
-  if (index < 0) return { open: false, status: "Done for today" };
+  if (index < 0) return { open: false, status: "Closed" };
   const label = tabs[index].label;
   // servingNowIndex only picks a meal that's on now or later today.
   const timing = mealTiming(hall.slug, tabs[index].meal!);
