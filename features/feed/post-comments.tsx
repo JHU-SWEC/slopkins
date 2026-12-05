@@ -21,11 +21,13 @@ const commentKey = (comment: FeedComment) => comment.id;
 /** Who you're replying to: the thread's top comment id, and the person. */
 type ReplyTo = { threadId: number; person: Viewer };
 
-// The action row under a feed post (like, comment, save) and its comments:
-// the latest two threads and "View all". Like Instagram, replies stay folded
-// under their comment behind "—— View N replies" (then "Hide replies"),
-// except the thread a notification sent you to, which opens on that comment. The comment box stays hidden until you tap the
-// comment icon or Reply. A new comment shows right away; the server catches up.
+// The action row under a feed post (like, comment, save) and its comments,
+// laid out like Instagram: "View all N comments", then the latest two threads
+// oldest first, then the comment box at the bottom (hidden until you tap the
+// comment icon or Reply), so a new comment lands just above where you typed it.
+// Replies stay folded under their comment behind "—— View N replies" (then
+// "Hide replies"), except the thread a notification sent you to, which opens
+// on that comment. A new comment shows right away; the server catches up.
 export function PostComments({
   mealId,
   comments,
@@ -61,16 +63,18 @@ export function PostComments({
   const [expanded, setExpanded] = useState(showAll);
   const [confirmed, setConfirmed] = useState<FeedComment[]>([]);
   const [deleted, setDeleted] = useState<Set<number>>(new Set());
+  const { adjusted, adjust } = useCountAdjustments();
   const page = usePagedList({
     initial: { items: comments, nextCursor: older },
     url: `/post/${mealId}/comments`, itemKey: commentKey,
   });
-  const recent = new Map(comments.map((comment) => [comment.id, comment]));
-  const base = expanded ? page.items.map((comment) => recent.get(comment.id) ?? comment) : comments;
-  const known = new Set(base.map(commentKey));
-  const hasNew = expanded && comments.some((comment) => !known.has(comment.id));
+  // Everything known about this post's comments, later sources winning: the
+  // notification's comment, older pages loaded by "View all" (a snapshot), the
+  // ones you posted, then the server's latest (fresh after every refresh). A
+  // deleted comment goes, and so do its replies.
   const extra = focus ? [focus.root, ...(focus.reply ? [focus.reply] : [])] : [];
-  const byId = new Map([...extra, ...confirmed, ...base].filter((comment) => !deleted.has(comment.id))
+  const byId = new Map([...extra, ...(expanded ? page.items : []), ...confirmed, ...comments]
+    .filter((comment) => !deleted.has(comment.id) && !(comment.parentId !== null && deleted.has(comment.parentId)))
     .map((comment) => [comment.id, comment]));
   const [list, addPending] = useOptimistic<Shown[], Shown>([...byId.values()], (current, added) => [...current, added]);
   const [openThreads, setOpenThreads] = useState(() => new Map(focus ? [[focus.root.id, true]] : []));
@@ -80,8 +84,11 @@ export function PostComments({
     page.reset({ items: comments, nextCursor: older });
   }
 
-  function forget(id: number) {
+  // A deleted comment takes its replies with it, so the count drops by both.
+  function forget(id: number, removed: number, thread?: { id: number; replies: number }) {
     setDeleted((current) => new Set(current).add(id));
+    adjust("total", total, -removed);
+    if (thread) adjust(`thread:${thread.id}`, thread.replies, -1);
   }
 
   const [replyTo, setReplyTo] = useState<ReplyTo | null>(null);
@@ -126,13 +133,27 @@ export function PostComments({
     };
   }, [open]);
 
-  const roots = list.filter((item) => item.parentId === null).sort((a, b) => compareComments(b, a));
-  const visible = expanded ? roots : roots.slice(0, SHOWN);
-  const count = Math.max(total, list.length);
+  // Oldest first, like a conversation: the newest sits just above the box, so
+  // a comment you post appears right where you typed it.
+  const roots = list.filter((item) => item.parentId === null).sort(compareComments);
+  const visible = expanded ? roots : roots.slice(-SHOWN);
+  const pending = (parentId: number | null) =>
+    list.filter((item) => item.pending && item.parentId === parentId).length;
+  const count = adjusted("total", total) + list.filter((item) => item.pending).length;
+  const replyCount = (top: Shown) => adjusted(`thread:${top.id}`, top.replyCount ?? 0) + pending(top.id);
   const setThreadOpen = (threadId: number, value: boolean) =>
     setOpenThreads((was) => new Map(was).set(threadId, value));
   const openThread = (threadId: number) => setThreadOpen(threadId, true);
   const rowId = (commentId: number) => `comment-${mealId}-${commentId}`;
+
+  // An opened box (comment or reply) scrolls into view if it isn't: on phones
+  // it would otherwise open behind the tab bar. Its scroll margins keep it
+  // clear of the tab bar and the sticky logo bar.
+  useEffect(() => {
+    if (!open) return;
+    const frame = requestAnimationFrame(() => formRef.current?.scrollIntoView({ block: "nearest" }));
+    return () => cancelAnimationFrame(frame);
+  }, [open, replyTo?.threadId]);
 
   // Bring the notified-about comment into view once, then let the highlight fade.
   useEffect(() => {
@@ -190,17 +211,85 @@ export function PostComments({
         pending: true,
       });
       const result = await addComment(mealId, body, parentId);
-      if (result.comment) setConfirmed((current) => [...current, result.comment!]);
-      if (result.error) {
-        setError(result.error);
-        setText(body); // give it back so nothing is lost
-        // Still a reply, unless the comment you replied to is gone (then
-        // sending again posts it as a plain comment).
-        if (result.error !== "That comment was deleted.") setReplyTo(replyTo);
-        setOpen(true);
-      }
+      // Updates after an await leave the transition unless wrapped again. Left
+      // bare, the saved comment would render at once while the optimistic copy
+      // stays until the transition ends, so it showed twice for a moment.
+      startSending(() => {
+        if (result.comment) {
+          setConfirmed((current) => [...current, result.comment!]);
+          adjust("total", total, 1);
+          if (parentId !== null) {
+            const thread = list.find((item) => item.id === parentId);
+            adjust(`thread:${parentId}`, thread?.replyCount ?? 0, 1);
+          }
+        }
+        if (result.error) {
+          setError(result.error);
+          setText(body); // give it back so nothing is lost
+          // Still a reply, unless the comment you replied to is gone (then
+          // sending again posts it as a plain comment).
+          if (result.error !== "That comment was deleted.") setReplyTo(replyTo);
+          setOpen(true);
+        }
+      });
     });
   }
+
+  // A reply's box opens under the thread it answers, so Reply never sends you
+  // to the bottom of a long list; a new comment's box sits under the comments.
+  const replyThread = open && replyTo && visible.some((top) => top.id === replyTo.threadId) ? replyTo.threadId : null;
+  const box = (
+    <>
+      {open && (
+        <form ref={formRef} id={formId} onSubmit={submit} className="mt-2 scroll-mt-20 scroll-mb-24 md:scroll-mb-6">
+          {replyTo && (
+            <p className="mb-1 flex items-center gap-1 px-1 text-xs text-gray-500">
+              Replying to <span className="font-semibold">{shownName(replyTo.person)}</span>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => {
+                  // Drop the "@name " Reply filled in, if that's all there is.
+                  setText((was) => (was.trim() === `@${replyTo.person.username}` ? "" : was));
+                  closeBox();
+                }}
+                className="font-semibold hover:text-gray-700"
+              >
+                Cancel
+              </button>
+            </p>
+          )}
+          <div className="flex items-center gap-2">
+            <label htmlFor={inputId} className="sr-only">
+              {replyTo ? `Reply to ${shownName(replyTo.person)}` : "Add a comment"}
+            </label>
+            {/* text-base keeps iOS from zooming in when the box is tapped. */}
+            <MentionInput
+              id={inputId}
+              value={text}
+              onChange={setText}
+              onEscape={closeBox}
+              maxLength={MAX_COMMENT}
+              placeholder={replyTo ? "Add a reply…" : "Add a comment…"}
+              className="w-full rounded-full border border-gray-200 bg-gray-50 px-4 py-2 text-base text-gray-900 placeholder:text-gray-400 focus:border-brand focus:bg-white focus:outline-none sm:text-sm"
+            />
+            <button
+              type="submit"
+              disabled={!text.trim() || sending}
+              className="shrink-0 rounded-full px-3 py-2 text-sm font-semibold text-slopkins-blue transition hover:bg-gray-100 disabled:opacity-40"
+            >
+              Post
+            </button>
+          </div>
+        </form>
+      )}
+      {error && (
+        <p role="alert" className="mt-1 text-xs text-red-600">
+          {error}
+        </p>
+      )}
+    </>
+  );
 
   const canDelete = (comment: Shown) =>
     !comment.pending && (comment.person.id === viewer.id || postOwnerId === viewer.id);
@@ -240,65 +329,30 @@ export function PostComments({
         {save}
       </div>
 
-      {open && (
-        <form ref={formRef} id={formId} onSubmit={submit} className="mt-2">
-          {replyTo && (
-            <p className="mb-1 flex items-center gap-1 px-1 text-xs text-gray-500">
-              Replying to <span className="font-semibold">{shownName(replyTo.person)}</span>
-              <span aria-hidden="true">·</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setReplyTo(null);
-                  // Drop the "@name " Reply filled in, if that's all there is.
-                  setText((was) => (was.trim() === `@${replyTo.person.username}` ? "" : was));
-                }}
-                className="font-semibold hover:text-gray-700"
-              >
-                Cancel
-              </button>
-            </p>
-          )}
-          <div className="flex items-center gap-2">
-            <label htmlFor={inputId} className="sr-only">
-              {replyTo ? `Reply to ${shownName(replyTo.person)}` : "Add a comment"}
-            </label>
-            {/* text-base keeps iOS from zooming in when the box is tapped. */}
-            <MentionInput
-              id={inputId}
-              value={text}
-              onChange={setText}
-              onEscape={closeBox}
-              maxLength={MAX_COMMENT}
-              placeholder={replyTo ? "Add a reply…" : "Add a comment…"}
-              className="w-full rounded-full border border-gray-200 bg-gray-50 px-4 py-2 text-base text-gray-900 placeholder:text-gray-400 focus:border-brand focus:bg-white focus:outline-none sm:text-sm"
-            />
-            <button
-              type="submit"
-              disabled={!text.trim() || sending}
-              className="shrink-0 rounded-full px-3 py-2 text-sm font-semibold text-slopkins-blue transition hover:bg-gray-100 disabled:opacity-40"
-            >
-              Post
-            </button>
-          </div>
-        </form>
-      )}
-      {error && (
-        <p role="alert" className="mt-1 text-xs text-red-600">
-          {error}
-        </p>
+      {/* "View all" opens the rest; then the same spot offers to hide them again.
+          A post's own page always shows them all, so it has neither. */}
+      {!showAll && (older !== null || roots.length > SHOWN || expanded) && (
+        <button
+          type="button"
+          onClick={() => {
+            if (!expanded && page.items.length <= SHOWN && page.nextCursor) void page.load();
+            setExpanded(!expanded);
+          }}
+          aria-expanded={expanded}
+          className="py-1 text-sm font-medium text-gray-500 hover:text-foreground"
+        >
+          {expanded ? "Hide comments" : `View all ${count} comments`}
+        </button>
       )}
 
-      {expanded && hasNew && (
-        <button type="button" onClick={resetThread} className="block py-1 text-sm font-medium text-slopkins-blue hover:underline">
-          Show new comments
-        </button>
+      {expanded && (page.nextCursor || page.error) && (
+        <PageControls list={{ ...page, manual: !page.pending }} reload={resetThread} />
       )}
       {visible.length > 0 && (
         <ul className="mt-1 space-y-3">
           {visible.map((top) => {
             const extras = list.filter((reply) => reply.parentId === top.id);
-            const replyCount = Math.max(top.replyCount ?? 0, extras.length);
+            const replies = replyCount(top);
             const repliesOpen = openThreads.get(top.id) === true;
             return (
               <li key={top.id}>
@@ -308,10 +362,10 @@ export function PostComments({
                   now={now}
                   canDelete={canDelete(top)}
                   onReply={startReply}
-                  onDeleted={forget}
+                  onDeleted={() => forget(top.id, 1 + replies)}
                   highlighted={flashId === top.id}
                 />
-                {replyCount > 0 && (
+                {replies > 0 && (
                   <div className="ml-5">
                     {openThreads.has(top.id) && (
                       <div hidden={!repliesOpen}>
@@ -322,7 +376,8 @@ export function PostComments({
                           deleted={deleted}
                           render={(reply) => (
                             <CommentRow id={rowId(reply.id)} comment={reply} now={now}
-                              canDelete={canDelete(reply)} onReply={startReply} onDeleted={forget}
+                              canDelete={canDelete(reply)} onReply={startReply}
+                              onDeleted={() => forget(reply.id, 1, { id: top.id, replies: top.replyCount ?? 0 })}
                               highlighted={flashId === reply.id} />
                           )}
                         />
@@ -332,36 +387,20 @@ export function PostComments({
                       type="button"
                       onClick={() => setThreadOpen(top.id, !repliesOpen)}
                       aria-expanded={repliesOpen}
-                      className="mt-1 flex items-center gap-2 py-0.5 text-xs font-semibold text-gray-400 hover:text-gray-600"
+                      className="flex items-center gap-2 py-2 text-xs font-semibold text-gray-500 hover:text-gray-700"
                     >
                       <span aria-hidden="true" className="h-px w-6 bg-gray-300 dark:bg-white/20" />
-                      {repliesOpen ? "Hide replies" : `View ${replyCount} ${replyCount === 1 ? "reply" : "replies"}`}
+                      {repliesOpen ? "Hide replies" : `View ${replies} ${replies === 1 ? "reply" : "replies"}`}
                     </button>
                   </div>
                 )}
+                {replyThread === top.id && <div className="ml-5">{box}</div>}
               </li>
             );
           })}
         </ul>
       )}
-      {/* "View all" opens the rest; then the same spot offers to hide them again. */}
-      {(older !== null || roots.length > SHOWN || expanded && !showAll) && (
-        <button
-          type="button"
-          onClick={() => {
-            if (!expanded && page.items.length <= SHOWN && page.nextCursor) void page.load();
-            setExpanded(!expanded);
-          }}
-          aria-expanded={expanded}
-          className="py-1 text-sm font-medium text-slopkins-blue hover:underline"
-        >
-          {expanded ? "Hide comments" : `View all ${count} comments`}
-        </button>
-      )}
-
-      {expanded && (page.nextCursor || page.error) && (
-        <PageControls list={{ ...page, manual: !page.pending }} reload={resetThread} />
-      )}
+      {replyThread === null && box}
 
     </div>
   );
@@ -381,7 +420,7 @@ function CommentRow({
   now: number;
   canDelete: boolean;
   onReply: (comment: Shown) => void;
-  onDeleted: (id: number) => void;
+  onDeleted: () => void;
   /** The comment a notification sent you to (fades after a moment). */
   highlighted: boolean;
 }) {
@@ -393,8 +432,12 @@ function CommentRow({
     setError(null);
     startDeleting(async () => {
       const result = await deleteComment(comment.id);
-      if (result.error) setError(result.error);
-      else onDeleted(comment.id);
+      // In the same transition as the refresh, so the comment and the count
+      // change together (see submit in PostComments).
+      startDeleting(() => {
+        if (result.error) setError(result.error);
+        else onDeleted();
+      });
     });
   }
 
@@ -418,22 +461,23 @@ function CommentRow({
         <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-gray-400">
           {comment.pending ? <span>Posting…</span> : <time dateTime={comment.at}>{timeAgo(comment.at, now)}</time>}
           {!comment.pending && (
-            <button type="button" onClick={() => onReply(comment)} className="font-semibold hover:text-gray-600">
+            <button type="button" onClick={() => onReply(comment)} className="-mx-1.5 -my-1.5 px-1.5 py-1.5 font-semibold hover:text-gray-600">
               Reply
             </button>
           )}
           {canDelete &&
             (confirming ? (
               <>
-                <button type="button" onClick={remove} disabled={deleting} className="font-semibold text-red-600">
-                  Delete?
-                </button>
-                <button type="button" onClick={() => setConfirming(false)} className="font-semibold hover:text-gray-600">
+                {/* Cancel takes Delete's spot, so a double tap can't delete. */}
+                <button type="button" onClick={() => setConfirming(false)} className="-mx-1.5 -my-1.5 px-1.5 py-1.5 font-semibold hover:text-gray-600">
                   Cancel
+                </button>
+                <button type="button" onClick={remove} disabled={deleting} className="-mx-1.5 -my-1.5 px-1.5 py-1.5 font-semibold text-red-600">
+                  Delete?
                 </button>
               </>
             ) : (
-              <button type="button" onClick={() => setConfirming(true)} className="font-semibold hover:text-gray-600">
+              <button type="button" onClick={() => setConfirming(true)} className="-mx-1.5 -my-1.5 px-1.5 py-1.5 font-semibold hover:text-gray-600">
                 Delete
               </button>
             ))}
@@ -475,6 +519,30 @@ function CommentText({ body, mentions }: { body: string; mentions: string[] }) {
   return parts;
 }
 
+/**
+ * Counts you've changed (posting or deleting) before the server's figure
+ * catches up. Each change is kept with the server figure it applied to, and
+ * dropped once the server reports a different one, which already includes it.
+ * Posts further down the feed never get a fresh figure, so theirs stay applied.
+ */
+function useCountAdjustments() {
+  const [changes, setChanges] = useState(new Map<string, { seen: number; by: number }>());
+  return {
+    adjusted(key: string, server: number) {
+      const change = changes.get(key);
+      return Math.max(0, change && change.seen === server ? server + change.by : server);
+    },
+    adjust(key: string, server: number, by: number) {
+      setChanges((current) => {
+        const change = current.get(key);
+        const next = new Map(current);
+        next.set(key, { seen: server, by: (change && change.seen === server ? change.by : 0) + by });
+        return next;
+      });
+    },
+  };
+}
+
 function compareComments(a: FeedComment, b: FeedComment) {
   return a.at.localeCompare(b.at) || a.id - b.id;
 }
@@ -497,7 +565,12 @@ function PagedReplies({ mealId, parentId, extras, deleted, render }: {
   useEffect(() => {
     if (nextCursor === "first" && !pending && !error) void load();
   }, [nextCursor, pending, error, load]);
-  const byId = new Map([...list.items, ...extras].filter((item) => !deleted.has(item.id))
+  // While your reply is posting, the replies fetched alongside it may already
+  // hold the saved copy: hide it until the posting copy hands over, so it
+  // doesn't show twice.
+  const posting = new Set(extras.filter((item) => item.pending).map((item) => `${item.person.id}\n${item.body}`));
+  const fetched = list.items.filter((item) => !posting.has(`${item.person.id}\n${item.body}`));
+  const byId = new Map([...fetched, ...extras].filter((item) => !deleted.has(item.id))
     .map((item) => [item.id, item]));
   return (
     <>
@@ -543,7 +616,7 @@ function CommentLike({ commentId, liked, likes }: { commentId: number; liked: bo
         aria-pressed={shown.liked}
         aria-label={shown.liked ? "Unlike comment" : "Like comment"}
         title={error || undefined}
-        className={`grid size-6 place-items-center rounded-full transition ${
+        className={`-my-1.5 -mr-1.5 grid size-9 place-items-center rounded-full transition ${
           shown.liked ? "text-rose-500" : "text-gray-300 hover:text-gray-500"
         }`}
       >
