@@ -86,7 +86,7 @@ export function Eatmap({ data, endpoint }: { data: EatmapData; endpoint: string 
   }
 
   const totalWeeks = months.reduce((n, block) => n + block.weeks, 0);
-  const maxWidth = totalWeeks * (MAX_CELL + GAP) + (MONTHS - 1) * MONTH_GAP;
+  const maxWidth = totalWeeks * (MAX_CELL + GAP) - MONTHS * GAP + (MONTHS - 1) * MONTH_GAP;
 
   return (
     <section aria-label="Dining activity" className="mb-6">
@@ -117,8 +117,14 @@ export function Eatmap({ data, endpoint }: { data: EatmapData; endpoint: string 
         }}
       >
         {months.map((block) => (
-          // Each month's width follows how many weeks it spans.
-          <div key={block.label} className="min-w-0" style={{ flex: `${block.weeks} 1 0` }}>
+          // Each month's width follows how many weeks it spans. The basis holds
+          // its own gaps between weeks, so the free space split by weeks gives
+          // every month the same square size (a one-week month isn't bigger).
+          <div
+            key={block.label}
+            className="min-w-0"
+            style={{ flex: `${block.weeks} 1 ${(block.weeks - 1) * GAP}px` }}
+          >
             <div
               className="grid"
               style={{
@@ -127,6 +133,18 @@ export function Eatmap({ data, endpoint }: { data: EatmapData; endpoint: string 
                 gridTemplateRows: "repeat(7, auto)",
               }}
             >
+              {/* A square-sized spacer on every weekday row, so a row with no
+                  days yet (the current month's first week, e.g. Sun–Mon when
+                  the 1st was a Tuesday) keeps its height and stays in line
+                  with the other months. */}
+              {Array.from({ length: 7 }, (_, row) => (
+                <div
+                  key={`row-${row}`}
+                  aria-hidden
+                  className="aspect-square w-full"
+                  style={{ gridColumn: 1, gridRow: row + 1 }}
+                />
+              ))}
               {block.days.map((day, i) => {
                 const count = counts[day] ?? 0;
                 const label = `${formatDay(day, { weekday: "long" })}, ${
