@@ -3,7 +3,7 @@ import { cache } from "react";
 import { connection } from "next/server";
 import { avatarSrc, shownName } from "@/features/auth-social/profile/shared";
 import { topPicks } from "@/features/dining/serving-now";
-import { hallStatus } from "@/features/dining/hall-status";
+import { CLOSED, hallStatus } from "@/features/dining/hall-status";
 import { todayISO } from "@/lib/dates";
 import { halls, type HallSlug } from "@/lib/halls";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
@@ -17,7 +17,7 @@ export type HallSummary = {
   open: boolean;
   /** "Serving dinner", "Dinner at 5 pm", "Closed", "Opens at 11 am", "4 kitchens", … */
   status: string;
-  /** The top-rated main being served now (or next), liked band on MIN_PICK_PLATES+ plates only (serving-now.ts); null when none. */
+  /** The top-rated main being served now (or next), liked band on MIN_PICK_PLATES+ plates only (serving-now.ts); null when none or the hall is closed for the day. */
   score: number | null;
   /** That main's name, shown beside its score so the number explains itself. */
   topDish: string | null;
@@ -40,15 +40,20 @@ export const getHallSummaries = cache(async (): Promise<HallSummary[]> => {
     Promise.all(halls.map((hall) => topPicks(hall, 1).catch(() => null))),
     getFriendsByHall().catch(() => new Map<string, Friend[]>()),
   ]);
-  const summaries = halls.map((hall, i) => ({
-    slug: hall.slug,
-    name: hall.name,
-    ...statuses[i],
-    score: tops[i]?.picks[0]?.score ?? null,
-    topDish: tops[i]?.picks[0]?.name ?? null,
-    isBest: false,
-    friends: friends.get(hall.slug) ?? [],
-  }));
+  const summaries = halls.map((hall, i) => {
+    // Done for the day: today's best dish isn't something you can go get. Halls
+    // opening later still show it ("Opens at 11 am · …"), as a preview.
+    const pick = statuses[i].status === CLOSED ? undefined : tops[i]?.picks[0];
+    return {
+      slug: hall.slug,
+      name: hall.name,
+      ...statuses[i],
+      score: pick?.score ?? null,
+      topDish: pick?.name ?? null,
+      isBest: false,
+      friends: friends.get(hall.slug) ?? [],
+    };
+  });
   const best = summaries
     .filter((s) => s.open && s.score !== null)
     .sort((a, b) => b.score! - a.score!)[0];
