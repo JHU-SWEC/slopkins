@@ -958,6 +958,7 @@ export type Database = {
           bio: string | null
           created_at: string
           display_name: string | null
+          featured_badges: string[] | null
           grade: string | null
           id: string
           is_developer: boolean
@@ -970,6 +971,7 @@ export type Database = {
           bio?: string | null
           created_at?: string
           display_name?: string | null
+          featured_badges?: string[] | null
           grade?: string | null
           id: string
           is_developer?: boolean
@@ -981,6 +983,7 @@ export type Database = {
           bio?: string | null
           created_at?: string
           display_name?: string | null
+          featured_badges?: string[] | null
           grade?: string | null
           id?: string
           is_developer?: boolean
