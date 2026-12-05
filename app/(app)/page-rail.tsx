@@ -4,7 +4,7 @@ import { usePathname } from "next/navigation";
 import { HallMealLogInstructions, useMealLogGuide } from "./meal-log-guide";
 
 /**
- * The layout's right-hand column (Today's menu), except where the page fills
+ * The layout's right-hand column (best right now), except where the page fills
  * that spot itself or wants none: a hall's menu puts your plate there, the
  * Menus overview (/dining) already lists each hall's top dish, and the rank
  * flow stays focused. The column's space is kept either way, so the main

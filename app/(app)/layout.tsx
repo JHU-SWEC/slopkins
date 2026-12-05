@@ -17,7 +17,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         {/* The main column is 37.5rem (600px, like X and Threads). Wide screens
             (xl): every page also gets a 17rem right-hand column, like X, so the
             two sit in the same centered spot everywhere and nothing moves as you
-            switch tabs. It shows Today's menu; Menus puts your plate there
+            switch tabs. It shows the best at each hall right now; Menus puts your plate there
             instead (see SideColumn), and the rank flow leaves it empty. */}
         <main className="mx-auto max-w-[39.5rem] px-4 py-8 xl:grid xl:max-w-[59.5rem] xl:grid-cols-[minmax(0,1fr)_17rem] xl:gap-12">
           <div className="min-w-0">{children}</div>

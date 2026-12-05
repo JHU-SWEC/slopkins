@@ -9,7 +9,7 @@ import { mealPhotoSrc } from "@/features/ranking/photo";
 import { LikeButton } from "./like-button";
 import type { CommentFocus } from "./pages";
 import { PostComments } from "./post-comments";
-import { plateTitle } from "./plate-title";
+import { plateTitle, titleNamesEvery } from "./plate-title";
 import { PostMenu } from "./post-menu";
 import type { FeedComment, FeedPost, TaggedPerson } from "./queries";
 import { SaveCount, SavePlateButton } from "./save-plate-button";
@@ -50,6 +50,7 @@ export function Post({
   // header so the score sits in the same spot on every post).
   const menu = mine ? <PostMenu post={post} now={now} /> : null;
   const profileHref = `/u/${post.person.username}`;
+  const title = post.customTitle || plateTitle(post.dishes, post.meal);
 
   return (
     <li className="flex items-start gap-3 border-b border-gray-200 py-6 text-left first:pt-2">
@@ -112,28 +113,29 @@ export function Post({
         {(post.customTitle || post.dishes.length > 0) && (
           <div className="mt-2">
             <p className="break-words font-serif text-[1.2rem] leading-[1.12] text-pretty">
-              {post.customTitle || plateTitle(post.dishes, post.meal)}
+              {title}
             </p>
-            <details className="group mt-2 text-sm">
-              <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-gray-500 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current [&::-webkit-details-marker]:hidden">
-                All Items
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  className="size-3.5 transition-transform group-open:rotate-180"
-                >
-                  <path d="m3.5 6 4.5 4 4.5-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </summary>
-              <ul className="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-gray-600">
-                {post.dishes.map((dish) => (
-                  <li key={dish.id} className="after:ml-2 after:text-gray-400 after:content-['·'] last:after:content-none">
-                    {dish.name}
-                  </li>
-                ))}
-              </ul>
-            </details>
+            {/* The full list, only when the title leaves dishes out. */}
+            {!titleNamesEvery(post.dishes, title) && (
+              <details className="group mt-2 text-sm">
+                <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-gray-500 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current [&::-webkit-details-marker]:hidden">
+                  All Items
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    className="size-3.5 transition-transform group-open:rotate-180"
+                  >
+                    <path d="m3.5 6 4.5 4 4.5-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </summary>
+                <ul className="mt-1 space-y-1 text-gray-600">
+                  {post.dishes.map((dish) => (
+                    <li key={dish.id}>{dish.name}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
           </div>
         )}
 

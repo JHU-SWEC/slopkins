@@ -117,3 +117,14 @@ export function plateTitle(dishes: readonly PlateDish[], meal: string | null = n
     .filter((label) => label.length > 0 && label.length <= MAX_LENGTH);
   return fit([...new Set(labels)].slice(0, 3), composites.length > 0) || DEFAULT_TITLE;
 }
+
+/**
+ * Whether the title already names every dish on the plate, so a list of
+ * them would only repeat it (a one-dish plate titled with that dish).
+ */
+export function titleNamesEvery(dishes: readonly PlateDish[], title: string) {
+  const shown = title.toLowerCase();
+  return dishes.map(normalize).every(({ key, label }) =>
+    !key || shown.includes(label.toLowerCase()) || (key === "olives" && shown.includes("olive")),
+  );
+}
