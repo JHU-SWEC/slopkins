@@ -121,6 +121,7 @@ export function HallMarkers({ summaries }: { summaries: HallSummary[] | null }) 
             />
           ))}
       </svg>
+      {measured && <span hidden data-hall-map-measured />}
 
       {MAP_LABELS.map((label) => {
         const at = toCard(cam, label.at);
@@ -290,6 +291,7 @@ function Pin({ name, summary, labelLeft }: { name: string; summary: HallSummary 
   return (
     <>
       <span
+        data-meal-guide-action="hall"
         className={`absolute box-border grid place-items-center rounded-full border-[1.5px] shadow-[0_3px_10px_rgb(0_0_0/0.22)] ${colors.border} ${filled ? colors.bg : "bg-background"}`}
         style={{ left: -size / 2, top: -size / 2, width: size, height: size }}
       >

@@ -14,33 +14,29 @@ import { halls } from "@/lib/halls";
 // see its menu and log a plate.
 export default function DiningOverview() {
   return (
-    // The list names each hall's top dish, so wide screens leave the right-hand column empty here (PageRail).
-    <>
-      {/* The campus draws right away, outside Suspense so it's sent once; the halls' scores and friends stream in. */}
-      <CampusMap base={<BaseMapSvg />}>
-        <Suspense fallback={<HallMarkers summaries={null} />}>
-          <MapHalls />
-        </Suspense>
-      </CampusMap>
-      <Suspense fallback={<HallList summaries={null} />}>
-        <Halls />
-      </Suspense>
-    </>
+    <Suspense fallback={<HallChoices summaries={null} ready={false} />}>
+      <Halls />
+    </Suspense>
   );
-}
-
-async function MapHalls() {
-  // Outside the catch: connection() defers this to request time by throwing during prerendering.
-  await connection();
-  const summaries = await getHallSummaries().catch(() => null);
-  return <HallMarkers summaries={summaries} />;
 }
 
 async function Halls() {
   // Outside the catch: connection() defers this to request time by throwing during prerendering.
   await connection();
   const summaries = await getHallSummaries().catch(() => null);
-  return <HallList summaries={summaries} />;
+  return <HallChoices summaries={summaries} ready />;
+}
+
+function HallChoices({ summaries, ready }: { summaries: HallSummary[] | null; ready: boolean }) {
+  return (
+    <div data-hall-choices-ready={ready ? "" : undefined} className="pb-28">
+      <CampusMap base={<BaseMapSvg />}>
+        <HallMarkers summaries={summaries} />
+      </CampusMap>
+      <p className="mt-2 text-xs text-gray-400">Each hall&apos;s number is its top-rated dish right now, out of 10.</p>
+      <HallList summaries={summaries} />
+    </div>
+  );
 }
 
 /** Each hall in a row: how it's doing right now. Names show at once; the rest streams in. */
@@ -53,10 +49,10 @@ function HallList({ summaries }: { summaries: HallSummary[] | null }) {
           const summary = bySlug.get(hall.slug);
           const friends = summary?.open ? summary.friends.slice(0, 3) : [];
           return (
-            <li key={hall.slug} className="border-b border-gray-200/80">
+            <li key={hall.slug} data-meal-guide-choice="hall" className="border-b border-gray-200/80">
               <Link
                 href={`/dining/${hall.slug}`}
-                className="flex items-center gap-3 py-4 transition-colors hover:bg-gray-50 md:-mx-3 md:px-3"
+                className="flex items-center gap-3 px-3 py-4 transition-colors hover:bg-gray-50"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block font-serif text-[1.12rem] leading-[1.1]">{hall.name}</span>
