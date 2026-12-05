@@ -19,11 +19,17 @@ const COMMON_STEPS: TourStep[] = [
     body: "Rank the food at JHU's dining halls and see what your friends are eating. The house is your Feed, the magnifying glass finds people, the fork and knife is Menus (today's menus, where you log a meal), and the person is you. The bell shows your notifications.",
   },
   {
+    route: "/feed",
+    target: "log-meal",
+    title: "Start logging a meal",
+    body: "Tap + to start. Choose your dining hall, then pick dishes from the menu or scan your plate.",
+  },
+  {
     // Ranking happens here, right after logging, so it's explained here too.
     route: `/dining/${halls[0].slug}`,
     target: "menu-list",
     title: "Log and rank what you ate",
-    body: "Tap + to start logging. The best-rated dishes are at the top. Choose what you had or scan your plate, then tap Rate to score your meal and compare plates.",
+    body: "The best-rated dishes are at the top. Choose what you had or scan your plate, then tap Rate to score your meal and compare plates.",
   },
 ];
 

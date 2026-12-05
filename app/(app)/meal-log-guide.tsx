@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 
 const LogGuideContext = createContext<{
   active: boolean;
@@ -82,11 +82,25 @@ export function CloseMealLogGuide({ stopPulse }: { stopPulse?: () => void }) {
 export function MealLogEntry() {
   const pathname = usePathname();
   const [openedOnHome] = useState(pathname === "/feed");
-  const { setActive } = useMealLogGuide();
+  const { active, setActive, scanPulsePending, checkboxFlashPending } = useMealLogGuide();
+  const previousPathname = useRef(pathname);
   const { pulsing, stopPulse } = useEntryPulse();
+
+  // Cache Components keeps recently visited menus mounted with their effects
+  // paused. Re-arm the cues when leaving a hall menu so returning to that
+  // cached route plays them again. Meal tabs do not change the pathname.
+  useLayoutEffect(() => {
+    const previous = previousPathname.current;
+    if (active && previous.startsWith("/dining/") && previous !== pathname) {
+      scanPulsePending.current = true;
+      checkboxFlashPending.current = true;
+    }
+    previousPathname.current = pathname;
+  }, [active, checkboxFlashPending, pathname, scanPulsePending]);
+
   if (pathname === "/feed") {
     return (
-      <Link href="/dining" className={`${plusStyle} ${openedOnHome && pulsing ? "meal-log-ripple" : ""}`} aria-label="Log a meal" onNavigate={() => {
+      <Link href="/dining" data-tour="log-meal" className={`${plusStyle} ${openedOnHome && pulsing ? "meal-log-ripple" : ""}`} aria-label="Log a meal" onNavigate={() => {
         stopPulse();
         setActive(true);
       }}>

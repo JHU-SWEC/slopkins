@@ -240,6 +240,55 @@ export function PostComments({
         {save}
       </div>
 
+      {open && (
+        <form ref={formRef} id={formId} onSubmit={submit} className="mt-2">
+          {replyTo && (
+            <p className="mb-1 flex items-center gap-1 px-1 text-xs text-gray-500">
+              Replying to <span className="font-semibold">{shownName(replyTo.person)}</span>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setReplyTo(null);
+                  // Drop the "@name " Reply filled in, if that's all there is.
+                  setText((was) => (was.trim() === `@${replyTo.person.username}` ? "" : was));
+                }}
+                className="font-semibold hover:text-gray-700"
+              >
+                Cancel
+              </button>
+            </p>
+          )}
+          <div className="flex items-center gap-2">
+            <label htmlFor={inputId} className="sr-only">
+              {replyTo ? `Reply to ${shownName(replyTo.person)}` : "Add a comment"}
+            </label>
+            {/* text-base keeps iOS from zooming in when the box is tapped. */}
+            <MentionInput
+              id={inputId}
+              value={text}
+              onChange={setText}
+              onEscape={closeBox}
+              maxLength={MAX_COMMENT}
+              placeholder={replyTo ? "Add a reply…" : "Add a comment…"}
+              className="w-full rounded-full border border-gray-200 bg-gray-50 px-4 py-2 text-base text-gray-900 placeholder:text-gray-400 focus:border-brand focus:bg-white focus:outline-none sm:text-sm"
+            />
+            <button
+              type="submit"
+              disabled={!text.trim() || sending}
+              className="shrink-0 rounded-full px-3 py-2 text-sm font-semibold text-slopkins-blue transition hover:bg-gray-100 disabled:opacity-40"
+            >
+              Post
+            </button>
+          </div>
+        </form>
+      )}
+      {error && (
+        <p role="alert" className="mt-1 text-xs text-red-600">
+          {error}
+        </p>
+      )}
+
       {expanded && hasNew && (
         <button type="button" onClick={resetThread} className="block py-1 text-sm font-medium text-slopkins-blue hover:underline">
           Show new comments
@@ -314,54 +363,6 @@ export function PostComments({
         <PageControls list={{ ...page, manual: !page.pending }} reload={resetThread} />
       )}
 
-      {open && (
-        <form ref={formRef} id={formId} onSubmit={submit} className="mt-2">
-          {replyTo && (
-            <p className="mb-1 flex items-center gap-1 px-1 text-xs text-gray-500">
-              Replying to <span className="font-semibold">{shownName(replyTo.person)}</span>
-              <span aria-hidden="true">·</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setReplyTo(null);
-                  // Drop the "@name " Reply filled in, if that's all there is.
-                  setText((was) => (was.trim() === `@${replyTo.person.username}` ? "" : was));
-                }}
-                className="font-semibold hover:text-gray-700"
-              >
-                Cancel
-              </button>
-            </p>
-          )}
-          <div className="flex items-center gap-2">
-            <label htmlFor={inputId} className="sr-only">
-              {replyTo ? `Reply to ${shownName(replyTo.person)}` : "Add a comment"}
-            </label>
-            {/* text-base keeps iOS from zooming in when the box is tapped. */}
-            <MentionInput
-              id={inputId}
-              value={text}
-              onChange={setText}
-              onEscape={closeBox}
-              maxLength={MAX_COMMENT}
-              placeholder={replyTo ? "Add a reply…" : "Add a comment…"}
-              className="w-full rounded-full border border-gray-200 bg-gray-50 px-4 py-2 text-base text-gray-900 placeholder:text-gray-400 focus:border-brand focus:bg-white focus:outline-none sm:text-sm"
-            />
-            <button
-              type="submit"
-              disabled={!text.trim() || sending}
-              className="shrink-0 rounded-full px-3 py-2 text-sm font-semibold text-slopkins-blue transition hover:bg-gray-100 disabled:opacity-40"
-            >
-              Post
-            </button>
-          </div>
-        </form>
-      )}
-      {error && (
-        <p role="alert" className="mt-1 text-xs text-red-600">
-          {error}
-        </p>
-      )}
     </div>
   );
 }

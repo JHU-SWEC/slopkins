@@ -528,42 +528,38 @@ export function MenuPicker({
       </div>
 
       {tab.dishes.length > 0 && (
-        <div className="relative mt-3">
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key !== "Escape") return;
-              event.preventDefault();
-              setQuery("");
-              event.currentTarget.blur();
-            }}
-            placeholder={`Search ${tab.label.toLowerCase()}`}
-            aria-label="Search dishes"
-            className="w-full rounded-full border border-gray-300 bg-background px-4 py-2.5 pr-10 text-[15px] placeholder:text-gray-400 focus:border-foreground focus:outline-none [&::-webkit-search-cancel-button]:hidden"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              aria-label="Clear search"
-              className="absolute inset-y-0 right-1 grid w-9 place-items-center text-gray-400 hover:text-foreground"
-            >
-              ×
-            </button>
-          )}
-        </div>
-      )}
-
-      {guideActive && scanMeal !== null && scannable && !minimizedScan && (
-        <div ref={scanRevealRef} className="meal-guide-scan-reveal grid grid-rows-[1fr]">
-          <div className="min-h-0">
-            <div className="flex flex-col items-center gap-2 pt-2">
-              <span className="text-xs text-gray-500">or</span>
+        <div className="mt-3 flex min-w-0 items-center gap-4">
+          <div className="relative min-w-0 flex-1">
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Escape") return;
+                event.preventDefault();
+                setQuery("");
+                event.currentTarget.blur();
+              }}
+              placeholder={`Search ${tab.label.toLowerCase()}`}
+              aria-label="Search dishes"
+              className="w-full rounded-full border border-gray-300 bg-background px-4 py-2.5 pr-10 text-[15px] placeholder:text-gray-400 focus:border-foreground focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                aria-label="Clear search"
+                className="absolute inset-y-0 right-1 grid w-9 place-items-center text-gray-400 hover:text-foreground"
+              >
+                ×
+              </button>
+            )}
+          </div>
+          {guideActive && scanMeal !== null && scannable && !minimizedScan && (
+            <div ref={scanRevealRef} className="meal-guide-scan-expand">
               <ScanGuideButton onScan={openScan} pulsePending={scanPulsePending} revealRef={scanRevealRef} />
             </div>
-          </div>
+          )}
         </div>
       )}
 
@@ -1020,6 +1016,40 @@ function ScanGuideButton({ onScan, pulsePending, revealRef }: {
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
+    const wrapper = revealRef.current;
+    const button = buttonRef.current;
+    if (!wrapper || !button) return;
+
+    const width = button.getBoundingClientRect().width;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      wrapper.style.width = `${width}px`;
+      wrapper.style.opacity = "1";
+      return;
+    }
+
+    const duration = 760;
+    const easing = "cubic-bezier(0.12, 0.9, 0.22, 1)";
+    const expansion = wrapper.animate(
+      [
+        { width: "0px", opacity: 0 },
+        { width: `${width}px`, opacity: 1 },
+      ],
+      { duration, easing, fill: "forwards" },
+    );
+    const buttonExpansion = button.animate(
+      [
+        { width: "0px", paddingLeft: "0px", paddingRight: "0px" },
+        { width: `${width}px`, paddingLeft: "16px", paddingRight: "16px" },
+      ],
+      { duration, easing },
+    );
+    return () => {
+      expansion.cancel();
+      buttonExpansion.cancel();
+    };
+  }, [revealRef]);
+
+  useEffect(() => {
     const button = buttonRef.current;
     if (!button || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
@@ -1066,7 +1096,7 @@ function ScanGuideButton({ onScan, pulsePending, revealRef }: {
       type="button"
       onClick={onScan}
       aria-haspopup="dialog"
-      className="relative flex min-h-11 items-center gap-2 rounded-full bg-slopkins-blue px-4 text-sm font-medium text-on-slopkins-blue transition hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-slopkins-blue motion-safe:active:scale-95"
+      className="absolute right-0 top-0 flex min-h-11 w-max shrink-0 items-center gap-2 overflow-hidden whitespace-nowrap rounded-full bg-slopkins-blue px-4 text-sm font-medium text-on-slopkins-blue transition hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-slopkins-blue motion-safe:active:scale-95"
     >
       <CameraIcon className="size-5" />
       Scan your plate
