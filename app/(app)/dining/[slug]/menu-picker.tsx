@@ -320,6 +320,9 @@ export function MenuPicker({
     [tab, scores, query, activeSort, basis, dayWord, stationFilter],
   );
   const showDishGuide = guideActive && canPick;
+  // Browsing the menu should open dish details. Only an explicit Log Meal
+  // session turns dish taps into plate selections.
+  const canSelectDishes = showDishGuide;
 
   useEffect(() => {
     const menu = dishGuideRef.current;
@@ -410,7 +413,7 @@ export function MenuPicker({
 
   // knownStation: the row sits under its station's name, so the pick's station is certain.
   function rowProps(dish: MenuDish, knownStation = false) {
-    return canPick
+    return canSelectDishes
       ? { onClick: () => toggle(dish, knownStation), "aria-pressed": plate.has(dish.id) }
       : { onClick: () => setSheetDish(dish) };
   }
@@ -459,7 +462,7 @@ export function MenuPicker({
   }
   function moreButton(dish: MenuDish, isFirst: boolean) {
     // Browsing, a tap on the row opens the sheet already.
-    if (!canPick) return null;
+    if (!canSelectDishes) return null;
     return (
       <button
         type="button"
@@ -734,7 +737,7 @@ export function MenuPicker({
         }}
       >
         {/* An empty plate: rank just this dish. With picks: add it to (or take it off) the plate, never replace it. */}
-        {sheetDish && canPick && plate.size === 0 && (
+        {sheetDish && canSelectDishes && plate.size === 0 && (
           <button
             type="button"
             onClick={() => rankOnly(sheetDish)}
@@ -747,7 +750,7 @@ export function MenuPicker({
             </svg>
           </button>
         )}
-        {sheetDish && canPick && plate.size > 0 && (
+        {sheetDish && canSelectDishes && plate.size > 0 && (
           <button
             type="button"
             onClick={() => {
