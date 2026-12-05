@@ -112,26 +112,38 @@ function ActiveDot() {
 function DesktopLogMeal({ pathname }: { pathname?: string }) {
   const { active, setActive } = useMealLogGuide();
   const onMenu = pathname === "/dining" || pathname?.startsWith("/dining/");
-  const className = "relative flex h-12 w-12 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-slopkins-blue text-on-slopkins-blue transition-[width,opacity] duration-200 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slopkins-blue motion-reduce:transition-none group-hover/nav:w-full group-has-[:focus-visible]/nav:w-full lg:w-full";
   const content = (
     <>
-      <span className="absolute transition-opacity duration-200 motion-reduce:transition-none group-hover/nav:opacity-0 group-has-[:focus-visible]/nav:opacity-0 lg:opacity-0">
+      <span className="relative">
         <Icon><path d="M12 5v14M5 12h14" /></Icon>
       </span>
-      <span aria-hidden="true" className={`${LABEL} font-semibold motion-reduce:transition-none`}>Log Meal</span>
+      <span aria-hidden="true" className={LABEL}>
+        Log Meal
+      </span>
     </>
   );
 
   return (
-    <li className="mt-3 hidden md:block">
+    <li className="hidden md:block">
       {onMenu ? (
-        <button type="button" aria-label="Log Meal" className={className} onClick={() => {
-          if (!active) setActive(true);
-        }}>
+        <button
+          type="button"
+          aria-label="Log Meal"
+          aria-pressed={active}
+          className={`${ROW} cursor-pointer border border-slopkins-blue bg-white text-slopkins-blue transition-colors hover:bg-slopkins-blue hover:text-on-slopkins-blue md:hover:bg-slopkins-blue`}
+          onClick={() => {
+            if (!active) setActive(true);
+          }}
+        >
           {content}
         </button>
       ) : (
-        <Link href="/dining" aria-label="Log Meal" className={className} onNavigate={() => setActive(true)}>
+        <Link
+          href="/dining"
+          aria-label="Log Meal"
+          className={`${ROW} border border-slopkins-blue bg-white text-slopkins-blue transition-colors hover:bg-slopkins-blue hover:text-on-slopkins-blue md:hover:bg-slopkins-blue`}
+          onNavigate={() => setActive(true)}
+        >
           {content}
         </Link>
       )}
