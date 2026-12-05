@@ -140,6 +140,7 @@ function DesktopLogMeal({ pathname }: { pathname?: string }) {
       ) : (
         <Link
           href="/dining"
+          data-tour="log-meal"
           aria-label="Log Meal"
           className={`${ROW} border border-slopkins-blue bg-white text-slopkins-blue transition-colors hover:bg-slopkins-blue hover:text-on-slopkins-blue md:hover:bg-slopkins-blue`}
           onNavigate={() => setActive(true)}
