@@ -5,6 +5,9 @@ import type { Sentiment } from "@/features/ranking/types";
 
 type PersonBasics = Pick<Profile, "id" | "username" | "display_name" | "avatar_url">;
 
+/** Someone the poster tagged as eating with them. */
+export type TaggedPerson = PersonBasics;
+
 /** One dish in a feed post. */
 export type FeedDish = PlateDish;
 
@@ -48,6 +51,8 @@ export type FeedPost = {
   caption: string | null;
   /** Optional custom post title; when null, derive the title from its dishes. */
   customTitle?: string | null;
+  /** Who the poster tagged as eating with them, by name. Missing from older readers. */
+  tagged?: TaggedPerson[];
   dishes: FeedDish[];
   /** Null until the poster ranks the plate. */
   ranking: PlateRanking | null;

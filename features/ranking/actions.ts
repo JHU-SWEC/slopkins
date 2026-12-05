@@ -31,6 +31,15 @@ function isFoodId(value: unknown): value is number {
   return Number.isSafeInteger(value) && value !== 0;
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Distinct, well-formed profile ids, the first 10; undefined if none. */
+function tagIds(ids: unknown): string[] | undefined {
+  if (!Array.isArray(ids)) return undefined;
+  const valid = [...new Set(ids.filter((id): id is string => typeof id === "string" && UUID.test(id)))].slice(0, 10);
+  return valid.length ? valid : undefined;
+}
+
 async function signedIn() {
   const supabase = await createClient();
   const {
@@ -174,6 +183,8 @@ export async function logAndRankMealAction(input: {
   caption?: string | null;
   /** Optional title that replaces the generated dish title on the post. */
   customTitle?: string | null;
+  /** Profile ids of friends you ate with (log_meal keeps real ones, up to 10). */
+  tagged?: string[];
   sentiment: Sentiment;
   /** 0-based index in the sentiment group, from the comparisons. */
   position: number;
@@ -218,6 +229,7 @@ export async function logAndRankMealAction(input: {
     p_caption: input.caption?.trim().slice(0, MAX_CAPTION) || undefined,
     p_custom_title: customTitle ?? undefined,
     p_eaten_on: date,
+    p_tagged: tagIds(input.tagged),
   });
   if (error || typeof mealId !== "number") {
     console.error("[ranking] log_meal failed", error);

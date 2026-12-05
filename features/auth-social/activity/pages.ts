@@ -40,7 +40,7 @@ async function readSocial(supabase: SupabaseClient, viewer: string, asOf: string
 
 export async function getOlderActivity(supabase: SupabaseClient, viewer: string, cursor: string) {
   const [asOf, at, kind, key] = decodeCursor(cursor, `activity:${viewer}`, [
-    isTimestamp, isTimestamp, (value) => ["follow", "comment", "reply", "mention", "save", "like"].includes(value),
+    isTimestamp, isTimestamp, (value) => ["follow", "comment", "reply", "mention", "tag", "save", "like"].includes(value),
     (value) => isUuid(value) || isBigintId(value),
   ]);
   if (kind === "follow" ? !isUuid(key) : !isBigintId(key)) throw new PaginationError(400, "Invalid activity cursor.");

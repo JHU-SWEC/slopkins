@@ -17,6 +17,15 @@ export type ActivityItem =
       iFollow: boolean;
     }
   | {
+      /** They tagged you as eating with them, on their post. */
+      kind: "tag";
+      key: string;
+      at: string;
+      person: PersonBasics;
+      /** Their post you're tagged in. */
+      post: PostRef;
+    }
+  | {
       kind: "save";
       key: string;
       at: string;

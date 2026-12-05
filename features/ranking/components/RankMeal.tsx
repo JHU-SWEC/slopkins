@@ -13,6 +13,8 @@ import { MyPlateName, RankPlate, type RankResult } from "./RankPlate";
 import { RARITIES, rarityOf } from "../rarity";
 import { formatScore } from "../score";
 import { button } from "@/lib/ui";
+import type { TaggedPerson } from "@/features/feed/queries";
+import { TagFriends } from "@/features/feed/tag-friends";
 import { SENTIMENT_STYLES } from "./styles";
 import { plateTitle } from "@/features/feed/plate-title";
 
@@ -106,6 +108,8 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
   const photo = useMealPhoto();
   const [caption, setCaption] = useState("");
   const [customTitle, setCustomTitle] = useState("");
+  const [tagged, setTagged] = useState<TaggedPerson[]>([]);
+  const [tagging, setTagging] = useState(false);
 
   if (saved) {
     return <Summary meal={saved.meal} list={saved.list} celebrate onRank={() => {}} />;
@@ -142,6 +146,7 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
         scan: draft.scan,
         caption,
         customTitle,
+        tagged: tagged.map((person) => person.id),
         sentiment: result.sentiment,
         position: result.position,
       });
@@ -164,6 +169,11 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
   })), draft.meal);
   const extras = (
     <div className="mt-3">
+      {!tagging && (
+        <button type="button" onClick={() => setTagging(true)} className={link}>
+          Tag friends
+        </button>
+      )}
       {/* Always there, one line that grows as you type; no autofocus, so the keyboard waits until you tap it. */}
       <textarea
         value={caption}
@@ -179,6 +189,11 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
         <PhotoButton photo={photo} hasPhoto={Boolean(photo.preview || draft.photoPath)} className={link} />
       </div>
       {photo.error && <p className="mt-1 text-sm text-disliked">{photo.error}</p>}
+      {tagging && (
+        <div className="mt-3">
+          <TagFriends tagged={tagged} onChange={setTagged} autoFocus={tagged.length === 0} />
+        </div>
+      )}
     </div>
   );
 

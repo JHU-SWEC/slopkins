@@ -11,7 +11,7 @@ alter table public.meals
 -- The log RPC inserts the title in the same transaction as the meal.
 grant insert (custom_title) on public.meals to authenticated;
 
-drop function public.log_meal(bigint, public.meal_type, bigint[], boolean, text, text, date);
+drop function public.log_meal(bigint, public.meal_type, bigint[], boolean, text, text, date, uuid[]);
 
 create function public.log_meal(
   p_dining_hall_id bigint,
@@ -21,6 +21,7 @@ create function public.log_meal(
   p_photo_path text default null,
   p_caption text default null,
   p_eaten_on date default null,
+  p_tagged uuid[] default null,
   p_custom_title text default null
 )
 returns bigint
@@ -61,13 +62,20 @@ begin
     case when p_rank then 'pending'::public.rank_status else 'skipped'::public.rank_status end
   from public.dishes d where d.id = any (p_dish_ids);
 
+  insert into public.meal_tags (meal_id, user_id)
+  select v_meal_id, p.id
+  from public.profiles p
+  where p.id = any (coalesce(p_tagged, '{}')) and p.id <> (select auth.uid())
+  order by array_position(p_tagged, p.id)
+  limit 10;
+
   return v_meal_id;
 end;
 $$;
 
-revoke execute on function public.log_meal(bigint, public.meal_type, bigint[], boolean, text, text, date, text)
+revoke execute on function public.log_meal(bigint, public.meal_type, bigint[], boolean, text, text, date, uuid[], text)
   from public, anon;
-grant execute on function public.log_meal(bigint, public.meal_type, bigint[], boolean, text, text, date, text)
+grant execute on function public.log_meal(bigint, public.meal_type, bigint[], boolean, text, text, date, uuid[], text)
   to authenticated;
 
 -- Add custom_title to all current feed, profile, and post-detail responses

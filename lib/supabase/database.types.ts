@@ -506,6 +506,40 @@ export type Database = {
           },
         ]
       }
+      meal_tags: {
+        Row: {
+          created_at: string
+          meal_id: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          meal_id: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          meal_id?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "meal_tags_meal_id_fkey"
+            columns: ["meal_id"]
+            isOneToOne: false
+            referencedRelation: "meals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "meal_tags_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       meals: {
         Row: {
           caption: string | null
@@ -1253,6 +1287,7 @@ export type Database = {
           p_meal: Database["public"]["Enums"]["meal_type"]
           p_photo_path?: string
           p_rank?: boolean
+          p_tagged?: string[]
         }
         Returns: number
       }
@@ -1329,6 +1364,10 @@ export type Database = {
       }
       set_meal_caption: {
         Args: { p_caption: string; p_meal_id: number }
+        Returns: undefined
+      }
+      set_meal_tags: {
+        Args: { p_meal_id: number; p_user_ids: string[] }
         Returns: undefined
       }
       set_plate_scan_vector_consent: {

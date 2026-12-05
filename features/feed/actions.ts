@@ -7,11 +7,16 @@ import { refresh } from "next/cache";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import type { FeedComment, FeedPost } from "./queries";
 
-export type PostPatch = Partial<Pick<FeedPost, "caption" | "photoPath" | "likedByMe" | "likes" | "savedByMe" | "saves">>;
+export type PostPatch = Partial<Pick<FeedPost, "caption" | "photoPath" | "tagged" | "likedByMe" | "likes" | "savedByMe" | "saves">>;
 export type ActionResult = { error?: string; patch?: PostPatch; deleted?: true };
 
 /** Same limit as the database column (meals.caption). */
 const MAX_NOTES = 500;
+/** Same cap as set_meal_tags. */
+const MAX_TAGS = 10;
+// The order posts_page lists tagged people in.
+const byName = (person: { display_name: string | null; username: string }) => person.display_name?.trim() || person.username;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function isId(value: unknown): value is number {
   return Number.isInteger(value) && (value as number) > 0;
@@ -36,12 +41,18 @@ export async function deletePostAction(mealId: number): Promise<ActionResult> {
  */
 export async function editPostAction(
   mealId: number,
-  changes: { notes?: string; removePhoto?: boolean },
+  changes: { notes?: string; removePhoto?: boolean; tagged?: string[] },
 ): Promise<ActionResult> {
   if (!isId(mealId)) return { error: "That post couldn't be found." };
-  const { notes, removePhoto } = changes ?? {};
+  const { notes, removePhoto, tagged } = changes ?? {};
   if (notes !== undefined && (typeof notes !== "string" || notes.length > MAX_NOTES)) {
     return { error: `Notes must be ${MAX_NOTES} characters or fewer.` };
+  }
+  if (
+    tagged !== undefined &&
+    (!Array.isArray(tagged) || tagged.length > MAX_TAGS || !tagged.every((id) => typeof id === "string" && UUID.test(id)))
+  ) {
+    return { error: `You can tag up to ${MAX_TAGS} people.` };
   }
 
   const supabase = await createClient();
@@ -54,6 +65,22 @@ export async function editPostAction(
     }
     // Match set_meal_caption's SQL btrim behavior.
     patch.caption = notes.replace(/^ +| +$/g, "") || null;
+  }
+  if (tagged !== undefined) {
+    const ids = [...new Set(tagged)];
+    const { error } = await supabase.rpc("set_meal_tags", { p_meal_id: mealId, p_user_ids: ids });
+    if (error) {
+      console.error("[feed] set_meal_tags failed", error);
+      refresh(); // the notes may have saved; show them
+      return { error: "Couldn't save who you tagged. Please try again.", patch };
+    }
+    const { data } = await supabase
+      .from("meal_tags")
+      .select("person:profiles!meal_tags_user_id_fkey(id, username, display_name, avatar_url)")
+      .eq("meal_id", mealId);
+    patch.tagged = (data ?? [])
+      .flatMap((row) => (Array.isArray(row.person) ? row.person : row.person ? [row.person] : []))
+      .sort((a, b) => byName(a).localeCompare(byName(b)));
   }
   if (removePhoto === true) {
     const { error } = await supabase.rpc("remove_meal_photo", { p_meal_id: mealId });
