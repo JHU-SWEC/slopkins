@@ -99,6 +99,7 @@ export function HallMarkers({ summaries }: { summaries: HallSummary[] | null }) 
             />
           ))}
       </svg>
+      {measured && <span hidden data-hall-map-measured />}
 
       {MAP_LABELS.map((label) => {
         const at = toCard(cam, label.at);
@@ -263,11 +264,12 @@ function Pin({ name, summary, labelLeft }: { name: string; summary: HallSummary 
     <>
       {summary?.isBest && (
         <span
-          className={`absolute animate-ping rounded-full opacity-40 [animation-duration:2.6s] [animation-iteration-count:2] motion-reduce:hidden ${colors.bg}`}
+          className={`hall-best-ping absolute animate-ping rounded-full opacity-40 [animation-duration:2.6s] [animation-iteration-count:2] motion-reduce:hidden ${colors.bg}`}
           style={{ left: -size / 2, top: -size / 2, width: size, height: size }}
         />
       )}
       <span
+        data-meal-guide-action="hall"
         className={`absolute box-border grid place-items-center rounded-full border-[1.5px] bg-background shadow-[0_3px_10px_rgb(0_0_0/0.22)] ${colors.border}`}
         style={{ left: -size / 2, top: -size / 2, width: size, height: size }}
       >

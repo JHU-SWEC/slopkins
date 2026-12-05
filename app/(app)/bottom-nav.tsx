@@ -11,6 +11,7 @@ import {
 import { NotificationsPanel } from "@/features/auth-social/activity/notifications-panel";
 import { startTour } from "@/features/tour/Tour";
 import { Logo } from "./logo";
+import { useMealLogGuide } from "./meal-log-guide";
 import { MenuIcon, SettingsMenu } from "./settings-menu";
 
 // Outline icons, 24×24, stroked in the tab's text color.
@@ -108,6 +109,36 @@ function ActiveDot() {
   return <span aria-hidden="true" className="absolute -bottom-2 left-1/2 size-1 -translate-x-1/2 rounded-full bg-current" />;
 }
 
+function DesktopLogMeal({ pathname }: { pathname?: string }) {
+  const { active, setActive } = useMealLogGuide();
+  const onMenu = pathname === "/dining" || pathname?.startsWith("/dining/");
+  const className = "relative flex h-12 w-12 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-slopkins-blue text-on-slopkins-blue transition-[width,opacity] duration-200 hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slopkins-blue motion-reduce:transition-none group-hover/nav:w-full group-has-[:focus-visible]/nav:w-full lg:w-full";
+  const content = (
+    <>
+      <span className="absolute transition-opacity duration-200 motion-reduce:transition-none group-hover/nav:opacity-0 group-has-[:focus-visible]/nav:opacity-0 lg:opacity-0">
+        <Icon><path d="M12 5v14M5 12h14" /></Icon>
+      </span>
+      <span aria-hidden="true" className={`${LABEL} font-semibold motion-reduce:transition-none`}>Log Meal</span>
+    </>
+  );
+
+  return (
+    <li className="mt-3 hidden md:block">
+      {onMenu ? (
+        <button type="button" aria-label="Log Meal" className={className} onClick={() => {
+          if (!active) setActive(true);
+        }}>
+          {content}
+        </button>
+      ) : (
+        <Link href="/dining" aria-label="Log Meal" className={className} onNavigate={() => setActive(true)}>
+          {content}
+        </Link>
+      )}
+    </li>
+  );
+}
+
 // Rendered without an active tab while the pathname is unknown.
 // Phones: a bar of icons along the bottom (the bell, tutorial, and settings
 // buttons float in the top right). Laptops (md and up): a slim column of
@@ -186,6 +217,7 @@ export function NavLinks({ pathname }: { pathname?: string }) {
             </li>
           );
         })}
+        <DesktopLogMeal pathname={pathname} />
       </ul>
 
       {/* Laptop only: the logo in the top corner, linking home, like Instagram.

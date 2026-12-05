@@ -283,3 +283,91 @@ body {
 .map-halo {
   text-shadow: 0 0 2px var(--background), 0 0 2px var(--background), 0 0 3px var(--background);
 }
+@keyframes meal-log-ripple {
+  0% { box-shadow: 0 0 0 0 var(--ripple-color); opacity: 1; }
+  75%, 100% { box-shadow: 0 0 0 32px var(--ripple-color); opacity: 0; }
+}
+
+@keyframes meal-guide-choice {
+  0%, 100% { opacity: 0; }
+  40% { opacity: 1; }
+}
+
+@keyframes meal-guide-action {
+  0%, 100% { outline-color: transparent; }
+  40% { outline-color: color-mix(in srgb, var(--color-slopkins-blue) 75%, transparent); }
+}
+
+@keyframes meal-guide-scan-reveal {
+  from { grid-template-rows: 0fr; opacity: 0; overflow: clip; }
+  to { grid-template-rows: 1fr; opacity: 1; overflow: clip; }
+}
+
+[data-app]:has([data-meal-guide="hall"]) .hall-best-ping {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .meal-guide-scan-reveal {
+    animation: meal-guide-scan-reveal 320ms cubic-bezier(0.2, 0.75, 0.3, 1);
+  }
+
+  [data-app]:has([data-meal-guide="hall"]) [data-hall-choices-ready] [data-meal-guide-choice="hall"] {
+    position: relative;
+    isolation: isolate;
+  }
+
+  [data-app]:has([data-meal-guide="hall"]) [data-hall-choices-ready] [data-meal-guide-choice="hall"]::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    border: 1px solid color-mix(in srgb, var(--color-slopkins-blue) 25%, transparent);
+    border-radius: 0.75rem;
+    background: color-mix(in srgb, var(--color-slopkins-blue) 15%, transparent);
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  @media (width < 48rem) {
+    [data-app]:has([data-meal-guide="hall"]) [data-hall-choices-ready] [data-meal-guide-choice="hall"]::before {
+      inset-inline: auto;
+      left: 50%;
+      width: 100cqw;
+      translate: -50% 0;
+    }
+  }
+
+  [data-app]:has([data-meal-guide="hall"]) [data-hall-choices-ready]:has([data-hall-map-measured]) [data-meal-guide-choice="hall"]::before {
+    animation: meal-guide-choice 1.8s 300ms ease-in-out;
+  }
+
+  [data-app]:has([data-meal-guide="hall"]) [data-hall-choices-ready]:has([data-hall-map-measured]) [data-meal-guide-action="hall"] {
+    outline: 3px solid transparent;
+    outline-offset: 3px;
+    animation: meal-guide-action 1.8s 300ms ease-in-out;
+  }
+}
+
+.meal-log-ripple::before,
+.meal-log-ripple::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .meal-log-ripple::before {
+    animation: meal-log-ripple 2.4s ease-out;
+    --ripple-color: color-mix(in srgb, var(--color-slopkins-blue) 30%, transparent);
+  }
+
+  .meal-log-ripple::after {
+    animation: meal-log-ripple 2.4s .65s ease-out;
+    --ripple-color: color-mix(in srgb, var(--color-slopkins-blue) 22%, transparent);
+  }
+}
