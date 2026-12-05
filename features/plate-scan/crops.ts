@@ -19,23 +19,30 @@ export type Crop = {
   dy: number;
 };
 
-export const CROP_LAYOUT = "full-center-60-grid-56-v2";
+export const GRID_LAYOUT = "full-center-60-grid-56-v2";
 export const OVERVIEW_CROPS = 2;
 
-/** Whole photo, center, and four overlapping tiles. Overview crops stay first. */
-export function plateCrops(width: number, height: number): Crop[] {
+/** Whole photo and center, in the order expected by scoring and saved vectors. */
+export function overviewCrops(width: number, height: number): Crop[] {
+  return [
+    rectCrop(0, 0, width, height),
+    rectCrop(width * 0.2, height * 0.2, width * 0.6, height * 0.6),
+  ];
+}
+
+/** Overview crops followed by four overlapping close-ups. */
+export function gridCrops(width: number, height: number): Crop[] {
   const tile = 0.56;
   const offset = 1 - tile;
   return [
-    rect(0, 0, width, height),
-    rect(width * 0.2, height * 0.2, width * 0.6, height * 0.6),
+    ...overviewCrops(width, height),
     ...[0, offset].flatMap((y) => [0, offset].map((x) =>
-      rect(width * x, height * y, width * tile, height * tile),
+      rectCrop(width * x, height * y, width * tile, height * tile),
     )),
   ];
 }
 
-function rect(x: number, y: number, w: number, h: number): Crop {
+export function rectCrop(x: number, y: number, w: number, h: number): Crop {
   const sx = Math.round(x);
   const sy = Math.round(y);
   const sw = Math.max(1, Math.round(x + w) - sx);

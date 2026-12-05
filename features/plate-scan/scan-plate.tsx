@@ -244,7 +244,7 @@ export default function ScanPlate({
       const groups = buildCandidates(eligible, meal, embeddings, STATIONS);
       const { chips, crops, timings } = await step(STEPS.analyze, worker.suggest(bitmap, groups, DEFAULT_PRIOR_MAIN));
       if (!current()) return;
-      console.info("[plate-scan] timings (ms)", timings);
+      console.info(`[plate-scan] ${crops.length} images, timings (ms)`, timings);
 
       // Free the model before any camera can open again.
       worker.dispose();
