@@ -17,7 +17,6 @@ import { button } from "@/lib/ui";
 import type { TaggedPerson } from "@/features/feed/queries";
 import { TagFriends } from "@/features/feed/tag-friends";
 import { SENTIMENT_STYLES } from "./styles";
-import { plateTitle } from "@/features/feed/plate-title";
 import { mealPhotoSrc } from "../photo";
 
 /**
@@ -164,11 +163,6 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
   }
 
   const link = "py-2 text-[15px] text-foreground underline decoration-gray-300 underline-offset-4 transition hover:decoration-foreground";
-  const generatedTitle = plateTitle(draft.foodIds.map((id, index) => ({
-    id,
-    name: draft.dishNames[index] ?? "",
-    source: draft.dishSources?.[id] ?? null,
-  })), draft.meal);
   const extras = (
     <div className="mt-3">
       {/* Always there, one line that grows as you type; no autofocus, so the keyboard waits until you tap it. */}
@@ -238,7 +232,7 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
             value={customTitle}
             onChange={(event) => setCustomTitle(event.target.value)}
             maxLength={80}
-            placeholder={generatedTitle}
+            placeholder="Title"
             aria-label="Custom post title"
             className="min-w-0 flex-1 border-b border-gray-200 bg-transparent py-1 font-serif text-[1.2rem] leading-[1.15] text-foreground placeholder:text-gray-400 focus:border-slopkins-blue focus:outline-none"
           />

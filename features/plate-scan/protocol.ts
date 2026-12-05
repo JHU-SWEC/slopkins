@@ -8,6 +8,8 @@ export type Timings = {
   modelRead?: number;
   /** WASM fetch and compile plus session creation, which happen together. */
   setup?: number;
+  /** Finding local crops from the scaled photo. */
+  cropSelection: number;
   inference: number;
 };
 

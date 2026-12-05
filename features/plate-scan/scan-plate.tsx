@@ -3,17 +3,17 @@
 // "Scan your plate" on today's menu: take or choose a photo of your plate, and
 // get up to 8 suggestions from this tab's menu. Nothing is selected without a
 // tap. Anything the scan missed can be searched and added from the same menu
-// right here. The menu page shows this in a sheet that can be minimized
-// (see ScanSummary) so the menu stays usable alongside a scan. Loaded with next/dynamic, so the menu page doesn't carry this code
+// right here alongside the menu. Loaded with next/dynamic so the menu page
+// does not carry this code
 // (or the station vectors) until the button mounts; the model and worker load
 // only after a photo is chosen.
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
 import { stationLabel } from "@/lib/halls";
 import type { MenuDish } from "@/lib/menu-parse";
 import { button } from "@/lib/ui";
-import { registerActiveScan } from "./active-scan";
 import { buildCandidates, dishCandidates, unambiguousDishes } from "./candidates";
-import { createScanner, fetchEmbeddings, FIRST_DOWNLOAD_MB, isModelCached, rankStations, recordScan, requestPersist, setVectorConsent, type Scanner, type StationResults } from "./client";
+import { createScanner, fetchEmbeddings, FIRST_DOWNLOAD_MB, isModelCached, rankStations, recordScan, requestPersist, type Scanner, type StationResults } from "./client";
+import { requestScanVectorToken } from "./privacy";
 import { scaledSize } from "./crops";
 import { MODEL, TEXT_DTYPE, TEXT_VECTOR_CODEC } from "./model";
 import { PROMPT_VERSION } from "./prompts";
@@ -26,20 +26,9 @@ const STATIONS = stationsFile.model === MODEL && stationsFile.promptVersion === 
   ? Object.fromEntries(Object.entries(stationsFile.stations).map(([name, vector]) => [name, Float32Array.from(vector)]))
   : {};
 
-type Status = "idle" | "choosing" | "loading" | "processing" | "suggestions" | "error";
+type Status = "loading" | "processing" | "suggestions" | "error";
 
-/**
- * What the menu page needs to show a minimized scan. keep: there's a running
- * scan or suggestions worth coming back to, so dismissing minimizes instead
- * of ending the scan.
- */
-export type ScanSummary = {
-  keep: boolean;
-  status: Status;
-  thumb: string | null;
-  count: number;
-};
-type Result = { chips: Chip[]; photo: File; thumb: string };
+type Result = { chips: Chip[]; thumb: string };
 
 // A failed scan: what to tell the user, plus the exact cause (which step,
 // and the browser's own message) shown small underneath.
@@ -129,9 +118,10 @@ export default function ScanPlate({
   onChip,
   onShowStation,
   onUsePhoto,
-  onDismiss,
   onClose,
-  onSummary,
+  file,
+  onChoosePhoto,
+  onBusy,
 }: {
   hallSlug: string;
   meal: Meal;
@@ -149,24 +139,15 @@ export default function ScanPlate({
   onShowStation: (station: string) => void;
   /** Use the scanned photo as the meal photo (uploads it). */
   onUsePhoto: (file: File) => void;
-  /** The × or minimize button: the menu page minimizes or ends the scan (see ScanSummary.keep). */
-  onDismiss: () => void;
-  /** Cancel or Clear scan: the scan is over and the menu page removes the scanner. */
   onClose: () => void;
-  /** Called whenever the summary changes. */
-  onSummary: (summary: ScanSummary) => void;
+  file: File;
+  onChoosePhoto: () => void;
+  onBusy: (busy: boolean) => void;
 }) {
-  // Starts on the reload message if the last scan was cut off (see RUNNING_KEY).
   const [failure, setFailure] = useState<Failure | null>(reloadedMidScan);
-  const [status, setStatus] = useState<Status>(failure ? "error" : "idle");
-  const [firstTime, setFirstTime] = useState(false);
+  const [status, setStatus] = useState<Status>("loading");
   const [progress, setProgress] = useState<{ loaded: number; total: number } | null>(null);
-  // Chips and photo live apart from status, so a second scan keeps them until
-  // its photo is chosen.
   const [result, setResult] = useState<Result | null>(null);
-  const [useAsMealPhoto, setUseAsMealPhoto] = useState(true);
-  const [shareVectors, setShareVectors] = useState(false);
-  const [vectorMessage, setVectorMessage] = useState("");
   const [stationResults, setStationResults] = useState<StationResults>({ status: "none", items: {} });
   const [openStation, setOpenStation] = useState<string | null>(null);
   const stationPanelId = useId();
@@ -174,34 +155,13 @@ export default function ScanPlate({
   const stationItems = openStation ? stationResults.items[openStation] ?? [] : [];
   const recording = useRef<ReturnType<typeof recordScan> | null>(null);
   const cancelStations = useRef<(() => void) | null>(null);
-  const [usedPhoto, setUsedPhoto] = useState(false);
-  const [again, setAgain] = useState(false);
   // Dishes added by hand from the menu, shown as chips after the suggestions.
   const [added, setAdded] = useState<number[]>([]);
   const [query, setQuery] = useState("");
-  // Whether the model is already downloaded, for the button's size note.
-  const [cached, setCached] = useState<boolean | null>(null);
-
-  const keep = status === "loading" || status === "processing" || status === "suggestions";
-  const thumbUrl = result?.thumb ?? null;
-  const count = result?.chips.length ?? 0;
-  useEffect(() => {
-    onSummary({ keep, status, thumb: thumbUrl, count });
-  }, [keep, status, thumbUrl, count, onSummary]);
-
-  useEffect(() => {
-    isModelCached().then(setCached);
-    // The reload message (if any) is already in state; don't show it twice.
-    markRunning(false);
-  }, []);
-
   // Refs, not state: reset() runs from a cleanup that only sees the first render.
   const generation = useRef(0);
   const scanner = useRef<Scanner | null>(null);
-  const scanning = useRef(false);
   const thumb = useRef<string | null>(null);
-  const camera = useRef<HTMLInputElement>(null);
-  const library = useRef<HTMLInputElement>(null);
 
   const dropResult = useCallback(() => {
     cancelStations.current?.();
@@ -212,7 +172,6 @@ export default function ScanPlate({
     if (thumb.current) URL.revokeObjectURL(thumb.current);
     thumb.current = null;
     setResult(null);
-    setUsedPhoto(false);
     setAdded([]);
     setQuery("");
   }, []);
@@ -220,15 +179,12 @@ export default function ScanPlate({
   /** Back to the Scan plate button: stops any scan, frees the model and the thumbnail. */
   const reset = useCallback(() => {
     generation.current++;
-    scanning.current = false;
     scanner.current?.dispose();
     scanner.current = null;
     markRunning(false);
     dropResult();
     setProgress(null);
-    setAgain(false);
-    setFailure(null);
-    setStatus("idle");
+    setStatus("loading");
   }, [dropResult]);
 
   /** Cancel or Clear scan: stops any scan and removes the scanner. */
@@ -237,39 +193,18 @@ export default function ScanPlate({
     onClose();
   }
 
-  // Next keeps a page you leave mounted but hidden, running effect cleanups on
-  // hide; resetting here means coming back never shows a dead scan. While
-  // mounted, opening the cart cancels a running scan (see active-scan.ts).
-  useLayoutEffect(() => {
-    const unregister = registerActiveScan(() => {
-      if (scanning.current) reset();
-    });
-    return () => {
-      unregister();
-      reset();
-    };
-  }, [reset]);
-
-  function choose() {
-    setStatus("choosing");
-    isModelCached().then((cached) => setFirstTime(!cached));
-  }
-
-  function onFile(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = ""; // lets you pick the same photo again
-    if (file) void scan(file);
-  }
+  // Next keeps recently visited menus mounted but runs cleanups when hidden.
+  useLayoutEffect(() => reset, [reset]);
 
   async function scan(file: File) {
     const attempt = ++generation.current;
-    scanning.current = true;
     const id = crypto.randomUUID();
     onScanStart(id);
-    const consent = shareVectors ? setVectorConsent(true).catch(() => null) : Promise.resolve(null);
+    const consent = requestScanVectorToken().catch(() => null);
+    setStatus("loading");
+    setFailure(null);
     dropResult();
     const current = () => attempt === generation.current;
-    setAgain(false);
     setProgress(null);
     const cached = await isModelCached();
     if (!current()) return;
@@ -309,16 +244,15 @@ export default function ScanPlate({
       const groups = buildCandidates(eligible, meal, embeddings, STATIONS);
       const { chips, crops, timings } = await step(STEPS.analyze, worker.suggest(bitmap, groups, DEFAULT_PRIOR_MAIN));
       if (!current()) return;
-      console.info("[plate-scan] timings (ms)", timings);
+      console.info(`[plate-scan] ${crops.length} images, timings (ms)`, timings);
 
       // Free the model before any camera can open again.
       worker.dispose();
       scanner.current = null;
       dropResult();
       thumb.current = URL.createObjectURL(file);
-      setResult({ chips, photo: file, thumb: thumb.current });
+      setResult({ chips, thumb: thumb.current });
       markRunning(false);
-      scanning.current = false;
       setStatus("suggestions");
       onScanReady(id);
       const log = recordScan(id, { hallSlug, meal, date, menuTypeSlug }, chips, crops, consent);
@@ -343,13 +277,10 @@ export default function ScanPlate({
       } else {
         log.finalize({ status: "none", items: {} });
       }
-      if (useAsMealPhoto) {
-        onUsePhoto(file);
-        setUsedPhoto(true);
-      }
+      onUsePhoto(file);
+      onBusy(false);
     } catch (caught) {
       if (!current()) return;
-      scanning.current = false;
       markRunning(false);
       scanner.current?.dispose();
       scanner.current = null;
@@ -361,8 +292,31 @@ export default function ScanPlate({
       console.warn("[plate-scan]", failed.detail ?? failed.message, caught);
       setFailure(failed);
       setStatus("error");
+      onBusy(false);
     }
   }
+
+  const lastFile = useRef<File | null>(null);
+  const startScan = useEffectEvent((image: File) => {
+    const firstFile = lastFile.current === null;
+    lastFile.current = image;
+    if (firstFile && failure) {
+      markRunning(false);
+      setStatus("error");
+      onBusy(false);
+      return;
+    }
+    void scan(image);
+  });
+
+  useEffect(() => {
+    let canceled = false;
+    queueMicrotask(() => {
+      if (canceled || lastFile.current === file) return;
+      startScan(file);
+    });
+    return () => { canceled = true; };
+  }, [file]);
 
   // Every dish on this tab once (a dish can be listed at several stations).
   const menuDishes = [...new Map(dishes.map((dish) => [dish.id, dish])).values()];
@@ -380,26 +334,6 @@ export default function ScanPlate({
     setQuery("");
   }
 
-  const photoButtons = (
-    <div className="flex flex-wrap gap-2">
-      <button
-        type="button"
-        onClick={() => camera.current?.click()}
-        className="hidden min-h-10 items-center justify-center gap-2 rounded-full bg-slopkins-blue px-4 py-2 text-center text-sm font-medium text-on-slopkins-blue transition hover:bg-slopkins-blue/85 pointer-coarse:inline-flex"
-      >
-        <CameraIcon />
-        Take photo
-      </button>
-      <button
-        type="button"
-        onClick={() => library.current?.click()}
-        className={button("secondary", { size: "sm" })}
-      >
-        Choose photo
-      </button>
-    </div>
-  );
-
   function toggleSuggestion(chip: Chip, station?: string) {
     recording.current?.event(isPicked(chip.ids) ? "remove" : "add", chip, station);
     onChip(chip.ids, station);
@@ -416,75 +350,10 @@ export default function ScanPlate({
     if (openStation) stationPanel.current?.scrollIntoView({ block: "nearest" });
   }, [openStation]);
 
-  async function removeVectors() {
-    setShareVectors(false);
-    setVectorMessage("");
-    try {
-      await setVectorConsent(false);
-      setVectorMessage("Saved scan data for model improvement was deleted.");
-    } catch {
-      setVectorMessage("Couldn’t delete saved scan data. Try again.");
-    }
-  }
-
-  const mealPhotoOption = (
-    <label className="mt-3 flex items-center gap-2 text-sm">
-      <input
-        type="checkbox"
-        checked={useAsMealPhoto}
-        onChange={(event) => setUseAsMealPhoto(event.target.checked)}
-        className="accent-slopkins-blue"
-      />
-      Use as meal photo
-    </label>
-  );
-
-  const dataOptions = (
-    <div className="mt-3 space-y-1 text-xs text-gray-600">
-      <p>Suggestions and taps may be linked to your logged meal.</p>
-      <label className="flex items-center gap-2">
-        <input type="checkbox" className="accent-brand" checked={shareVectors}
-          onChange={(event) => setShareVectors(event.target.checked)} />
-        Share photo-derived data for model improvement
-      </label>
-      <button type="button" className="font-semibold text-brand" onClick={() => void removeVectors()}>
-        Delete my saved model-improvement data
-      </button>
-      {vectorMessage && <p role="status">{vectorMessage}</p>}
-    </div>
-  );
-
   return (
-    <div>
-      {/* Always mounted, so a tap on a button reaches them as a user gesture. */}
-      <input ref={library} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden onChange={onFile} />
-      <input
-        ref={camera}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="sr-only"
-        tabIndex={-1}
-        aria-hidden
-        onChange={onFile}
-      />
-
-      {/* The camera button opens straight to the photo choice. */}
-      {(status === "idle" || status === "choosing") && (
-        <Panel onClose={onDismiss}>
-          <p className="font-serif text-[1.18rem] leading-tight">Scan your plate</p>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-gray-500">
-            We&apos;ll suggest dishes from this menu. Nothing is added until you tap it.
-            {(firstTime || cached === false) && ` First scan downloads about ${FIRST_DOWNLOAD_MB} MB once. Wi-Fi recommended.`}
-          </p>
-          {mealPhotoOption}
-          {dataOptions}
-          <div className="mt-3.5">{photoButtons}</div>
-        </Panel>
-      )}
-
+    <section aria-label="Plate scan" className="mt-4 rounded-2xl border border-gray-200 bg-background p-4">
       {(status === "loading" || status === "processing") && (
-        <Panel onClose={onDismiss} minimize closeLabel="Minimize (the scan keeps going)">
+        <Panel onClose={close} closeLabel="Cancel scan">
           <div className="flex items-center gap-3">
             <span className="size-5 shrink-0 animate-spin rounded-full border-2 border-gray-300 border-t-foreground" />
             <div>
@@ -505,20 +374,20 @@ export default function ScanPlate({
       )}
 
       {status === "error" && (
-        <Panel onClose={onDismiss}>
+        <Panel onClose={close}>
           <p className="text-[15px] text-gray-700">{failure?.message ?? "Couldn't scan that photo. Try again or pick your dishes from the menu."}</p>
           {failure?.detail && (
             // The exact cause, for bug reports: selectable, small and quiet.
             <p className="mt-1 select-all break-words font-mono text-[11px] text-gray-400">{failure.detail}</p>
           )}
-          <button type="button" onClick={choose} className={`${button("secondary", { size: "sm" })} mt-3`}>
+          <button type="button" onClick={onChoosePhoto} className={`${button("secondary", { size: "sm" })} mt-3`}>
             Try again
           </button>
         </Panel>
       )}
 
       {status === "suggestions" && result && (
-        <Panel onClose={onDismiss} minimize closeLabel="Minimize suggestions">
+        <Panel onClose={close} closeLabel="Clear scan">
           <div className="flex items-center gap-3">
             {/* A local blob: URL, so a plain img rather than next/image. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -663,52 +532,27 @@ export default function ScanPlate({
           </div>
 
           <div className="mt-2 flex flex-wrap items-center gap-x-[18px]">
-            <button
-              type="button"
-              disabled={usedPhoto}
-              onClick={() => {
-                onUsePhoto(result.photo);
-                setUsedPhoto(true);
-              }}
-              className={`${LINK} disabled:no-underline disabled:text-gray-500`}
-            >
-              {usedPhoto ? "See photo in Review meal" : "Use as meal photo"}
+            <button type="button" onClick={onChoosePhoto} className={LINK}>
+              Scan again
             </button>
-            {!again && (
-              <button type="button" onClick={() => setAgain(true)} className={LINK}>
-                Scan again
-              </button>
-            )}
             <button type="button" onClick={close} className={LINK}>
               Clear scan
             </button>
           </div>
-          {again && (
-            <>
-              {mealPhotoOption}
-              {dataOptions}
-              <div className="mt-3">{photoButtons}</div>
-            </>
-          )}
         </Panel>
       )}
-    </div>
+    </section>
   );
 }
 
-/**
- * One state of the scanner, with its top-right button: a chevron when
- * dismissing only minimizes (the scan is kept), an × when it ends it.
- */
+/** One state of the scanner with a close button. */
 function Panel({
   children,
   onClose,
-  minimize = false,
-  closeLabel = minimize ? "Minimize" : "Close",
+  closeLabel = "Close",
 }: {
   children: React.ReactNode;
   onClose: () => void;
-  minimize?: boolean;
   closeLabel?: string;
 }) {
   return (
@@ -720,7 +564,7 @@ function Panel({
         className="absolute -right-2 -top-2 grid size-10 place-items-center rounded-full text-gray-500 hover:bg-gray-100 hover:text-foreground"
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
-          {minimize ? <path d="m6 9 6 6 6-6" /> : <path d="M6 6l12 12M18 6 6 18" />}
+          <path d="M6 6l12 12M18 6 6 18" />
         </svg>
       </button>
       {children}
@@ -761,22 +605,4 @@ async function photoBitmap(file: File) {
   const scaled = await createImageBitmap(full, { resizeWidth: width, resizeHeight: height, resizeQuality: "high" });
   full.close();
   return scaled;
-}
-
-function CameraIcon({ className = "size-4" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className={className}
-    >
-      <path d="M4 8a2 2 0 0 1 2-2h2l1.5-2h5L16 6h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" />
-      <circle cx="12" cy="13" r="3.5" />
-    </svg>
-  );
 }
