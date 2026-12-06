@@ -29,7 +29,7 @@ export type Member = Candidate & { vector: Float32Array };
 export type Group = Member[];
 
 /** Filter before grouping, since looking up an ID alone loses conflicting names. */
-export function unambiguousDishes(dishes: MenuDish[], observedConflicts: readonly number[]) {
+export function unambiguousDishes<T extends Pick<MenuDish, "id" | "name">>(dishes: T[], observedConflicts: readonly number[]) {
   const blocked = new Set(observedConflicts);
   const names = new Map<number, string>();
   for (const dish of dishes) {
@@ -41,10 +41,10 @@ export function unambiguousDishes(dishes: MenuDish[], observedConflicts: readonl
 }
 
 /** Dish candidates only (no stations, no vectors). Empty means Scan plate is hidden. */
-export function dishCandidates(dishes: MenuDish[], meal: Meal): DishCandidate[] {
+export function dishCandidates(dishes: Pick<MenuDish, "id" | "name" | "station" | "isMain">[], meal: Meal | null): DishCandidate[] {
   const byKey = new Map<string, DishCandidate>();
   for (const dish of dishes) {
-    if (SKIP_STATIONS.has(dish.station) || isComposite(dish.station, meal) || isCondiment(dish.name)) continue;
+    if ((meal !== null && (SKIP_STATIONS.has(dish.station) || isComposite(dish.station, meal))) || isCondiment(dish.name)) continue;
     const key = normalizeName(dish.name);
     const found = byKey.get(key);
     if (found) {
@@ -58,7 +58,7 @@ export function dishCandidates(dishes: MenuDish[], meal: Meal): DishCandidate[] 
 }
 
 /** One candidate per build-your-own station on the tab, in menu order. */
-export function stationCandidates(dishes: MenuDish[], meal: Meal): StationCandidate[] {
+export function stationCandidates(dishes: Pick<MenuDish, "id" | "station">[], meal: Meal): StationCandidate[] {
   const byStation = new Map<string, StationCandidate>();
   for (const dish of dishes) {
     if (!isComposite(dish.station, meal)) continue;
@@ -111,19 +111,19 @@ export const DEFAULT_GROUP_COS = 0.9;
  * since the last job run) and stations without prompt vectors are left out.
  */
 export function buildCandidates(
-  dishes: MenuDish[],
-  meal: Meal,
+  dishes: Pick<MenuDish, "id" | "name" | "station" | "isMain">[],
+  meal: Meal | null,
   embeddings: ReadonlyMap<number, Float32Array>,
   stations: Readonly<Record<string, Float32Array>>,
   { groupCos }: BuildOptions = { groupCos: DEFAULT_GROUP_COS },
 ): Group[] {
   const dishMembers: Member[] = [];
-  for (const candidate of dishCandidates(dishes, meal)) {
+  for (const candidate of dishCandidates(meal === null ? dishes.filter(({ id }) => embeddings.has(id)) : dishes, meal)) {
     const id = candidate.ids.find((i) => embeddings.has(i));
-    if (id !== undefined) dishMembers.push({ ...candidate, vector: embeddings.get(id)! });
+    if (id !== undefined) dishMembers.push({ ...candidate, ...(meal === null ? { ids: [id] } : {}), vector: embeddings.get(id)! });
   }
   const stationGroups: Group[] = [];
-  for (const candidate of stationCandidates(dishes, meal)) {
+  for (const candidate of meal === null ? [] : stationCandidates(dishes, meal)) {
     const vector = stations[candidate.station];
     if (vector) stationGroups.push([{ ...candidate, vector }]);
   }

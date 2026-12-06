@@ -11,6 +11,7 @@ export type SnapshotTab = {
   dishes: FullDish[];
   staples: number[];
   ambiguousFoodIds: number[];
+  ambiguityScope?: "hall-date";
 };
 
 type Observation = { foodId: number; name: string };
@@ -79,7 +80,7 @@ export function isSnapshotTabs(value: unknown, menus: readonly HallMenu[]): valu
   return Array.isArray(value) && value.length === menus.length && value.every((tab, i) =>
     object(tab) && tab.menuTypeSlug === menus[i].menuTypeSlug && tab.meal === menus[i].meal &&
     typeof tab.label === "string" && Array.isArray(tab.dishes) && Array.isArray(tab.staples) &&
-    Array.isArray(tab.ambiguousFoodIds),
+    Array.isArray(tab.ambiguousFoodIds) && (tab.ambiguityScope === undefined || tab.ambiguityScope === "hall-date"),
   );
 }
 

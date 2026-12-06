@@ -72,18 +72,26 @@ export function createScanner(onProgress: (loaded: number, total: number) => voi
 }
 
 /** Stored embeddings for these food ids, as unit vectors. Missing ids are left out. */
-export async function fetchEmbeddings(expected: ReadonlyMap<number, string>, signal?: AbortSignal) {
+export async function fetchEmbeddings(expected: ReadonlyMap<number, string>, signal?: AbortSignal, batchSize = expected.size) {
   if (!expected.size) return new Map<number, Float32Array>();
-  const query = createClient()
-    .from("dish_embeddings")
-    .select("nutrislice_food_id, name, embedding, scale")
-    .in("nutrislice_food_id", [...expected.keys()])
-    .eq("model", MODEL)
-    .eq("prompt_version", PROMPT_VERSION);
-  const { data, error } = await (signal ? query.abortSignal(signal) : query);
-  if (error) throw new Error(error.message);
-  return new Map(data.flatMap((row) => expected.get(row.nutrislice_food_id) === row.name
-    ? [[row.nutrislice_food_id, decodeEmbedding(row.embedding, row.scale)] as const] : []));
+  const client = createClient();
+  const ids = [...expected.keys()];
+  const vectors = new Map<number, Float32Array>();
+  for (let offset = 0; offset < ids.length; offset += batchSize) {
+    const query = client.from("dish_embeddings")
+      .select("nutrislice_food_id, name, embedding, scale")
+      .in("nutrislice_food_id", ids.slice(offset, offset + batchSize))
+      .eq("model", MODEL)
+      .eq("prompt_version", PROMPT_VERSION);
+    const { data, error } = await (signal ? query.abortSignal(signal) : query);
+    if (error) throw new Error(error.message);
+    for (const row of data) {
+      if (expected.get(row.nutrislice_food_id) === row.name) {
+        vectors.set(row.nutrislice_food_id, decodeEmbedding(row.embedding, row.scale));
+      }
+    }
+  }
+  return vectors;
 }
 
 const MODEL_FILE = VISION_DTYPE === "q4" ? "vision_model_q4.onnx" : "vision_model_quantized.onnx";
@@ -114,13 +122,15 @@ export type StationResults = { status: StationStatus; items: Record<string, Chip
 /** Exposed results get exactly one snapshot, even when station work is cancelled. */
 export function recordScan(
   id: string,
-  menu: { hallSlug: string; meal: Meal; date: string; menuTypeSlug: string },
+  menu: { hallSlug: string; meal: Meal | null; date: string; menuTypeSlug: string },
   chips: Chip[],
   crops: Float32Array[],
   consent: Promise<string | null>,
 ) {
   const supabase = createClient();
   let saved: Promise<boolean> | undefined;
+  let complete!: (ok: boolean) => void;
+  const completion = new Promise<boolean>((resolve) => { complete = resolve; });
   let sequence = 0;
   const pending: (() => void)[] = [];
   function item(chip: Chip, station = chip.station) {
@@ -128,6 +138,7 @@ export function recordScan(
   }
 
   return {
+    completion,
     event(action: "open" | "add" | "remove", chip: Chip, station?: string) {
       if (sequence >= 1000) return;
       const eventId = ++sequence;
@@ -164,6 +175,7 @@ export function recordScan(
         console.warn("[plate-scan] couldn't log scan:", error.message);
         return false;
       }).catch(() => false);
+      void saved.then(complete);
       pending.splice(0).forEach((send) => send());
       void Promise.all([saved, consent]).then(async ([ok, token]) => {
         if (!ok || !token || crops.length === 0) return;

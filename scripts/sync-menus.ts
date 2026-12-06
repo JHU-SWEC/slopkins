@@ -3,8 +3,10 @@ import { setTimeout as delay } from "node:timers/promises";
 import { addDays, menuSnapshotDays, todayISO, weekStart } from "@/lib/dates";
 import { halls, type Hall } from "@/lib/halls";
 import { weekUrl } from "@/lib/menu-parse";
-import { makeSnapshotTab, MENU_PAYLOAD_VERSION, readMenuWeek } from "@/lib/menu-snapshot";
+import { ambiguousIds, makeSnapshotTab, MENU_PAYLOAD_VERSION, readMenuWeek } from "@/lib/menu-snapshot";
+import { fetchSquareCatalog } from "@/lib/square-catalog";
 import { MODEL } from "@/features/plate-scan/model";
+import { dishCandidates, unambiguousDishes } from "@/features/plate-scan/candidates";
 import { PROMPT_VERSION } from "@/features/plate-scan/prompts";
 import { snapshotClient } from "./plate-scan/snapshot-client";
 import { dishVectorKey } from "./plate-scan/vector-key";
@@ -13,7 +15,7 @@ async function main() {
   const client = snapshotClient();
   const today = todayISO();
   const weeks = [...new Set(menuSnapshotDays(today).map(weekStart))];
-  // Only Nutrislice halls have dated menus to snapshot; the cafe is read live.
+  // Nutrislice has dated snapshots. BLC has a separate current catalog.
   const groups = halls.filter((hall) => hall.source === "nutrislice").flatMap((hall) => weeks.map((sunday) => ({ hall, sunday })));
   const notes: string[] = [];
   let requests = 0;
@@ -39,12 +41,17 @@ async function main() {
     const tabs = results.flatMap((result) => result.status === "fulfilled" ? [result.value] : []);
     const days = Array.from({ length: 7 }, (_, offset) => {
       const date = addDays(sunday, offset);
+      const observations = tabs.flatMap(({ week }) => week.observations[date]);
+      const conflicts = hall.slug === "levering" ? ambiguousIds(observations) : null;
       return {
         service_date: date,
-        tabs: tabs.map(({ menu, week }) => makeSnapshotTab(menu, week, date)),
-        observations: tabs.flatMap(({ menu, week }) => menu.meal ? week.observations[date].map(({ foodId, name }) => ({
+        tabs: tabs.map(({ menu, week }) => ({
+          ...makeSnapshotTab(menu, week, date),
+          ...(conflicts ? { ambiguousFoodIds: conflicts, ambiguityScope: "hall-date" } : {}),
+        })),
+        observations: observations.map(({ foodId, name }) => ({
           food_id: foodId, name, model: MODEL, prompt_version: PROMPT_VERSION, vector_key: dishVectorKey(name),
-        })) : []),
+        })),
       };
     });
     const args = {
@@ -61,8 +68,37 @@ async function main() {
     });
     publicationQueue = publication.catch(() => {});
     await publication;
+    const rows = days.flatMap((day) => day.tabs);
+    const eligible = new Set(rows.flatMap((tab) =>
+      dishCandidates(unambiguousDishes(tab.dishes, tab.ambiguousFoodIds), tab.meal).flatMap((dish) => dish.ids)));
+    const conflicts = new Set(rows.flatMap((tab) => tab.ambiguousFoodIds));
+    console.log(`${hall.slug} ${sunday}: ${days.reduce((total, day) => total + day.observations.length, 0)} observed rows, ${eligible.size} eligible IDs, ${conflicts.size} menu-conflicting IDs`);
   }
 
+  async function publishBLC() {
+    try {
+      const { dishes, fetchedAt } = await fetchSquareCatalog();
+      const items = [...dishes].flatMap(([tab, rows]) => rows.map(({ id, name, station }) => ({
+        tab, station, name, food_id: id, model: MODEL, prompt_version: PROMPT_VERSION, vector_key: dishVectorKey(name),
+      })));
+      const blocked = ambiguousIds(items.map(({ food_id, name }) => ({ foodId: food_id, name })));
+      const eligible = new Set([...dishes.values()].flatMap((rows) =>
+        dishCandidates(unambiguousDishes(rows, blocked), null).flatMap((dish) => dish.ids)));
+      const publication = publicationQueue.then(async () => {
+        const { data, error } = await client.rpc("publish_fixed_menu", { p_hall: "blc", p_fetched_at: fetchedAt, p_items: items });
+        if (error) throw new Error(error.message);
+        console.log(`BLC ${data ? "published" : "superseded"}: ${items.length} catalog rows, ${eligible.size} eligible IDs, ${blocked.length} conflicting IDs`);
+      });
+      publicationQueue = publication.catch(() => {});
+      await publication;
+    } catch (error) {
+      const message = `Retained previous BLC catalog: ${error instanceof Error ? error.message : String(error)}`;
+      notes.push(message);
+      console.error(message);
+    }
+  }
+
+  const blc = publishBLC();
   await Promise.all(Array.from({ length: 2 }, async () => {
     for (let group = groups.shift(); group; group = groups.shift()) {
       const label = `${group.hall.slug} week of ${group.sunday}`;
@@ -77,6 +113,7 @@ async function main() {
     }
   }));
 
+  await blc;
   const { error } = await client.rpc("reconcile_menu_snapshots");
   if (error) notes.push(`Snapshot reconciliation failed: ${error.message}`);
   const metrics = `Fetched ${requests} menu-weeks and ${bytes.toLocaleString("en-US")} upstream bytes.`;

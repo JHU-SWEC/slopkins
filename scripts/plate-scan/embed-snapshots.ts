@@ -15,13 +15,16 @@ export async function embedSnapshots() {
   const targets: { food_id: number; name: string; vector_key: string }[] = [];
   const pageSize = 500;
   // Read all pages before updating anything. The RPC returns pending targets only.
-  for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await client.rpc("menu_embedding_targets", {
+  let after: number | undefined;
+  for (;;) {
+    const { data, error } = await client.rpc("menu_embedding_targets_page", {
       p_model: MODEL, p_prompt_version: PROMPT_VERSION,
-    }).range(offset, offset + pageSize - 1);
+      p_after: after, p_limit: pageSize,
+    });
     if (error) throw new Error(error.message);
     targets.push(...data);
     if (data.length < pageSize) break;
+    after = data[data.length - 1].food_id;
   }
   const valid = targets.filter((row) => row.vector_key === dishVectorKey(row.name));
   if (valid.length !== targets.length) console.warn("Some target keys no longer match this encoder configuration");

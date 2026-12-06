@@ -22,7 +22,7 @@ import { readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 import type { MenuDish } from "@/lib/menu-parse";
-import { buildCandidates, dishCandidates, type Group } from "@/features/plate-scan/candidates";
+import { buildCandidates, dishCandidates, unambiguousDishes, type Group } from "@/features/plate-scan/candidates";
 import { decodeEmbedding } from "@/features/plate-scan/codec";
 import { GRID_LAYOUT, OVERVIEW_CROPS, PAD_RGB, gridCrops, overviewCrops, LONG_SIDE } from "@/features/plate-scan/crops";
 import { MODEL, VISION_DTYPE, type VisionDtype } from "@/features/plate-scan/model";
@@ -31,7 +31,8 @@ import { PROMPT_VERSION } from "@/features/plate-scan/prompts";
 import { suggest, toChip, type Chip } from "@/features/plate-scan/score";
 import { SLIC_LAYOUT, slicCrops, slicSampleSize } from "@/features/plate-scan/slic";
 import { imageEncoder } from "./plate-scan/clip";
-import { findMenu } from "./plate-scan/menus";
+import { findMenu, isCaptureId, matchesScanCapture, type CaptureDish, type ScanCapture } from "./plate-scan/menus";
+import { dishVectorKey } from "./plate-scan/vector-key";
 
 const dataFlag = process.argv.indexOf("--data");
 const DATA = dataFlag >= 0 ? process.argv[dataFlag + 1] : "scripts/plate-scan-data";
@@ -40,17 +41,21 @@ const PASS = { recall: 0.6, gain: 0.2, minPhotos: 25 };
 const USE_SLIC = !process.argv.includes("--no-slic");
 const USE_GRID = !process.argv.includes("--slic-only");
 const MEASURE_TIME = process.argv.includes("--timing");
+const DIAGNOSTIC = process.argv.includes("--all-local-vectors");
 const BASE_LAYOUT = USE_GRID ? GRID_LAYOUT : "full-center-60";
 const LAYOUT = USE_SLIC ? `${BASE_LAYOUT}-${SLIC_LAYOUT}` : BASE_LAYOUT;
 
-type Label = { hall: string; meal?: string; menuTypeSlug?: string; date: string; items: (number | string)[] };
+type LegacyLabel = { hall: string; meal?: string; menuTypeSlug?: string; date: string; items: (number | string)[] };
+type CaptureLabel = { captureId: string; items: { id: number; tab: string; name: string; station: string }[] };
+type Label = LegacyLabel | CaptureLabel;
 type Config = { dtype: VisionDtype; priorMain: number; groupCos: number };
 type Unit = { key: string; kind: "dish" | "station"; id?: number; station?: string };
 type Photo = {
   file: string;
   hall: string;
-  meal: Meal;
-  dishes: MenuDish[];
+  meal: Meal | null;
+  dishes: CaptureDish[];
+  capture?: ScanCapture;
   units: Unit[];
   decision: boolean; // has a label among the dish candidates
   stationOnly: boolean; // the tab has no dish candidates
@@ -60,7 +65,8 @@ async function main() {
   if (!USE_SLIC && !USE_GRID) fail("Choose either --no-slic or --slic-only.");
   const grid = process.argv.includes("--grid");
   const labels = await readJson<Record<string, Label>>(path.join(DATA, "labels.json"), "labels.json");
-  const embed = await readJson<{ model: string; promptVersion: number; items: Record<string, { embedding: string; scale: number }> }>(
+  const embed = await readJson<{ model: string; promptVersion: number; items: Record<string, { embedding: string; scale: number }>;
+    contentVectors?: Record<string, { embedding: string; scale: number }> }>(
     path.join(DATA, "embed", "embeddings.json"),
     "embed/ (run embed-dishes.ts --out first)",
   );
@@ -79,7 +85,14 @@ async function main() {
   );
 
   const photos: Photo[] = [];
-  for (const [file, label] of Object.entries(labels)) photos.push(await toPhoto(file, label));
+  for (const [file, label] of Object.entries(labels)) {
+    if ("captureId" in label) {
+      const captured = await toCapturedPhoto(file, label);
+      if (captured) photos.push(captured);
+    } else {
+      photos.push(await toPhoto(file, label));
+    }
+  }
   const excluded = photos.filter((p) => p.stationOnly || p.units.length === 0);
   const counted = photos.filter((p) => !excluded.includes(p));
   console.log(
@@ -100,14 +113,19 @@ async function main() {
   for (const config of configs) {
     const crops = await photoVectors(counted, config.dtype);
     const rows = counted.map((photo) => {
-      const groups = buildCandidates(photo.dishes, photo.meal, embeddings, stations, config);
+      const available = photo.capture ? captureVectors(photo.capture, photo.dishes, embed.contentVectors ?? {}) : embeddings;
+      const groups = buildCandidates(photo.dishes, photo.meal, available, stations, config);
       const scanner = recall(photo.units, suggest(groups, crops.get(photo.file)!, config));
-      const base = recall(photo.units, baseline(groups, photo.dishes));
+      const base = recall(photo.units, photo.capture ? captureBaseline(photo.dishes) : baseline(groups, photo.dishes));
       return { photo, scanner, base };
     });
     const isPrimary = config === PRIMARY;
-    if (isPrimary) printPrimary(rows);
-    results.push(summaryLine(config, rows));
+    const legacyRows = rows.filter(({ photo }) => !photo.capture);
+    if (isPrimary) {
+      if (legacyRows.length) printPrimary(legacyRows);
+      printCaptured(rows.filter(({ photo }) => photo.capture));
+    }
+    if (legacyRows.length) results.push(summaryLine(config, legacyRows));
   }
   if (grid) {
     console.log("\nExploratory grid (decision photos; never decides pass/fail):");
@@ -118,7 +136,7 @@ async function main() {
 
 // ---------- labels and units ----------
 
-async function toPhoto(file: string, label: Label): Promise<Photo> {
+async function toPhoto(file: string, label: LegacyLabel): Promise<Photo> {
   const menu = findMenu(label.hall, label.menuTypeSlug ?? label.meal ?? "");
   if (!menu) fail(`${file}: unknown hall/meal ${label.hall} ${label.menuTypeSlug ?? label.meal}`);
   const menuFile = path.join(DATA, "embed", "menus", menu.hall, menu.menuTypeSlug, `${label.date}.json`);
@@ -160,6 +178,76 @@ async function toPhoto(file: string, label: Label): Promise<Photo> {
   };
 }
 
+async function toCapturedPhoto(file: string, label: CaptureLabel): Promise<Photo | null> {
+  if (!isCaptureId(label.captureId)) fail(`${file}: invalid capture ID`);
+  const captureFile = path.join(DATA, "captures", `${label.captureId}.json`);
+  const capture = await readJson<ScanCapture>(captureFile, `missing scanner capture ${label.captureId}`);
+  if (!matchesScanCapture(capture, label.captureId) || capture.model !== MODEL || capture.promptVersion !== PROMPT_VERSION) {
+    fail(`${file}: incompatible scanner capture`);
+  }
+  if (label.items.some((item) => typeof item.tab === "string" && item.tab !== capture.menuTypeSlug)) {
+    console.warn(`${file}: excluded mixed-tab plate`);
+    return null;
+  }
+  const conflicts = new Set(capture.ambiguousFoodIds);
+  if (label.items.some((item) => item.tab !== capture.menuTypeSlug || conflicts.has(item.id) ||
+        !capture.dishes.some((row) => row.id === item.id && row.name === item.name && row.station === item.station))) {
+    console.warn(`${file}: excluded missing or ambiguous label`);
+    return null;
+  }
+  if (capture.availability === null) {
+    console.warn(`${file}: no successful signed-in lookup`);
+    if (!DIAGNOSTIC) return null;
+  }
+  if (!existsSync(path.join(DATA, "photos", file))) fail(`${file}: not in ${DATA}/photos`);
+  const dishes = unambiguousDishes(capture.dishes, capture.ambiguousFoodIds);
+  const eligible = new Set(dishCandidates(dishes, null).flatMap(({ ids }) => ids));
+  const ids = [...new Set(label.items.map((item) => item.id))];
+  return {
+    file, hall: capture.hall, meal: null, capture, dishes, stationOnly: false, decision: ids.some((id) => eligible.has(id)),
+    units: ids.map((id) => ({ key: `dish:${id}`, kind: "dish", id })),
+  };
+}
+
+function captureVectors(capture: ScanCapture, dishes: CaptureDish[], vectors: Record<string, { embedding: string; scale: number }>) {
+  const available = new Map(capture.availability ?? []);
+  const expected = new Set(dishCandidates(dishes, null).flatMap(({ ids }) => ids));
+  const result = new Map<number, Float32Array>();
+  for (const { id, name } of dishes) {
+    if (!expected.has(id) || (!DIAGNOSTIC && available.get(id) !== name) || result.has(id)) continue;
+    const vector = vectors[dishVectorKey(name)];
+    if (!vector) fail(`Missing captured text vector for ${capture.id}. Rerun the embedding export.`);
+    result.set(id, decodeEmbedding(vector.embedding, vector.scale));
+  }
+  return result;
+}
+
+function captureBaseline(dishes: CaptureDish[]): Chip[] {
+  const candidates = dishCandidates(dishes, null);
+  return [...candidates.filter((item) => item.isMain), ...candidates.filter((item) => !item.isMain)]
+    .slice(0, 8).map(({ ids, label }) => ({ kind: "dish", ids: ids.slice(0, 1), label, alternates: [] }));
+}
+
+function printCaptured(rows: Row[]) {
+  const byTab = new Map<string, Row[]>();
+  for (const row of rows) {
+    const scope = `${row.photo.hall}/${row.photo.capture!.menuTypeSlug}`;
+    const group = byTab.get(scope);
+    if (group) group.push(row);
+    else byTab.set(scope, [row]);
+  }
+  for (const [scope, group] of byTab) {
+    const decision = stats(group.filter(({ photo }) => photo.decision));
+    const all = stats(group);
+    const captures = group.map(({ photo }) => photo);
+    const available = captures.reduce((total, photo) => total + (photo.capture!.availability?.length ?? 0), 0);
+    const expected = captures.reduce((total, photo) => total + new Set(dishCandidates(photo.dishes, null).flatMap(({ ids }) => ids)).size, 0);
+    const passes = decision.n >= 20 && decision.scanner >= PASS.recall && decision.gain >= PASS.gain;
+    const rollout = DIAGNOSTIC || !USE_GRID || !USE_SLIC ? "diagnostic only" : passes ? "PASS" : "HOLD";
+    console.log(`${scope} ${rollout}: ${decision.n} decision photos, recall ${pct(decision.scanner)}, baseline ${pct(decision.base)}, gain ${pct(decision.gain)}; all ${all.n} photos recall ${pct(all.scanner)}, signed-in vectors ${available}/${expected}`);
+  }
+}
+
 function recall(units: Unit[], chips: Chip[]) {
   const found = units.filter((u) =>
     u.kind === "station"
@@ -174,7 +262,7 @@ function recall(units: Unit[], chips: Chip[]) {
 // What the menu page shows without a photo (and without community scores, as
 // before launch): station chips, then dish groups with a main, each shown as
 // its first member in menu order, in menu order.
-function baseline(groups: Group[], dishes: MenuDish[]): Chip[] {
+function baseline(groups: Group[], dishes: CaptureDish[]): Chip[] {
   const order = new Map<string, number>();
   dishes.forEach((d, i) => {
     const key = normalizeName(d.name);

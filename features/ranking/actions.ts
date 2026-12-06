@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { canLogOn, pickMenuDate, todayISO } from "@/lib/dates";
 import { getHall } from "@/lib/halls";
-import { getMenus, type FullDish } from "@/lib/menus";
+import { getFreshLeveringMenus, getMenus, type FullDish, type MenuTab } from "@/lib/menus";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { normalizeName } from "@/features/plate-scan/names";
@@ -61,7 +61,8 @@ async function recordDishes(
   date: string,
   foodIds: number[],
   sources?: MealDishSources,
-): Promise<{ dishIds: Map<number, number>; hallId: number; exactMenu: FullDish[]; verifiedSources: MealDishSources } | { error: string }> {
+): Promise<{ dishIds: Map<number, number>; hallId: number; exactMenu: FullDish[]; verifiedSources: MealDishSources;
+  tabs: MenuTab<FullDish>[]; exactSources: Set<number> } | { error: string }> {
   let tabs;
   try {
     tabs = await getMenus(hall, date);
@@ -76,9 +77,15 @@ async function recordDishes(
     ...tabs.filter((tab) => tab.menuTypeSlug !== menuTypeSlug),
   ];
   const picked: { menuTypeSlug: string; dish: FullDish }[] = [];
+  const exactSources = new Set<number>();
   for (const foodId of foodIds) {
-    const tab = ordered.find((t) => t.dishes.some((dish) => dish.id === foodId));
-    const dish = tab?.dishes.find((d) => d.id === foodId);
+    const source = sources?.[foodId];
+    const requestedTab = source && (hall.slug === "blc" || hall.slug === "levering")
+      ? ordered.find((t) => t.menuTypeSlug === source.tab) : undefined;
+    const exact = requestedTab?.dishes.find((row) => row.id === foodId && row.name === source?.name && row.station === source?.station);
+    if (exact) exactSources.add(foodId);
+    const tab = exact ? requestedTab : ordered.find((t) => t.dishes.some((dish) => dish.id === foodId));
+    const dish = exact ?? tab?.dishes.find((d) => d.id === foodId);
     if (!tab || !dish) return { error: "Some of those dishes aren't on the menu anymore." };
     picked.push({ menuTypeSlug: tab.menuTypeSlug, dish });
   }
@@ -163,7 +170,8 @@ async function recordDishes(
     if (served.error) console.warn("[ranking] saving menu items failed", served.error);
   });
 
-  return { dishIds, hallId, verifiedSources, exactMenu: tabs.find((tab) => tab.menuTypeSlug === menuTypeSlug)?.dishes ?? [] };
+  return { dishIds, hallId, verifiedSources, tabs, exactSources,
+    exactMenu: tabs.find((tab) => tab.menuTypeSlug === menuTypeSlug)?.dishes ?? [] };
 }
 
 /**
@@ -272,7 +280,30 @@ export async function logAndRankMealAction(input: {
   }
 
   const scan = input.scan;
-  if (scan?.date === date && current.meal && /^[0-9a-f-]{36}$/i.test(scan.id)) {
+  if (scan?.date === date && scan.scope?.hall === hall.slug &&
+      (hall.slug === "blc" || hall.slug === "levering") && UUID.test(scan.id)) {
+    const scope = scan.scope;
+    after(async () => {
+      const loaded = hall.slug === "levering" ? await getFreshLeveringMenus(hall, date, recorded.tabs) : recorded.tabs;
+      const tab = loaded?.find((menu) => menu.menuTypeSlug === scope.tab);
+      const skip = (outcome: string) => console.info("[plate-scan] attribution", { hall: hall.slug, tab: tab?.menuTypeSlug, outcome });
+      if (!tab) return skip("unverified_menu");
+      const conflicts = new Set(tab.ambiguousFoodIds);
+      const items = Object.fromEntries(foodIds.flatMap((id) => {
+        const seen = scope.items?.[id];
+        const source = input.dishSources?.[id];
+        const verified = seen && source?.tab === scope.tab && source.name === seen.name && source.station === seen.station &&
+          recorded.exactSources.has(id) && !conflicts.has(id) &&
+          tab.dishes.find((dish) => dish.id === id && dish.name === seen.name && dish.station === seen.station);
+        return verified ? [[id, { exactName: verified.name, name: normalizeName(verified.name), station: verified.station }]] : [];
+      }));
+      if (Object.keys(items).length !== foodIds.length) return skip("items_mismatch");
+      const { data, error } = await createAdminClient().rpc("link_plate_scan_meal_v2", {
+        p_scan: scan.id, p_meal_id: mealId, p_user: user.id, p_menu: tab.menuTypeSlug, p_date: date, p_items: items,
+      });
+      skip(error ? "write_failed" : data);
+    });
+  } else if (scan?.date === date && current.meal && /^[0-9a-f-]{36}$/i.test(scan.id)) {
     const verifiedItems = Object.fromEntries(foodIds.flatMap((id) => {
       const sameFood = recorded.exactMenu.filter((dish) => dish.id === id);
       const selected = sameFood.find((dish) => dish.station === scan.stations?.[id]);

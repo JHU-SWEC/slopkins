@@ -8,7 +8,7 @@
 //     report.txt there, for the offline test (scripts/eval-plate-scan.ts).
 //   npx tsx scripts/embed-dishes.ts --stations
 //     Rewrites features/plate-scan/stations.json (build-your-own station prompts).
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { encodeEmbedding } from "@/features/plate-scan/codec";
 import { MODEL, TEXT_DTYPE, TEXT_VECTOR_CODEC } from "@/features/plate-scan/model";
@@ -16,7 +16,8 @@ import { isComposite, isCondiment, SKIP_STATIONS } from "@/features/plate-scan/n
 import { dishPrompts, PROMPT_VERSION, STATION_PROMPTS } from "@/features/plate-scan/prompts";
 import { average, textEncoder } from "./plate-scan/clip";
 import { embedSnapshots } from "./plate-scan/embed-snapshots";
-import { fetchAllMenus } from "./plate-scan/menus";
+import { fetchAllMenus, isCaptureId, matchesScanCapture, type ScanCapture } from "./plate-scan/menus";
+import { dishVectorKey } from "./plate-scan/vector-key";
 
 async function main() {
   const args = process.argv.slice(2);
@@ -26,6 +27,20 @@ async function main() {
   if (outIndex >= 0 && !outDir) throw new Error("--out requires a directory");
   if (!outDir) return embedSnapshots();
   const days = await fetchAllMenus();
+  const capturesPath = path.resolve(outDir, "..", "captures");
+  const files = await readdir(capturesPath).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  });
+  const captureNames = new Map<string, string>();
+  for (const file of files.filter((name) => name.endsWith(".json"))) {
+    const id = path.basename(file, ".json");
+    const capture = JSON.parse(await readFile(path.join(capturesPath, file), "utf8")) as ScanCapture;
+    if (!isCaptureId(id) || !matchesScanCapture(capture, id) || capture.model !== MODEL || capture.promptVersion !== PROMPT_VERSION) {
+      throw new Error(`Invalid or incompatible scanner capture ${file}`);
+    }
+    for (const dish of capture.dishes) captureNames.set(dishVectorKey(dish.name), dish.name);
+  }
   const names = new Map<number, string>();
   for (const day of days) for (const dish of day.dishes) names.set(dish.id, dish.name);
   console.log(`${days.length} menu-days, ${names.size} dishes`);
@@ -42,11 +57,24 @@ async function main() {
     items[id] = { name: names.get(id)!, ...encodeEmbedding(vector) };
   });
   const report = buildReport(days);
+  const contentVectors: Record<string, ReturnType<typeof encodeEmbedding>> = {};
+  const keys = [...captureNames];
+  for (let start = 0; start < keys.length; start += 64) {
+    const batch = keys.slice(start, start + 64);
+    const promptsByKey = batch.map(([, name]) => dishPrompts(name));
+    const encoded = await encode(promptsByKey.flat());
+    let offset = 0;
+    batch.forEach(([key], index) => {
+      const end = offset + promptsByKey[index].length;
+      contentVectors[key] = encodeEmbedding(average(encoded.slice(offset, end)));
+      offset = end;
+    });
+  }
 
   await mkdir(outDir, { recursive: true });
   await writeFile(
     path.join(outDir, "embeddings.json"),
-    JSON.stringify({ model: MODEL, promptVersion: PROMPT_VERSION, items }),
+    JSON.stringify({ model: MODEL, promptVersion: PROMPT_VERSION, items, contentVectors }),
   );
 
   for (const day of days) {
