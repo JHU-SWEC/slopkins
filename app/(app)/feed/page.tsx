@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { PagedPosts } from "@/features/feed/paged-posts";
 import { getPostPage } from "@/features/feed/pages";
 import { Logo } from "../logo";
+import { BadgeProgress } from "@/features/badges/badge-progress";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { EmptyState, PAGE_TITLE } from "@/lib/ui";
 
@@ -45,19 +46,31 @@ async function Feed() {
   }
 
   const page = await getPostPage(supabase, user.id, null);
+  // Loads on its own so the posts never wait on it.
+  const badges = (
+    <Suspense fallback={null}>
+      <BadgeProgress userId={user.id} />
+    </Suspense>
+  );
   if (page.items.length === 0) {
     return (
-      <EmptyState className="mt-6" action={{ label: "Find people to follow", href: "/explore" }}>
-        Your feed is empty. Follow friends to see what they&apos;re eating, or tap Log to post your own
-        meal.
-      </EmptyState>
+      <>
+        {badges}
+        <EmptyState className="mt-6" action={{ label: "Find people to follow", href: "/explore" }}>
+          Your feed is empty. Follow friends to see what they&apos;re eating, or tap Log to post your own
+          meal.
+        </EmptyState>
+      </>
     );
   }
 
   return (
-    <section className="mt-4 md:mt-6" aria-label="Posts">
-      <PagedPosts key={user.id} initial={page} endpoint="/feed/more" signedIn viewerId={user.id} automatic />
-    </section>
+    <>
+      {badges}
+      <section className="mt-4 md:mt-6" aria-label="Posts">
+        <PagedPosts key={user.id} initial={page} endpoint="/feed/more" signedIn viewerId={user.id} automatic />
+      </section>
+    </>
   );
 }
 
