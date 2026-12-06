@@ -25,7 +25,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Publish Nutrislice snapshots and the BLC catalog
+      - name: Publish Nutrislice snapshots and fixed menus
         run: npx tsx scripts/sync-menus.ts
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}

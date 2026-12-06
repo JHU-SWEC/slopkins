@@ -10,6 +10,7 @@ import { getFreshLeveringMenus, getMenus, type FullDish, type MenuTab } from "@/
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { normalizeName } from "@/features/plate-scan/names";
+import { isExtendedScanHall } from "@/features/plate-scan/flag";
 import type { MealDishSources, MealScanAttribution } from "./draft";
 import { SENTIMENT_ORDER } from "./insertion";
 import { MEAL_PHOTO_PATH } from "./photo";
@@ -80,7 +81,7 @@ async function recordDishes(
   const exactSources = new Set<number>();
   for (const foodId of foodIds) {
     const source = sources?.[foodId];
-    const requestedTab = source && (hall.slug === "blc" || hall.slug === "levering")
+    const requestedTab = source && isExtendedScanHall(hall.slug)
       ? ordered.find((t) => t.menuTypeSlug === source.tab) : undefined;
     const exact = requestedTab?.dishes.find((row) => row.id === foodId && row.name === source?.name && row.station === source?.station);
     if (exact) exactSources.add(foodId);
@@ -281,7 +282,7 @@ export async function logAndRankMealAction(input: {
 
   const scan = input.scan;
   if (scan?.date === date && scan.scope?.hall === hall.slug &&
-      (hall.slug === "blc" || hall.slug === "levering") && UUID.test(scan.id)) {
+      isExtendedScanHall(hall.slug) && UUID.test(scan.id)) {
     const scope = scan.scope;
     after(async () => {
       const loaded = hall.slug === "levering" ? await getFreshLeveringMenus(hall, date, recorded.tabs) : recorded.tabs;

@@ -5,11 +5,12 @@ import { halls } from "@/lib/halls";
 import { parseWeek, weekUrl, type FullDish } from "@/lib/menu-parse";
 import type { Meal } from "@/features/plate-scan/names";
 import type { MenuDish } from "@/lib/menu-parse";
+import { isExtendedScanHall } from "@/features/plate-scan/flag";
 
 export type CaptureDish = Pick<MenuDish, "id" | "name" | "station" | "isMain">;
 export type ScanCapture = {
   id: string;
-  hall: "blc" | "levering";
+  hall: "blc" | "levering" | "stuce";
   menuTypeSlug: string;
   date: string;
   fetchedAt?: number;
@@ -25,7 +26,7 @@ export function isCaptureId(id: string) {
 }
 
 export function matchesScanCapture(value: ScanCapture, id: string) {
-  return id === value.id && (value.hall === "blc" || value.hall === "levering") &&
+  return id === value.id && isExtendedScanHall(value.hall) &&
     halls.some((hall) => hall.slug === value.hall && hall.menus.some((tab) => tab.menuTypeSlug === value.menuTypeSlug)) &&
     typeof value.date === "string" && Array.isArray(value.dishes) && Array.isArray(value.ambiguousFoodIds) &&
     (value.availability === null || (Array.isArray(value.availability) &&

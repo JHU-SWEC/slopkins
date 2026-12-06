@@ -145,13 +145,15 @@ async function getSquareMenus(hall: Hall): Promise<MenuTab<FullDish>[]> {
 
 /** The student center's stalls: fixed menus kept in code, the same every day. */
 function getStuceMenus(hall: Hall): MenuTab<FullDish>[] {
-  return hall.menus.map((menu) => ({
+  const tabs = hall.menus.map((menu) => ({
     label: menu.label,
     meal: menu.meal,
     menuTypeSlug: menu.menuTypeSlug,
     dishes: stuceDishes(menu.menuTypeSlug),
     staples: [],
   }));
+  const conflicts = ambiguousIds(tabs.flatMap((tab) => tab.dishes.map(({ id, name }) => ({ foodId: id, name }))));
+  return tabs.map((tab) => ({ ...tab, ambiguousFoodIds: conflicts }));
 }
 
 async function getSquareDishes() {
