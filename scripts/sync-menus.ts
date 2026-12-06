@@ -6,6 +6,7 @@ import { weekUrl } from "@/lib/menu-parse";
 import { ambiguousIds, makeSnapshotTab, MENU_PAYLOAD_VERSION, readMenuWeek } from "@/lib/menu-snapshot";
 import { fetchSquareCatalog } from "@/lib/square-catalog";
 import { stuceDishes } from "@/lib/stuce-menu";
+import { UNSCANNED_STUCE_TABS } from "@/features/plate-scan/flag";
 import type { FullDish } from "@/lib/menu-parse";
 import { MODEL } from "@/features/plate-scan/model";
 import { dishCandidates, unambiguousDishes } from "@/features/plate-scan/candidates";
@@ -108,7 +109,8 @@ async function main() {
     publishFixedMenu("stuce", () => {
       const fetchedAt = new Date().toISOString();
       const hall = halls.find((entry) => entry.slug === "stuce")!;
-      const dishes = new Map(hall.menus.map(({ menuTypeSlug }) => [menuTypeSlug, stuceDishes(menuTypeSlug)]));
+      const dishes = new Map(hall.menus.filter(({ menuTypeSlug }) => !UNSCANNED_STUCE_TABS.has(menuTypeSlug))
+        .map(({ menuTypeSlug }) => [menuTypeSlug, stuceDishes(menuTypeSlug)]));
       if ([...dishes.values()].some((rows) => rows.length === 0)) throw new Error("A configured Student Center stall has no menu");
       return { dishes, fetchedAt };
     }),

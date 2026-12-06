@@ -6,8 +6,16 @@ export function isExtendedScanHall(hall: string): hall is "blc" | "levering" | "
   return hall === "blc" || hall === "levering" || hall === "stuce";
 }
 
+/**
+ * Student Center stalls the scanner leaves out: the database's scan tables only
+ * accept the stalls listed in migration 20261206032841_student_center_plate_scan.
+ * Adding one needs a new migration that extends those lists.
+ */
+export const UNSCANNED_STUCE_TABS = new Set(["bsc-bento-sushi"]);
+
 export function extendedScanTabEnabled(hall: string, tab: string) {
   if (!isExtendedScanHall(hall)) return false;
+  if (hall === "stuce" && UNSCANNED_STUCE_TABS.has(tab)) return false;
   if (hall === "blc" && tab === "blc-drinks" && process.env.PLATE_SCAN_BLC_DRINKS !== "1") return false;
   return (process.env.PLATE_SCAN_TABS ?? "").split(",").some((scope) => scope.trim() === `${hall}/${tab}`);
 }
