@@ -3,13 +3,13 @@
 // Mobile Ordering, which has no public API, so these menus are copied by hand
 // from its web version, https://weborder.transactcampus.com/87/<location id>
 // (JHU Homewood is campus 87). Stall menus are fixed, the same every day; when a
-// stall changes its menu, edit it here. Copied 2026-12-05.
+// stall changes its menu, edit it here. Copied 2026-12-05 (Bento Sushi 2026-12-06).
 //
 // Left out: combo meals (an entrée with a side and a drink, already listed on
 // their own), Connie's party packs, and add-on sauces.
 //
 // Still to copy when they're open (Transact won't show a closed stall's menu):
-// Koshary, Kitsch, Bento Sushi, Any Day Now. Add a tab for each in lib/halls.ts.
+// Koshary, Kitsch, Any Day Now. Add a tab for each in lib/halls.ts.
 import { createHash } from "node:crypto";
 import type { FullDish, Nutrition } from "@/lib/menu-parse";
 
@@ -247,6 +247,22 @@ export const STUCE_MENUS: Record<string, { transactId: number; sections: Section
           { name: "Mo's House Lemonade", price: "$5.00" },
           { name: "Canned Soda", price: "$3.50" },
           { name: "Canned Water", price: "$3.50" },
+        ],
+      },
+    ],
+  },
+
+  // Bowls you build on Transact (pick a protein, a base, toppings); one dish each.
+  "bsc-bento-sushi": {
+    transactId: 1932,
+    sections: [
+      {
+        station: "Bowls & Bento Boxes",
+        main: true,
+        items: [
+          { name: "Bento Box", price: "$15.00", about: "California rolls, gyoza, sunomono salad and steamed rice with beef, chashu pork, chicken or inari tofu, garnished with green onions and sesame seeds." },
+          { name: "Poke Bowl", price: "$16.00", about: "Salmon, tuna, spicy California or tofu on sushi rice or lettuce, with your pick of avocado, sunomono salad, edamame, seaweed salad, spicy mayo, teriyaki, crispy onions and sesame seeds." },
+          { name: "Donburi Bowl", price: "$12.50", about: "Chicken, beef, chashu pork or inari tofu over steamed rice with napa cabbage, carrots and onions in a teriyaki glaze, garnished with green onions and sesame seeds." },
         ],
       },
     ],
