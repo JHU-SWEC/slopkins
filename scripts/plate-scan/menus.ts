@@ -4,6 +4,33 @@ import { addDays, todayISO, weekStart } from "@/lib/dates";
 import { halls } from "@/lib/halls";
 import { parseWeek, weekUrl, type FullDish } from "@/lib/menu-parse";
 import type { Meal } from "@/features/plate-scan/names";
+import type { MenuDish } from "@/lib/menu-parse";
+
+export type CaptureDish = Pick<MenuDish, "id" | "name" | "station" | "isMain">;
+export type ScanCapture = {
+  id: string;
+  hall: "blc" | "levering";
+  menuTypeSlug: string;
+  date: string;
+  fetchedAt?: number;
+  model: string;
+  promptVersion: number;
+  dishes: CaptureDish[];
+  ambiguousFoodIds: number[];
+  availability: [number, string][] | null;
+};
+
+export function isCaptureId(id: string) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+}
+
+export function matchesScanCapture(value: ScanCapture, id: string) {
+  return id === value.id && (value.hall === "blc" || value.hall === "levering") &&
+    halls.some((hall) => hall.slug === value.hall && hall.menus.some((tab) => tab.menuTypeSlug === value.menuTypeSlug)) &&
+    typeof value.date === "string" && Array.isArray(value.dishes) && Array.isArray(value.ambiguousFoodIds) &&
+    (value.availability === null || (Array.isArray(value.availability) &&
+      value.availability.every(([id, name]) => value.dishes.some((dish) => dish.id === id && dish.name === name))));
+}
 
 export type MenuDay = {
   hall: string; // hall slug

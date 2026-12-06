@@ -6,9 +6,14 @@ import { todayISO } from "@/lib/dates";
 import type { HallSlug } from "@/lib/halls";
 import type { MealType, MealWithDishes } from "./types";
 
-export type MealScanAttribution = { id: string; date: string; stations: Record<number, string> };
+export type MealScanAttribution = {
+  id: string;
+  date: string;
+  stations: Record<number, string>;
+  scope?: { hall: HallSlug; tab: string; items: Record<number, { name: string; station: string }> };
+};
 
-export type MealDishSource = { tab: string; station: string };
+export type MealDishSource = { tab: string; station: string; name?: string };
 export type MealDishSources = Record<number, MealDishSource | null>;
 
 export type MealDraft = {

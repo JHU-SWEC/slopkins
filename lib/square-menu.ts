@@ -5,6 +5,7 @@
 // The endpoint is the public storefront API the cafe's own site calls. It isn't
 // documented, so it may change: a failed fetch or parse only empties this hall.
 import { createHash } from "node:crypto";
+import { parseFragment, type DefaultTreeAdapterTypes } from "parse5";
 import type { FullDish, Nutrition } from "@/lib/menu-parse";
 
 const STORE = "https://cdn5.editmysite.com/app/store/api/v28/editor/users/131955431/sites/622901233451170084";
@@ -139,20 +140,28 @@ function priceOf(price: { low_formatted?: string | null; high_formatted?: string
   return { price: high && high !== low ? `${low}–${high}` : low };
 }
 
-/** Square descriptions are HTML: "<p>Egg &amp; Cheese</p>" -> "Egg & Cheese". */
+const HIDDEN_DESCRIPTION_TAGS = new Set(["script", "style", "template", "noscript"]);
+const DESCRIPTION_BREAKS = new Set(["br", "div", "li", "p"]);
+
+/** Extract text from Square's HTML for display as a React text node. */
 function plainText(html: string | null | undefined): string | null {
   if (!html) return null;
-  const text = html
-    .replace(/<br\s*\/?>|<\/p>/gi, " ")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&amp;/g, "&")
-    .replace(/\s+/g, " ")
-    .trim();
+  const nodes: (DefaultTreeAdapterTypes.ChildNode | "space")[] = parseFragment(html).childNodes.slice().reverse();
+  const parts: string[] = [];
+  while (nodes.length > 0) {
+    const node = nodes.pop()!;
+    if (node === "space") {
+      parts.push(" ");
+    } else if ("value" in node) {
+      parts.push(node.value);
+    } else if ("tagName" in node && !HIDDEN_DESCRIPTION_TAGS.has(node.tagName)) {
+      if (DESCRIPTION_BREAKS.has(node.tagName)) {
+        parts.push(" ");
+        nodes.push("space");
+      }
+      for (let i = node.childNodes.length - 1; i >= 0; i--) nodes.push(node.childNodes[i]);
+    }
+  }
+  const text = parts.join("").replace(/\s+/g, " ").trim();
   return text || null;
 }

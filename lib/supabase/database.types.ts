@@ -890,7 +890,7 @@ export type Database = {
           created_at: string
           dining_hall_slug: string
           id: number
-          meal: Database["public"]["Enums"]["meal_type"]
+          meal: Database["public"]["Enums"]["meal_type"] | null
           menu_type_slug: string | null
           model: string
           prompt_version: number
@@ -905,7 +905,7 @@ export type Database = {
           created_at?: string
           dining_hall_slug: string
           id?: never
-          meal: Database["public"]["Enums"]["meal_type"]
+          meal?: Database["public"]["Enums"]["meal_type"] | null
           menu_type_slug?: string | null
           model: string
           prompt_version: number
@@ -919,7 +919,7 @@ export type Database = {
           created_at?: string
           dining_hall_slug?: string
           id?: never
-          meal?: Database["public"]["Enums"]["meal_type"]
+          meal?: Database["public"]["Enums"]["meal_type"] | null
           menu_type_slug?: string | null
           model?: string
           prompt_version?: number
@@ -1280,6 +1280,17 @@ export type Database = {
         }
         Returns: undefined
       }
+      link_plate_scan_meal_v2: {
+        Args: {
+          p_date: string
+          p_items: Json
+          p_meal_id: number
+          p_menu: string
+          p_scan: string
+          p_user: string
+        }
+        Returns: string
+      }
       log_meal: {
         Args: {
           p_caption?: string
@@ -1310,6 +1321,14 @@ export type Database = {
           vector_key: string
         }[]
       }
+      menu_embedding_targets_page: {
+        Args: { p_after?: number; p_limit?: number; p_model: string; p_prompt_version: number }
+        Returns: {
+          food_id: number
+          name: string
+          vector_key: string
+        }[]
+      }
       profile_rank: {
         Args: { target: string }
         Returns: {
@@ -1317,6 +1336,10 @@ export type Database = {
           rank: number
           total_users: number
         }[]
+      }
+      publish_fixed_menu: {
+        Args: { p_hall: string; p_fetched_at: string; p_items: Json }
+        Returns: boolean
       }
       publish_menu_week: {
         Args: {

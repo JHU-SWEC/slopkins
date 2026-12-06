@@ -26,7 +26,7 @@ const STATIONS = stationsFile.model === MODEL && stationsFile.promptVersion === 
   ? Object.fromEntries(Object.entries(stationsFile.stations).map(([name, vector]) => [name, Float32Array.from(vector)]))
   : {};
 
-type Status = "loading" | "processing" | "suggestions" | "error";
+type Status = "checking" | "loading" | "processing" | "suggestions" | "error";
 
 type Result = { chips: Chip[]; thumb: string };
 
@@ -122,13 +122,15 @@ export default function ScanPlate({
   file,
   onChoosePhoto,
   onBusy,
+  captureFixture,
+  fetchedAt,
 }: {
   hallSlug: string;
-  meal: Meal;
+  meal: Meal | null;
   date: string;
   menuTypeSlug: string;
   onScanStart: (id: string) => void;
-  onScanReady: (id: string) => void;
+  onScanReady: (id: string, completion: Promise<boolean>) => void;
   dishes: MenuDish[];
   ambiguousFoodIds: number[];
   /** Whether any of these dishes is in the cart. */
@@ -143,11 +145,14 @@ export default function ScanPlate({
   file: File;
   onChoosePhoto: () => void;
   onBusy: (busy: boolean) => void;
+  captureFixture?: boolean;
+  fetchedAt?: number;
 }) {
   const [failure, setFailure] = useState<Failure | null>(reloadedMidScan);
-  const [status, setStatus] = useState<Status>("loading");
+  const [status, setStatus] = useState<Status>(meal === null ? "checking" : "loading");
   const [progress, setProgress] = useState<{ loaded: number; total: number } | null>(null);
   const [result, setResult] = useState<Result | null>(null);
+  const [fixture, setFixture] = useState<{ id: string; json: string } | null>(null);
   const [stationResults, setStationResults] = useState<StationResults>({ status: "none", items: {} });
   const [openStation, setOpenStation] = useState<string | null>(null);
   const stationPanelId = useId();
@@ -161,6 +166,7 @@ export default function ScanPlate({
   // Refs, not state: reset() runs from a cleanup that only sees the first render.
   const generation = useRef(0);
   const scanner = useRef<Scanner | null>(null);
+  const checking = useRef<AbortController | null>(null);
   const thumb = useRef<string | null>(null);
 
   const dropResult = useCallback(() => {
@@ -179,13 +185,14 @@ export default function ScanPlate({
   /** Back to the Scan plate button: stops any scan, frees the model and the thumbnail. */
   const reset = useCallback(() => {
     generation.current++;
+    checking.current?.abort();
     scanner.current?.dispose();
     scanner.current = null;
     markRunning(false);
     dropResult();
     setProgress(null);
-    setStatus("loading");
-  }, [dropResult]);
+    setStatus(meal === null ? "checking" : "loading");
+  }, [dropResult, meal]);
 
   /** Cancel or Clear scan: stops any scan and removes the scanner. */
   function close() {
@@ -200,16 +207,19 @@ export default function ScanPlate({
     const attempt = ++generation.current;
     const id = crypto.randomUUID();
     onScanStart(id);
+    setFixture(null);
     const consent = requestScanVectorToken().catch(() => null);
-    setStatus("loading");
+    setStatus(meal === null ? "checking" : "loading");
     setFailure(null);
     dropResult();
     const current = () => attempt === generation.current;
     setProgress(null);
     const cached = await isModelCached();
     if (!current()) return;
-    setStatus(cached ? "processing" : "loading");
-    if (!cached) requestPersist();
+    if (meal !== null) {
+      setStatus(cached ? "processing" : "loading");
+      if (!cached) requestPersist();
+    }
     markRunning(true);
 
     try {
@@ -220,15 +230,43 @@ export default function ScanPlate({
           `Missing ${missing}`,
         );
       }
+      const eligible = unambiguousDishes(dishes, ambiguousFoodIds);
+      const ids = new Set(dishCandidates(eligible, meal).flatMap((candidate) => candidate.ids));
+      const expected = new Map(eligible.filter((dish) => ids.has(dish.id)).map((dish) => [dish.id, dish.name]));
+      let preflight: Map<number, Float32Array> | undefined;
+      if (meal === null) {
+        const lookup = new AbortController();
+        checking.current?.abort();
+        checking.current = lookup;
+        const capture = (availability: [number, string][] | null) => {
+          if (!current() || !captureFixture) return;
+          setFixture({ id, json: JSON.stringify({
+            id, hall: hallSlug, menuTypeSlug, date, fetchedAt, model: MODEL, promptVersion: PROMPT_VERSION,
+            dishes: dishes.map(({ id: foodId, name, station, isMain }) => ({ id: foodId, name, station, isMain })),
+            ambiguousFoodIds, availability,
+          }) });
+        };
+        try {
+          const available = await step(STEPS.dishes, fetchEmbeddings(expected, lookup.signal, 80));
+          preflight = available;
+          capture([...expected].filter(([foodId]) => available.has(foodId)));
+        } catch (error) {
+          capture(null);
+          throw error;
+        } finally {
+          if (checking.current === lookup) checking.current = null;
+        }
+        if (!current()) return;
+        if (!preflight.size) throw new ScanError("Scanning isn't ready for this menu yet. Pick your dishes from the menu.");
+        setStatus(cached ? "processing" : "loading");
+        if (!cached) requestPersist();
+      }
       const worker = createScanner((loaded, total) => {
         if (current()) setProgress({ loaded, total });
       });
       scanner.current = worker;
-      const eligible = unambiguousDishes(dishes, ambiguousFoodIds);
-      const ids = new Set(dishCandidates(eligible, meal).flatMap((candidate) => candidate.ids));
-      const expected = new Map(eligible.filter((dish) => ids.has(dish.id)).map((dish) => [dish.id, dish.name]));
       const [embeddings, bitmap] = await Promise.all([
-        step(STEPS.dishes, fetchEmbeddings(expected)),
+        preflight ?? step(STEPS.dishes, fetchEmbeddings(expected)),
         step(STEPS.photo, photoBitmap(file)),
         step(STEPS.model, worker.load()),
       ]);
@@ -254,9 +292,9 @@ export default function ScanPlate({
       setResult({ chips, thumb: thumb.current });
       markRunning(false);
       setStatus("suggestions");
-      onScanReady(id);
       const log = recordScan(id, { hallSlug, meal, date, menuTypeSlug }, chips, crops, consent);
       recording.current = log;
+      onScanReady(id, log.completion);
       const controller = new AbortController();
       if (chips.some((chip) => chip.station)) {
         setStationResults({ status: "loading", items: {} });
@@ -319,18 +357,20 @@ export default function ScanPlate({
   }, [file]);
 
   // Every dish on this tab once (a dish can be listed at several stations).
-  const menuDishes = [...new Map(dishes.map((dish) => [dish.id, dish])).values()];
+  const searchDishes = meal === null ? unambiguousDishes(dishes, ambiguousFoodIds) : dishes;
+  const menuDishes = [...new Map(searchDishes.map((dish) => [meal === null ? JSON.stringify([dish.id, dish.station]) : dish.id, dish])).values()];
   // Already a chip: suggested or added, so search doesn't offer it twice.
-  const shown = new Set([...(result?.chips.flatMap((chip) => chip.ids) ?? []), ...added]);
+  const shown = new Set([...(result?.chips.flatMap((chip) => meal === null
+    ? [...chip.ids, ...chip.alternates.flatMap((option) => option.ids)] : chip.ids) ?? []), ...added]);
   const search = query.trim().toLowerCase();
   const matches = search
     ? menuDishes.filter((dish) => !shown.has(dish.id) && dish.name.toLowerCase().includes(search)).slice(0, 6)
     : [];
-  const addedDishes = added.flatMap((id) => menuDishes.filter((dish) => dish.id === id));
+  const addedDishes = added.flatMap((id) => menuDishes.find((dish) => dish.id === id) ?? []);
 
-  function addFromMenu(id: number) {
+  function addFromMenu(id: number, station: string) {
     setAdded((prev) => [...prev, id]);
-    if (!isPicked([id])) onChip([id]);
+    if (!isPicked([id])) onChip([id], meal === null ? station : undefined);
     setQuery("");
   }
 
@@ -352,12 +392,12 @@ export default function ScanPlate({
 
   return (
     <section aria-label="Plate scan" className="mt-4 rounded-2xl border border-gray-200 bg-background p-4">
-      {(status === "loading" || status === "processing") && (
+      {(status === "checking" || status === "loading" || status === "processing") && (
         <Panel onClose={close} closeLabel="Cancel scan">
           <div className="flex items-center gap-3">
             <span className="size-5 shrink-0 animate-spin rounded-full border-2 border-gray-300 border-t-foreground" />
             <div>
-              <p className="text-[15px]">{status === "loading" ? "Downloading the scanner…" : "Looking at your plate…"}</p>
+              <p className="text-[15px]">{status === "checking" ? "Checking the menu…" : status === "loading" ? "Downloading the scanner…" : "Looking at your plate…"}</p>
               {status === "loading" && (
                 <p className="mt-0.5 text-[13px] text-gray-500">
                   {progress && progress.total > 0
@@ -516,13 +556,15 @@ export default function ScanPlate({
                   <li className="text-xs text-gray-500">No dishes on this menu match &ldquo;{query.trim()}&rdquo;.</li>
                 ) : (
                   matches.map((dish) => (
-                    <li key={dish.id}>
+                    <li key={JSON.stringify([dish.id, dish.station])}>
                       <button
                         type="button"
-                        onClick={() => addFromMenu(dish.id)}
+                        onClick={() => addFromMenu(dish.id, dish.station)}
                         className="rounded-full border border-gray-300 px-3 py-1.5 text-left text-sm text-gray-700 hover:bg-background"
                       >
                         + {dish.name}
+                        {meal === null && menuDishes.some((row) => row.id === dish.id && row.station !== dish.station)
+                          ? ` · ${stationLabel(dish.station, meal)}` : ""}
                       </button>
                     </li>
                   ))
@@ -540,6 +582,16 @@ export default function ScanPlate({
             </button>
           </div>
         </Panel>
+      )}
+      {fixture && (
+        <button type="button" className={button("secondary", { size: "sm" })} onClick={() => {
+          const url = URL.createObjectURL(new Blob([fixture.json], { type: "application/json" }));
+          const link = document.createElement("a");
+          link.href = url;
+          link.download = `${fixture.id}.json`;
+          link.click();
+          window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }}>Export scan fixture</button>
       )}
     </section>
   );
