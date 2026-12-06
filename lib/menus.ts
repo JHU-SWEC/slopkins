@@ -6,7 +6,7 @@ import { todayISO, weekStart } from "@/lib/dates";
 import { getHall, type Hall, type HallMenu } from "@/lib/halls";
 import { parseWeek, weekUrl, type DishDetails, type FullDish, type MenuDish, type NutrisliceWeek } from "@/lib/menu-parse";
 import { stuceDishes } from "@/lib/stuce-menu";
-import { parseSquareProducts, squareProductsUrl, type SquareProductsPage } from "@/lib/square-menu";
+import { fetchSquareCatalog } from "@/lib/square-catalog";
 import { ambiguousIds, isSnapshotTabs, makeSnapshotTab, MENU_PAYLOAD_VERSION, readMenuWeek, staplesOf } from "@/lib/menu-snapshot";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -24,7 +24,21 @@ export type MenuTab<Dish extends MenuDish = MenuDish> = {
    */
   staples: number[];
   ambiguousFoodIds?: number[];
+  ambiguityScope?: "hall-date";
+  fetchedAt?: number;
 };
+
+export function freshLeveringMenu(tabs: readonly MenuTab[], asOf = Date.now()) {
+  return tabs.length > 0 && tabs.every((tab) =>
+    tab.ambiguityScope === "hall-date" && tab.fetchedAt !== undefined &&
+    Number.isFinite(tab.fetchedAt) && asOf - tab.fetchedAt < 24 * 60 * 60_000);
+}
+
+export async function getFreshLeveringMenus(hall: Hall, date: string, loaded: MenuTab<FullDish>[]): Promise<MenuTab<FullDish>[] | null> {
+  if (freshLeveringMenu(loaded, Date.now())) return loaded;
+  const live = await getLiveMenuObservations(hall, date, true, true).catch(() => null);
+  return live && freshLeveringMenu(live.tabs, Date.now()) ? live.tabs : null;
+}
 
 /**
  * Every tab on the hall's menu page, with the dishes for a YYYY-MM-DD date.
@@ -65,7 +79,7 @@ async function getSnapshot(hallSlug: Hall["slug"], date: string, version: number
   if (date === todayISO() && Date.now() - fetchedAt > 6 * 60 * 60_000) {
     console.warn("[menus] snapshot older than six hours", hallSlug, date, data.fetched_at);
   }
-  return { tabs: data.tabs, fetchedAt };
+  return { tabs: data.tabs.map((tab) => ({ ...tab, fetchedAt })), fetchedAt };
 }
 
 async function getLiveMenus(hall: Hall, date: string, requireValid = true): Promise<MenuTab<FullDish>[]> {
@@ -76,16 +90,19 @@ async function getLiveMenuObservations(hall: Hall, date: string, requireValid: b
   const readWeek = fresh ? fetchWeek : getWeek;
   const weeks = await Promise.all(hall.menus.map((menu) => readWeek(hall.schoolSlug, menu.menuTypeSlug, weekStart(date))));
   const conflicts = ambiguousIds(weeks.flatMap((week) => week.observations?.[date] ?? []));
+  const fetchedAt = Math.min(...weeks.map((week) => week.fetchedAt ?? NaN));
+  const complete = weeks.every((week) => week.observations && Object.hasOwn(week.observations, date));
   const tabs = hall.menus.map((menu, index) => {
     const week = weeks[index];
     if (week.observations && Object.hasOwn(week.observations, date)) {
-      return { ...makeSnapshotTab(menu, { dishes: week.dishes, observations: week.observations }, date), ambiguousFoodIds: conflicts };
+      return { ...makeSnapshotTab(menu, { dishes: week.dishes, observations: week.observations }, date),
+        ambiguousFoodIds: conflicts, ...(complete ? { ambiguityScope: "hall-date" as const, fetchedAt } : {}) };
     }
     if (requireValid) throw new Error(`Missing valid ${menu.menuTypeSlug} for ${date}`);
     const dishes = week.dishes[date] ?? [];
     return { label: menu.label, meal: menu.meal, menuTypeSlug: menu.menuTypeSlug, dishes, staples: staplesOf(week.dishes, dishes) };
   });
-  return { tabs, fetchedAt: Math.min(...weeks.map((week) => week.fetchedAt ?? NaN)) };
+  return { tabs, fetchedAt };
 }
 
 /** Strict observations for a notification visit whose Baltimore date is pinned by the caller. */
@@ -113,13 +130,16 @@ export async function getNotificationMenu(hall: Hall, date: string, asOf: number
  * everything). Cached like a Nutrislice week, in case the cafe edits it.
  */
 async function getSquareMenus(hall: Hall): Promise<MenuTab<FullDish>[]> {
-  const dishes = await getSquareDishes();
+  const { dishes, fetchedAt } = await getSquareDishes();
+  const conflicts = ambiguousIds(Object.values(dishes).flatMap((rows) => rows.map(({ id, name }) => ({ foodId: id, name }))));
   return hall.menus.map((menu) => ({
     label: menu.label,
     meal: menu.meal,
     menuTypeSlug: menu.menuTypeSlug,
     dishes: dishes[menu.menuTypeSlug] ?? [],
     staples: [],
+    ambiguousFoodIds: conflicts,
+    fetchedAt,
   }));
 }
 
@@ -137,16 +157,8 @@ function getStuceMenus(hall: Hall): MenuTab<FullDish>[] {
 async function getSquareDishes() {
   "use cache";
   cacheLife("hours");
-  const pages: SquareProductsPage[] = [];
-  for (let page = 1; page <= 10; page++) {
-    const res = await fetch(squareProductsUrl(page), { signal: AbortSignal.timeout(15_000) });
-    if (!res.ok) throw new Error(`Square returned ${res.status} for the BLC menu`);
-    const json = (await res.json()) as SquareProductsPage;
-    pages.push(json);
-    if (page >= (json.meta?.pagination?.total_pages ?? 1)) break;
-  }
-  // A plain object: cached values are serialized.
-  return Object.fromEntries(parseSquareProducts(pages));
+  const { fetchedAt, dishes } = await fetchSquareCatalog();
+  return { fetchedAt: Date.parse(fetchedAt), dishes: Object.fromEntries(dishes) };
 }
 
 /**

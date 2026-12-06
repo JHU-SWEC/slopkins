@@ -25,7 +25,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npx tsx scripts/sync-menus.ts
+      - name: Publish Nutrislice snapshots and the BLC catalog
+        run: npx tsx scripts/sync-menus.ts
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
@@ -51,7 +52,8 @@ jobs:
         with:
           path: .cache/transformers
           key: clip-${{ hashFiles('features/plate-scan/model.ts') }}
-      - run: npx tsx scripts/embed-dishes.ts
+      - name: Fill pending menu embeddings
+        run: npx tsx scripts/embed-dishes.ts
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
           SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}

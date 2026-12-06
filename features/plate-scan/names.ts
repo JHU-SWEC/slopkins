@@ -22,9 +22,9 @@ export const COMPOSITE_STATIONS: Record<string, Meal[] | "all"> = {
   "Blue Jay Bar": ["breakfast"],
 };
 
-export function isComposite(station: string, meal: Meal) {
+export function isComposite(station: string, meal: Meal | null) {
   const meals = COMPOSITE_STATIONS[station];
-  return meals === "all" || (meals !== undefined && meals.includes(meal));
+  return meals === "all" || (meal !== null && meals !== undefined && meals.includes(meal));
 }
 
 // A condiment word at the end of the name, unless the name combines dishes

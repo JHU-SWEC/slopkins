@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { getHall, halls, type Hall } from "@/lib/halls";
 import { addDays, canLogOn, formatDay, menuDays, pickMenuDate, todayISO } from "@/lib/dates";
 import { servingNowIndex } from "@/lib/hours";
-import { getMenus, listMenus, type MenuTab } from "@/lib/menus";
+import { freshLeveringMenu, getMenus, listMenus, type MenuTab } from "@/lib/menus";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { PendingMealsList } from "@/features/ranking/components/PendingMeals";
 import {
@@ -16,7 +16,7 @@ import {
 import { DayMenu, type MenuDay } from "./day-switcher";
 import { HallFriends, HallHeading } from "./hall-heading";
 import { MenuPicker } from "./menu-picker";
-import { plateScanEnabled } from "@/features/plate-scan/flag";
+import { extendedScanTabEnabled, plateScanEnabled } from "@/features/plate-scan/flag";
 import { getFriendsByHall } from "@/features/dining/hall-summaries";
 
 // Cache Components needs at least one param to prerender.
@@ -142,6 +142,9 @@ async function HallMenu({
         favoriteFoodIds={favoriteFoodIds}
         scores={scores}
         canScan={plateScanEnabled && isToday && !!user}
+        extendedScanTabs={plateScanEnabled && isToday && user && (hall.slug !== "levering" || freshLeveringMenu(tabs)) ? tabs.filter((tab) =>
+          extendedScanTabEnabled(hall.slug, tab.menuTypeSlug)).map((tab) => tab.menuTypeSlug) : []}
+        captureScanFixtures={process.env.VERCEL_ENV !== "production" && process.env.PLATE_SCAN_CAPTURE_FIXTURES === "1"}
       />
     </>
   );
