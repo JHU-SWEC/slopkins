@@ -54,7 +54,7 @@ export async function ProfileBadges({ userId, isOwner }: { userId: string; isOwn
 }
 
 /** `toggle`: whether it's shown on the profile, when the owner can change that. */
-function BadgeRow({ badge: b, toggle }: { badge: Badge; toggle?: boolean }) {
+export function BadgeRow({ badge: b, toggle }: { badge: Badge; toggle?: boolean }) {
   return (
     <li className={`flex items-center gap-3 rounded-xl border p-3 ${b.earned ? EARNED : "border-gray-200 opacity-60"}`}>
       <span
