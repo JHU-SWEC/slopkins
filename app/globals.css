@@ -19,6 +19,13 @@
   /* JHU blue, for the eatmap: real Heritage Blue on paper. Not a verdict
      color, so a busy day doesn't read as "liked". */
   --jhu-blue: #002d72;
+  /* Loot rarity tiers (settings menu), toned to the page like the verdict
+     colors. All pass 4.5:1 as text on the page. */
+  --rarity-common: #6f6c66;
+  --rarity-uncommon: #287a55;
+  --rarity-rare: #2a6cb0;
+  --rarity-epic: #7a4db5;
+  --rarity-legendary: #995a0b;
 
   /* The campus map on Menus (features/dining/map): ground, paths and plain
      buildings, then each dining hall's faces (roof, south wall, side wall)
@@ -65,6 +72,11 @@
   --color-fine: var(--fine);
   --color-disliked: var(--disliked);
   --color-jhu-blue: var(--jhu-blue);
+  --color-rarity-common: var(--rarity-common);
+  --color-rarity-uncommon: var(--rarity-uncommon);
+  --color-rarity-rare: var(--rarity-rare);
+  --color-rarity-epic: var(--rarity-epic);
+  --color-rarity-legendary: var(--rarity-legendary);
   --font-sans: var(--font-geist-sans), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   /* font-serif is kept as a name for the big text, but it's Geist too: one
@@ -118,6 +130,12 @@
   --disliked: #f85149;
   /* GitHub's link blue reads better on the dark canvas than Heritage Blue. */
   --jhu-blue: #58a6ff;
+  /* GitHub's gray, green, blue, purple and gold. */
+  --rarity-common: #8b949e;
+  --rarity-uncommon: #3fb950;
+  --rarity-rare: #58a6ff;
+  --rarity-epic: #bc8cff;
+  --rarity-legendary: #e3b341;
 
   /* Campus at night: a near-neutral base, so the halls are the only color. */
   --map-ground: #11151a;

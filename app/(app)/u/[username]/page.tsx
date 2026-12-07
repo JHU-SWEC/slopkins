@@ -17,6 +17,9 @@ import { connection } from "next/server";
 // link previews show next to the image from opengraph-image.tsx.
 export async function generateMetadata({ params }: PageProps<"/u/[username]">): Promise<Metadata> {
   const { username } = await params;
+  // Same as the page below: the Supabase client reads the clock, which
+  // Next.js doesn't allow while preparing pages ahead of time.
+  await connection();
   const profile = await getBasicProfile(await createClient(), { username: decodeURIComponent(username) });
   if (!profile) return { title: "Profile not found · Slopkins" };
   const handle = `@${profile.username}`;

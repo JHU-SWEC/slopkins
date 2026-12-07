@@ -6,8 +6,9 @@ import { SENTIMENT_STYLES } from "./styles";
 /**
  * A score as a number in the display serif, in its verdict color (or the
  * rarity tier's name, per settings). The one way scores are shown, so
- * they look the same everywhere. Medium weight: at regular, a colored
- * number reads fainter than the ink text beside it.
+ * they look the same everywhere. The rarity name uses the number's size
+ * and weight. Medium weight: at regular, a colored number reads fainter
+ * than the ink text beside it.
  */
 export function SerifScore({
   score,
@@ -22,7 +23,7 @@ export function SerifScore({
   return (
     <span className={`shrink-0 font-serif font-medium leading-none tabular-nums ${SENTIMENT_STYLES[sentiment].number} ${rarity.number} ${className}`}>
       <span className="rarity:hidden">{formatScore(score)}</span>
-      <span className="hidden text-[0.6em] rarity:inline">{rarity.name}</span>
+      <span className="hidden rarity:inline">{rarity.name}</span>
     </span>
   );
 }

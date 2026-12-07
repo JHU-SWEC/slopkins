@@ -339,10 +339,11 @@ function Summary({
             <p className="text-sm text-gray-500">{headline ?? mealTitle(meal)}</p>
             {/* The reveal: the score, big, in its verdict's color. */}
             <p
-              className={`mt-2 font-serif text-[5.61rem] leading-none tabular-nums transition duration-500 ease-out starting:scale-90 starting:opacity-0 motion-reduce:transition-none ${SENTIMENT_STYLES[ranking.sentiment].number}`}
+              className={`mt-2 font-serif text-[5.61rem] leading-none tabular-nums transition duration-500 ease-out starting:scale-90 starting:opacity-0 motion-reduce:transition-none ${SENTIMENT_STYLES[ranking.sentiment].number} ${RARITIES[rarityOf(ranking.score)].number}`}
             >
               <span className="rarity:hidden">{formatScore(ranking.score)}</span>
-              <span className="hidden text-[4rem] rarity:inline">{RARITIES[rarityOf(ranking.score)].name}</span>
+              {/* Same size as the number, down to what fits a phone ("Legendary" is 9 letters). */}
+              <span className="hidden text-[length:min(1em,16vw)] rarity:inline">{RARITIES[rarityOf(ranking.score)].name}</span>
             </p>
             <p className="mt-5 text-[17px]">
               #{ranking.rank} of {list.length} on your list

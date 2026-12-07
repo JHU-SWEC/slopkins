@@ -8,14 +8,15 @@ export type Rarity = "common" | "uncommon" | "rare" | "epic" | "legendary";
 /**
  * Same shape as SENTIMENT_STYLES, as `rarity:` variants so they override the
  * verdict colors only while the setting is on. `score`: a filled badge.
- * `number`: just the number's color.
+ * `number`: just the number's color. The colors are --rarity-* in
+ * app/globals.css, with their own dark-mode values.
  */
 export const RARITIES: Record<Rarity, { name: string; rating: number; score: string; number: string }> = {
-  common: { name: "Common", rating: 2, score: "rarity:bg-gray-500", number: "rarity:text-gray-500" },
-  uncommon: { name: "Uncommon", rating: 4, score: "rarity:bg-green-500", number: "rarity:text-green-600" },
-  rare: { name: "Rare", rating: 6, score: "rarity:bg-sky-500", number: "rarity:text-sky-600" },
-  epic: { name: "Epic", rating: 8, score: "rarity:bg-violet-500", number: "rarity:text-violet-600" },
-  legendary: { name: "Legendary", rating: 10, score: "rarity:bg-amber-500", number: "rarity:text-amber-500" },
+  common: { name: "Common", rating: 2, score: "rarity:bg-rarity-common", number: "rarity:text-rarity-common" },
+  uncommon: { name: "Uncommon", rating: 4, score: "rarity:bg-rarity-uncommon", number: "rarity:text-rarity-uncommon" },
+  rare: { name: "Rare", rating: 6, score: "rarity:bg-rarity-rare", number: "rarity:text-rarity-rare" },
+  epic: { name: "Epic", rating: 8, score: "rarity:bg-rarity-epic", number: "rarity:text-rarity-epic" },
+  legendary: { name: "Legendary", rating: 10, score: "rarity:bg-rarity-legendary", number: "rarity:text-rarity-legendary" },
 };
 
 /** The tier whose rating is nearest the score (ties round up). */
