@@ -40,7 +40,7 @@ export function startTour() {
 
 // Renders the tour overlay when a step is active. usePathname can suspend, so
 // render this inside <Suspense> next to the page, not around it.
-export function Tour() {
+export function Tour({ waitForFeedInvite = false }: { waitForFeedInvite?: boolean }) {
   const router = useRouter();
   const pathname = usePathname();
   // The server can't see localStorage, so it renders as if the tour is done.
@@ -61,7 +61,9 @@ export function Tour() {
   // First visit starts on the feed, where sign-in lands; other pages don't
   // get pulled into the tour. A saved step resumes anywhere.
   const index =
-    saved === "done" ? null : saved === null ? (pathname === "/feed" ? 0 : null) : Number(saved);
+    saved === "done" || (waitForFeedInvite && pathname === "/feed")
+      ? null
+      : saved === null ? (pathname === "/feed" ? 0 : null) : Number(saved);
   const step =
     signedIn !== null && index !== null && index >= 0 && index < steps.length ? steps[index] : null;
   const route = step?.route;

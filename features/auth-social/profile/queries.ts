@@ -50,9 +50,9 @@ export async function getProfileData(
   // follows: follower_id follows followee_id. Counting the rows that point at
   // this profile through each foreign key gives followers and following.
   type Row = Profile & { followers: { count: number }[]; following: { count: number }[] };
-  function fetchProfile(badgeColumn: string) {
+  function fetchProfile(extraColumns: string) {
     const query = supabase.from("profiles").select(
-      `${BASIC_PROFILE_COLUMNS}, ${DETAIL_PROFILE_COLUMNS}${badgeColumn}, followers:follows!follows_followee_id_fkey(count), following:follows!follows_follower_id_fkey(count)`,
+      `${BASIC_PROFILE_COLUMNS}, ${DETAIL_PROFILE_COLUMNS}${extraColumns}, followers:follows!follows_followee_id_fkey(count), following:follows!follows_follower_id_fkey(count)`,
     );
     return ("username" in by
       ? query.eq("username", by.username.toLowerCase())
@@ -60,8 +60,9 @@ export async function getProfileData(
     ).maybeSingle<Row>();
   }
 
-  const result = await fetchProfile(", is_developer");
-  // Keep profile reads available before the badge migration reaches this database.
+  let result = await fetchProfile(", is_developer, profile_skin_enabled");
+  // Keep profile reads available while migrations roll out.
+  if (result.error?.code === "42703") result = await fetchProfile(", is_developer");
   const { data } = result.error?.code === "42703" ? await fetchProfile("") : result;
   if (!data) return null;
 

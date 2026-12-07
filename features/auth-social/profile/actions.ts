@@ -1,7 +1,8 @@
 "use server";
 
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
+import { redirect, RedirectType } from "next/navigation";
+import { INVITE_PROMPT_COOKIE, REFERRAL_COOKIE, validReferralCode } from "@/features/auth-social/invites/shared";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import {
   BIO_LIMIT,
@@ -88,15 +89,20 @@ export async function chooseUsername(
   const nameError = checkNames(username, displayName);
   if (nameError) return { error: nameError };
 
-  const { error } = await supabase
-    .from("profiles")
-    .update({ username, display_name: displayName })
-    .eq("id", user.id);
+  const cookieStore = await cookies();
+  const referral = cookieStore.get(REFERRAL_COOKIE)?.value;
+  const { data: completed, error } = await supabase.rpc("complete_profile_onboarding", {
+    p_username: username,
+    p_display_name: displayName,
+    p_referral_code: validReferralCode(referral) ? referral : null,
+  });
   if (error) return { error: saveError(error.code, username, "your username") };
 
   // Tell the proxy they're set, so it doesn't look up the username again.
-  (await cookies()).set(USERNAME_CHOSEN_COOKIE, user.id, USERNAME_CHOSEN_COOKIE_OPTIONS);
-  redirect("/feed");
+  cookieStore.delete(REFERRAL_COOKIE);
+  cookieStore.set(USERNAME_CHOSEN_COOKIE, user.id, USERNAME_CHOSEN_COOKIE_OPTIONS);
+  if (completed) cookieStore.set(INVITE_PROMPT_COOKIE, user.id, USERNAME_CHOSEN_COOKIE_OPTIONS);
+  redirect("/feed", RedirectType.replace);
 }
 
 // Rules for usernames and display names, with messages a person can act on.

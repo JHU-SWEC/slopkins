@@ -963,6 +963,10 @@ export type Database = {
           id: string
           is_developer: boolean
           major: string | null
+          profile_skin_enabled: boolean
+          profile_skin_seen: boolean
+          referral_code: string
+          referral_count: number
           username: string
         }
         ComputedFields: never
@@ -976,6 +980,10 @@ export type Database = {
           id: string
           is_developer?: boolean
           major?: string | null
+          profile_skin_enabled?: boolean
+          profile_skin_seen?: boolean
+          referral_code?: string
+          referral_count?: number
           username: string
         }
         Update: {
@@ -988,6 +996,10 @@ export type Database = {
           id?: string
           is_developer?: boolean
           major?: string | null
+          profile_skin_enabled?: boolean
+          profile_skin_seen?: boolean
+          referral_code?: string
+          referral_count?: number
           username?: string
         }
         Relationships: []
@@ -1167,6 +1179,19 @@ export type Database = {
       }
     }
     Functions: {
+      reserve_friend_invite_email: {
+        Args: {
+          p_sender: string
+          p_recipient_hash: string
+          p_sender_limit: number
+          p_recipient_limit: number
+        }
+        Returns: string | null
+      }
+      complete_profile_onboarding: {
+        Args: { p_display_name: string; p_referral_code?: string | null; p_username: string }
+        Returns: boolean
+      }
       acknowledge_activity_page: {
         Args: { p_expected: string; p_favorites?: string; p_social?: string }
         Returns: Json

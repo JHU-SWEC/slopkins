@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { FeedInvites } from "@/features/auth-social/invites/feed-invites";
+import { getInviteAppUrl, INVITE_PROMPT_COOKIE, REFERRAL_GOAL } from "@/features/auth-social/invites/shared";
 import { PagedPosts } from "@/features/feed/paged-posts";
 import { getPostPage } from "@/features/feed/pages";
 import { Logo } from "../logo";
@@ -45,32 +48,50 @@ async function Feed() {
     );
   }
 
-  const page = await getPostPage(supabase, user.id, null);
-  // Loads on its own so the posts never wait on it.
-  const badges = (
-    <Suspense fallback={null}>
-      <BadgeProgress userId={user.id} />
-    </Suspense>
+  return (
+    <>
+      <Suspense>
+        <FeedReferral supabase={supabase} userId={user.id} />
+      </Suspense>
+      <Suspense>
+        <BadgeProgress userId={user.id} />
+      </Suspense>
+      <Suspense fallback={<FeedSkeleton />}>
+        <FeedPosts supabase={supabase} userId={user.id} />
+      </Suspense>
+    </>
   );
+}
+
+async function FeedReferral({ supabase, userId }: { supabase: Awaited<ReturnType<typeof createClient>>; userId: string }) {
+  const welcome = (await cookies()).get(INVITE_PROMPT_COOKIE)?.value === userId;
+  const { data: referral } = await supabase.from("profiles")
+    .select("referral_code, referral_count, profile_skin_seen").eq("id", userId).single();
+  if (!referral) return null;
+
+  const invitesLeft = Math.max(0, REFERRAL_GOAL - referral.referral_count);
+  return (
+    <FeedInvites key={userId} welcome={welcome} invitesLeft={invitesLeft}
+      showUnlock={invitesLeft === 0 && !referral.profile_skin_seen}
+      referralCode={referral.referral_code} appUrl={getInviteAppUrl()} />
+  );
+}
+
+async function FeedPosts({ supabase, userId }: { supabase: Awaited<ReturnType<typeof createClient>>; userId: string }) {
+  const page = await getPostPage(supabase, userId, null);
   if (page.items.length === 0) {
     return (
-      <>
-        {badges}
-        <EmptyState className="mt-6" action={{ label: "Find people to follow", href: "/explore" }}>
-          Your feed is empty. Follow friends to see what they&apos;re eating, or tap Log to post your own
-          meal.
-        </EmptyState>
-      </>
+      <EmptyState className="mt-6" action={{ label: "Find people to follow", href: "/explore" }}>
+        Your feed is empty. Follow friends to see what they&apos;re eating, or tap Log to post your own
+        meal.
+      </EmptyState>
     );
   }
 
   return (
-    <>
-      {badges}
-      <section className="mt-4 md:mt-6" aria-label="Posts">
-        <PagedPosts key={user.id} initial={page} endpoint="/feed/more" signedIn viewerId={user.id} automatic />
-      </section>
-    </>
+    <section className="mt-4 md:mt-6" aria-label="Posts">
+      <PagedPosts key={userId} initial={page} endpoint="/feed/more" signedIn viewerId={userId} automatic />
+    </section>
   );
 }
 

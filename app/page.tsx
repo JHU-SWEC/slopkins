@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { BestRightNow } from "@/features/dining/best-right-now";
 import { GoogleSignInButton } from "@/features/auth-social/google-sign-in-button";
+import { INVITE_DESCRIPTION } from "@/features/auth-social/invites/shared";
 import { createClient } from "@/lib/supabase/server";
 import { Logo } from "./(app)/logo";
 
@@ -30,7 +31,7 @@ async function SignInContent() {
           <Logo className="mx-auto h-24" />
           <span className="sr-only">Slopkins</span>
         </h1>
-        <p className="mt-5 text-[15px] text-gray-500">Rank the food at Hopkins dining halls.</p>
+        <p className="mt-5 text-[15px] text-gray-500">{INVITE_DESCRIPTION}</p>
 
         <div className="mt-10">
           <GoogleSignInButton />
