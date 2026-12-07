@@ -29,7 +29,15 @@ export function suggest(groups: Group[], crops: Float32Array[], { priorMain, top
   const local = new Float64Array(members.length);
   const overviewCount = Math.min(crops.length, OVERVIEW_CROPS);
   for (const [index, crop] of crops.entries()) {
-    const logits = members.map((m) => LOGIT_SCALE * dot(crop, m.vector));
+    const logits = members.map((member) => {
+      let similarity = dot(crop, member.vector);
+      // An item can support its station on this crop without taking a chip slot
+      // or giving the station extra entries in the softmax.
+      if (member.kind === "station" && member.itemVectors) {
+        for (const vector of member.itemVectors) similarity = Math.max(similarity, dot(crop, vector));
+      }
+      return LOGIT_SCALE * similarity;
+    });
     const max = Math.max(...logits);
     const exps = logits.map((l) => Math.exp(l - max));
     const total = exps.reduce((a, b) => a + b, 0);

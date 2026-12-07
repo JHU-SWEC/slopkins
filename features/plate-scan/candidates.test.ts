@@ -19,3 +19,29 @@ test("a null-meal chip credits only its selectable exact ID", () => {
   assert.deepEqual(topIds([-2]), [[-2]]);
   assert.deepEqual(topIds([]), []);
 });
+
+test("a matching fruit vector can bring Nature Bar into the first pass", () => {
+  const dishes = [
+    { id: 1, name: "Fresh Watermelon", station: "Nature Bar", isMain: false },
+    { id: 2, name: "Fresh Pineapple", station: "Nature Bar", isMain: false },
+    { id: 3, name: "Roasted Chicken", station: "Hot Line", isMain: true },
+    { id: 4, name: "Chocolate Syrup", station: "Nature Bar", isMain: false },
+  ];
+  const fruit = Float32Array.of(1, 0, 0);
+  const chicken = Float32Array.of(0.6, 0.8, 0);
+  const generic = Float32Array.of(0, 0, 1);
+  const embeddings = new Map([[2, generic], [3, chicken], [4, fruit]]);
+  const rank = (crop: Float32Array) => suggest(
+    buildCandidates(dishes, "lunch", embeddings, { "Nature Bar": generic }),
+    [crop],
+    { priorMain: 0 },
+  );
+
+  assert.equal(rank(fruit)[0].label, "Roasted Chicken");
+  embeddings.set(1, fruit);
+  assert.deepEqual(rank(fruit).map(({ label, alternates }) => [label, alternates]), [
+    ["Nature Bar", []],
+    ["Roasted Chicken", []],
+  ]);
+  assert.equal(rank(chicken)[0].label, "Roasted Chicken");
+});
