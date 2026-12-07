@@ -3,13 +3,12 @@
 // Mobile Ordering, which has no public API, so these menus are copied by hand
 // from its web version, https://weborder.transactcampus.com/87/<location id>
 // (JHU Homewood is campus 87). Stall menus are fixed, the same every day; when a
-// stall changes its menu, edit it here. Copied 2026-12-05 (Bento Sushi 2026-12-06).
+// stall changes its menu, edit it here. Copied 2026-12-05 (Bento Sushi 2026-12-06;
+// Koshary, Kitsch and Any Day Now 2026-12-07). Transact only shows an open
+// stall's menu.
 //
 // Left out: combo meals (an entrée with a side and a drink, already listed on
-// their own), Connie's party packs, and add-on sauces.
-//
-// Still to copy when they're open (Transact won't show a closed stall's menu):
-// Koshary, Kitsch, Any Day Now. Add a tab for each in lib/halls.ts.
+// their own), Connie's party packs, and add-on sauces and dips.
 import { createHash } from "node:crypto";
 import type { FullDish, Nutrition } from "@/lib/menu-parse";
 
@@ -263,6 +262,230 @@ export const STUCE_MENUS: Record<string, { transactId: number; sections: Section
           { name: "Bento Box", price: "$15.00", about: "California rolls, gyoza, sunomono salad and steamed rice with beef, chashu pork, chicken or inari tofu, garnished with green onions and sesame seeds." },
           { name: "Poke Bowl", price: "$16.00", about: "Salmon, tuna, spicy California or tofu on sushi rice or lettuce, with your pick of avocado, sunomono salad, edamame, seaweed salad, spicy mayo, teriyaki, crispy onions and sesame seeds." },
           { name: "Donburi Bowl", price: "$12.50", about: "Chicken, beef, chashu pork or inari tofu over steamed rice with napa cabbage, carrots and onions in a teriyaki glaze, garnished with green onions and sesame seeds." },
+        ],
+      },
+    ],
+  },
+
+  "bsc-koshary": {
+    transactId: 1935,
+    sections: [
+      {
+        station: "Salads & Bowls",
+        main: true,
+        items: [
+          { name: "Street Bowl", price: "$11.20", about: "Rice, salata baladi, your choice of dressing and one protein: street beef skillet, vegan chicken shawarma, halal musakhan chicken, falafel, fava beans or tofu." },
+          { name: "Protein Salad Bowl", price: "$12.64", about: "Salad mix and salata baladi topped with your choice of protein, hummus, pickles and tahini (contains sesame). Add rice for $0.80." },
+          { name: "Koshary Bowl", price: "$10.40", about: "Rice topped with lentils, gluten-free pasta, chickpeas, signature tomato sauce, vinaigrette and fried onions, with one free dressing. Add a protein for $3." },
+          { name: "Moussaka Bowl", price: "$10.40", about: "Rice and roasted eggplant in tomato sauce, topped with chickpeas." },
+        ],
+      },
+      {
+        station: "Flatbreads",
+        main: true,
+        items: [
+          { name: "Cheese Flatbread", price: "$9.60", about: "Warm flatbread brushed with signature tomato sauce, topped with mozzarella and feta. Add halal pepperoni for $2." },
+          { name: "Mediterranean Flatbread", price: "$10.40", about: "Tomato, olives, onion, feta and arugula. Add halal pepperoni for $2 or mozzarella for $1." },
+          { name: "Koshary Flatbread", price: "$13.00" },
+          { name: "Zaatar Flatbread", price: "$9.72", about: "Warm flatbread brushed with za'atar (contains sesame), topped with salata baladi (tomato, onion, cucumber) and a drizzle of olive oil. Add mozzarella for $1." },
+          { name: "Smash Falafel Flatbread", price: "$10.40", about: "Falafel, arugula, onions and tahini (contains sesame), smashed over flatbread." },
+        ],
+      },
+      {
+        station: "Small Bites & Snacks",
+        main: false,
+        items: [
+          { name: "Bread and Dip", price: "$5.60", about: "Up to 3 dips (hummus, garlic, red pepper, tahini or spicy pepper) with a warm pita." },
+          { name: "Loaded Hummus", price: "$8.44", about: "Hummus (contains sesame) topped with your choice of protein and fresh garnishes." },
+          { name: "Lentil Soup", price: "$9.12", about: "For a loaded version, add rice and a protein for $3.12 each, topped with garlic aioli and fried onions." },
+          { name: "Pita Chips Bag", price: "$3.08", about: "Contains sesame." },
+        ],
+      },
+      {
+        station: "Dessert",
+        main: false,
+        items: [
+          { name: "Kunafa Flatbread", price: "$12.00", about: "Crispy kataifi pastry over warm melted cheese, baked on flatbread and topped with sweet syrup. Add walnuts or chocolate drizzle for $0.75." },
+        ],
+      },
+      {
+        station: "Smoothies",
+        main: false,
+        items: [
+          { name: "Roseberry Smoothie", price: "$6.85", about: "Strawberry, blueberry, banana, oat milk, rose water." },
+          { name: "Sunshine Smoothie", price: "$6.85", about: "Strawberry and mango." },
+          { name: "Purple Cowboy Smoothie", price: "$6.85", about: "Mixed berries and strawberries." },
+          { name: "Madagascar Smoothie", price: "$6.85", about: "Strawberry, mango and banana." },
+        ],
+      },
+      {
+        station: "Coffee",
+        main: false,
+        items: [
+          { name: "Tiramisu (Iced)", price: "$6.32", about: "Oat milk and vanilla over ice, topped with tiramisu cold foam, espresso and cocoa powder. Contains dairy (whipped cream)." },
+          { name: "Golden Clouds", price: "$6.32", about: "Iced or hot. Oat milk, vanilla and espresso with a caramel drizzle." },
+          { name: "Frost Kiss", price: "$6.32", about: "Iced or hot. Oat milk, chocolate sauce, peppermint and espresso with a chocolate drizzle." },
+          { name: "Harvest Spice", price: "$6.32", about: "Iced or hot. Oat milk, pumpkin spice, cinnamon and espresso topped with cinnamon sugar." },
+          { name: "Spice Harmony", price: "$6.32", about: "Iced or hot. Oat milk, black tea, vanilla, clove, cardamom, cinnamon and honey." },
+          { name: "Coffee Date (Frozen)", price: "$7.57", about: "Oat milk, fresh dates, banana and coffee." },
+          { name: "Turkish Coffee", price: "$3.20", about: "Finely ground light roast with cardamom." },
+        ],
+      },
+      {
+        station: "Drinks",
+        main: false,
+        items: [
+          { name: "Ruby Refresher", price: "$3.20" },
+          { name: "Mint Lemonade", price: "$3.20", about: "Fresh mint and sparkling lemon." },
+          { name: "Guava Juice", price: "$3.20" },
+          { name: "Mango Juice", price: "$3.20" },
+          { name: "Lemon Lime Soda", price: "$2.80" },
+          { name: "Orange Soda", price: "$2.80" },
+        ],
+      },
+    ],
+  },
+
+  "bsc-kitsch": {
+    transactId: 1939,
+    sections: [
+      {
+        station: "Breakfast",
+        main: true,
+        items: [
+          { name: "Classic Double", price: "$12.00", about: "Bacon, sausage, scrambled egg, American cheese." },
+          { name: "Breaky (Build Your Own)", price: "$9.50", about: "Comes with egg; all meats are griddled." },
+          { name: "Kitschwich", price: "$8.00", about: "Where it all began: scrambled egg and American cheese." },
+          { name: "Cuban Sandwich", price: "$11.00", about: "Ham, onion, pickle, fried egg, Swiss, dijonnaise." },
+          { name: "Monte Cristo", price: "$11.00", about: "Deli turkey, jalapeño, fried egg, cheddar, strawberry jam, powdered sugar." },
+          { name: "Bluejay Breakfast Burger", price: "$14.00", about: "4 oz smash patty, smash sauce, griddled onion and a fried egg." },
+          { name: "Rise and Shine", price: "$16.00", about: "2 eggs, your choice of protein and a hash brown." },
+          { name: "Short Stack", price: "$16.00", about: "3 buttermilk pancakes with your choice of protein, maple syrup and butter." },
+          { name: "Avocado Toast", price: "$7.50", about: "Your choice of bread, salt and pepper, half an avocado." },
+          { name: "Chesapeake Avocado Toast", price: "$8.50", about: "Tomato, cucumber, sprouts, Old Bay." },
+          { name: "Everything Spice Avocado Toast", price: "$8.50", about: "Capers, onion, cream cheese, everything spice." },
+          { name: "Southwest Avocado Toast", price: "$8.50", about: "Salsa verde, jalapeño, cilantro." },
+          { name: "Bagel and Schmear", price: "$5.50", about: "Plain or everything bagel with cream cheese." },
+        ],
+      },
+      {
+        station: "Lunch",
+        main: true,
+        items: [
+          { name: "Lunchy (Build Your Own)", price: "$7.50", about: "Egg, bacon, sausage and burger are griddled." },
+          { name: "Seoul Man", price: "$15.00", about: "Grilled chicken breast, kimchi, cucumber, avocado, gochujang mayo." },
+          { name: "Honey Mustard Chicken Wrap", price: "$15.00", about: "Grilled chicken breast, Swiss, honey mustard and spinach in a spinach wrap." },
+          { name: "The Club", price: "$14.00", about: "Ham, turkey, bacon, cheddar, lettuce, tomato, gochujang mayo, mustard." },
+          { name: "BLT", price: "$12.00", about: "Double bacon, double lettuce, double tomato, dijonnaise." },
+          { name: "Berkeley", price: "$12.00", about: "Hummus, lots of veggies, avocado, mustard." },
+          { name: "Chicken Deli Salad", price: "$11.00" },
+          { name: "Grilled Cheese", price: "$8.50", about: "Cheddar and American." },
+        ],
+      },
+      {
+        station: "Salads",
+        main: true,
+        items: [
+          { name: "Garden Salad", price: "$9.00", about: "Spring mix with cucumber, tomato and carrot, with apple cider vinaigrette." },
+          { name: "Kale Caesar", price: "$9.00", about: "Kale in house Caesar dressing with garlic brioche croutons and parmesan." },
+          { name: "Quinoa Salad", price: "$11.00", about: "Red quinoa, baby spinach, roasted peppers, zucchini, yellow squash and red onion in honey mustard vinaigrette. Gluten-free, dairy-free." },
+        ],
+      },
+      {
+        station: "Sides",
+        main: false,
+        items: [
+          { name: "French Fries", price: "$5.00", about: "Tossed in Old Bay, rosemary oil, or plain salt and pepper." },
+          { name: "Tater Tots", price: "$5.00", about: "Tossed in Old Bay, rosemary oil, or plain salt and pepper." },
+          { name: "Mac and Cheese", price: "$6.00", about: "Cavatappi in cheddar sauce. Ask for Nashville hot or Old Bay." },
+          { name: "Hash Brown Patty", price: "$2.00", about: "Griddled in butter, with your choice of sauce." },
+          { name: "Chicken Deli Salad Scoop", price: "$6.00" },
+          { name: "Side Bacon", price: "$3.00" },
+          { name: "Side Egg", price: "$3.00" },
+          { name: "Granola Parfait", price: "$5.00", about: "Yogurt, honey, strawberry jam, honey oat granola." },
+          { name: "Griddled Croissant", price: "$5.00", about: "With 2 of: Nutella, honey, chocolate sauce, tahini, strawberry jam, caramel." },
+          { name: "Split and Griddy Muffin", price: "$4.00", about: "A muffin griddled in butter." },
+          { name: "Cap'n Crunch Crispy", price: "$4.00" },
+          { name: "Cookie", price: "$4.00", about: "Chocolate chip or oatmeal raisin, baked in house." },
+          { name: "BBQ Chips", price: "$2.00" },
+          { name: "Plain Chips", price: "$2.00" },
+        ],
+      },
+      {
+        station: "Drinks",
+        main: false,
+        items: [
+          { name: "Coffee", price: "$4.50" },
+          { name: "Chai Latte", price: "$5.00" },
+          { name: "London Bridge", price: "$5.00" },
+          { name: "Hot Tea", price: "$4.50" },
+          { name: "Small Frappe", price: "$6.50", about: "Chocolate, vanilla, caramel or dirty chai." },
+          { name: "Large Frappe", price: "$8.00", about: "Chocolate, vanilla, caramel or dirty chai." },
+          { name: "Seasonal Frappe", price: "$7.50", about: "House chocolate sauce, mint syrup and cold brew, blended and topped with whipped cream." },
+          { name: "Seasonal Cider", price: "$7.00" },
+          { name: "Lemonade and Tea", price: "$4.50", about: "Lemonade and iced tea." },
+          { name: "Kitsch Machine", price: "$9.00", about: "Strawberry, mango, banana, kale, agave, chia seed, oat milk." },
+          { name: "Berries and Cream", price: "$9.00", about: "Blueberry, strawberry, agave, oat milk, pomegranate." },
+          { name: "Golden Milk and Mango", price: "$9.00", about: "Mango, ginger, turmeric, oat milk, chai syrup." },
+          { name: "PB and J", price: "$9.00", about: "Strawberry, banana, agave, tahini, oat milk." },
+          { name: "Umbria Cold Brew", price: "$5.00" },
+          { name: "Kombucha", price: "$4.50" },
+          { name: "Comeback Soda", price: "$5.50" },
+          { name: "Dram Sparkling Water", price: "$5.00" },
+          { name: "Nixie Seltzer", price: "$3.00" },
+          { name: "Icaro", price: "$4.50" },
+          { name: "Narra", price: "$5.50" },
+          { name: "Update", price: "$5.50" },
+          { name: "Open Water", price: "$3.50" },
+        ],
+      },
+    ],
+  },
+
+  // A coffee bar. Like the BLC cafe, every item counts as a main, so the tab
+  // lists them by station.
+  "bsc-any-day-now": {
+    transactId: 1933,
+    sections: [
+      {
+        station: "Pastries",
+        main: true,
+        items: [
+          { name: "Butter Croissant", price: "$3.20" },
+          { name: "Chocolate Croissant", price: "$3.20" },
+          { name: "Blueberry Muffin", price: "$3.20" },
+          { name: "Cinnamon Muffin", price: "$3.20" },
+        ],
+      },
+      {
+        station: "Coffee",
+        main: true,
+        items: [
+          { name: "Drip Coffee", price: "$2.40" },
+          { name: "Espresso", price: "$3.20" },
+          { name: "Americano", price: "$3.20" },
+          { name: "Cortado", price: "$3.20" },
+          { name: "Cappuccino", price: "$3.60" },
+          { name: "Latte", price: "$4.00" },
+          { name: "Flat White", price: "$4.00" },
+          { name: "Macchiato", price: "$4.00" },
+          { name: "Masala Chai Latte", price: "$4.40" },
+          { name: "Matcha Latte", price: "$4.40" },
+          { name: "Vietnamese Iced Coffee", price: "$4.40" },
+          { name: "House Cold Brew", price: "$3.20" },
+        ],
+      },
+      {
+        station: "Drinks",
+        main: true,
+        items: [
+          { name: "Hot Tea", price: "$2.40" },
+          { name: "Green Tea", price: "$3.20" },
+          { name: "Hot Chocolate", price: "$3.20" },
+          { name: "Peach Iced Tea", price: "$2.80" },
+          { name: "Lemonade", price: "$3.20" },
+          { name: "Sparkling Water", price: "$2.40" },
+          { name: "Still Water", price: "$1.76" },
         ],
       },
     ],

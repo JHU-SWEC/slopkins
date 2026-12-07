@@ -11,7 +11,7 @@ export function isExtendedScanHall(hall: string): hall is "blc" | "levering" | "
  * accept the stalls listed in migration 20261206032841_student_center_plate_scan.
  * Adding one needs a new migration that extends those lists.
  */
-export const UNSCANNED_STUCE_TABS = new Set(["bsc-bento-sushi"]);
+export const UNSCANNED_STUCE_TABS = new Set(["bsc-bento-sushi", "bsc-koshary", "bsc-kitsch", "bsc-any-day-now"]);
 
 export function extendedScanTabEnabled(hall: string, tab: string) {
   if (!isExtendedScanHall(hall)) return false;

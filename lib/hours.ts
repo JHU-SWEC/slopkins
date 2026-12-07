@@ -45,8 +45,7 @@ const HOURS: Partial<Record<HallSlug, { meals: Record<Meal, Week> } | { open: We
   // Daily Grind in Brody Learning Commons. Not on Hopkins Dining's hours page:
   // these are from the cafe's own listing.
   blc: { open: [[at(11), at(21)], [at(8), at(21)], [at(8), at(21)], [at(8), at(21)], [at(8), at(21)], [at(8), at(19)], [at(10), at(17)]] },
-  // The Bloomberg Student Center's stalls (lib/stuce-menu.ts). Stalls without
-  // a tab yet are here for when they get one.
+  // The Bloomberg Student Center's stalls (lib/stuce-menu.ts).
   stuce: {
     stalls: {
       "bsc-connies": [[at(11, 30), at(22, 30)], ...weekdays([at(10), at(22, 30)]).slice(1, 6), [at(11, 30), at(22, 30)]],

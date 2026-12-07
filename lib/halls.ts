@@ -65,8 +65,7 @@ export const halls = [
   },
   {
     // The Bloomberg Student Center: one tab per stall, each with its own hours
-    // (lib/hours.ts). Koshary, Kitsch and Any Day Now come next
-    // (their rows are already in nutrislice_menus).
+    // (lib/hours.ts).
     slug: "stuce",
     source: "transact",
     name: "Student Center",
@@ -76,6 +75,9 @@ export const halls = [
       { label: "Lucky Danger", meal: null, menuTypeSlug: "bsc-lucky-danger" },
       { label: "Mo's Place", meal: null, menuTypeSlug: "bsc-mos-place" },
       { label: "Bento Sushi", meal: null, menuTypeSlug: "bsc-bento-sushi" },
+      { label: "Koshary", meal: null, menuTypeSlug: "bsc-koshary" },
+      { label: "Kitsch", meal: null, menuTypeSlug: "bsc-kitsch" },
+      { label: "Any Day Now", meal: null, menuTypeSlug: "bsc-any-day-now" },
     ],
   },
 ] as const satisfies readonly {
