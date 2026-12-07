@@ -11,7 +11,7 @@ import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef,
 import { stationLabel } from "@/lib/halls";
 import type { MenuDish } from "@/lib/menu-parse";
 import { button } from "@/lib/ui";
-import { buildCandidates, dishCandidates, unambiguousDishes } from "./candidates";
+import { buildCandidates, dishCandidates, isNatureBarItem, unambiguousDishes } from "./candidates";
 import { createScanner, fetchEmbeddings, FIRST_DOWNLOAD_MB, isModelCached, rankStations, recordScan, requestPersist, type Scanner, type StationResults } from "./client";
 import { requestScanVectorToken } from "./privacy";
 import { scaledSize } from "./crops";
@@ -232,7 +232,9 @@ export default function ScanPlate({
       }
       const eligible = unambiguousDishes(dishes, ambiguousFoodIds);
       const ids = new Set(dishCandidates(eligible, meal).flatMap((candidate) => candidate.ids));
-      const expected = new Map(eligible.filter((dish) => ids.has(dish.id)).map((dish) => [dish.id, dish.name]));
+      const expected = new Map(eligible
+        .filter((dish) => ids.has(dish.id) || (meal !== null && isNatureBarItem(dish)))
+        .map((dish) => [dish.id, dish.name]));
       let preflight: Map<number, Float32Array> | undefined;
       if (meal === null) {
         const lookup = new AbortController();
@@ -266,7 +268,7 @@ export default function ScanPlate({
       });
       scanner.current = worker;
       const [embeddings, bitmap] = await Promise.all([
-        preflight ?? step(STEPS.dishes, fetchEmbeddings(expected)),
+        preflight ?? step(STEPS.dishes, fetchEmbeddings(expected, undefined, 80)),
         step(STEPS.photo, photoBitmap(file)),
         step(STEPS.model, worker.load()),
       ]);

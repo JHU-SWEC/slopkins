@@ -24,7 +24,7 @@ export type StationCandidate = {
 };
 
 export type Candidate = DishCandidate | StationCandidate;
-export type Member = Candidate & { vector: Float32Array };
+export type Member = (DishCandidate | (StationCandidate & { itemVectors?: Float32Array[] })) & { vector: Float32Array };
 /** Lookalike candidates; a station is always a group of one. */
 export type Group = Member[];
 
@@ -82,7 +82,13 @@ export function isStationItem(name: string) {
   return !/\b(dressing|sauce|syrup|ketchup|mayonnaise|mustard)\b/i.test(name);
 }
 
-export function stationItems(dishes: MenuDish[], station: string, embeddings: ReadonlyMap<number, Float32Array>): Group[] {
+const NATURE_BAR = "Nature Bar";
+
+export function isNatureBarItem(dish: Pick<MenuDish, "name" | "station">) {
+  return dish.station === NATURE_BAR && isStationItem(dish.name);
+}
+
+export function stationItems(dishes: Pick<MenuDish, "id" | "name" | "station">[], station: string, embeddings: ReadonlyMap<number, Float32Array>): Group[] {
   const candidates = new Map<string, DishCandidate>();
   for (const dish of dishes) {
     if (dish.station !== station || !isStationItem(dish.name)) continue;
@@ -125,7 +131,11 @@ export function buildCandidates(
   const stationGroups: Group[] = [];
   for (const candidate of meal === null ? [] : stationCandidates(dishes, meal)) {
     const vector = stations[candidate.station];
-    if (vector) stationGroups.push([{ ...candidate, vector }]);
+    if (!vector) continue;
+    const itemVectors = candidate.station === NATURE_BAR
+      ? stationItems(dishes, candidate.station, embeddings).map(([item]) => item.vector)
+      : undefined;
+    stationGroups.push([{ ...candidate, vector, itemVectors }]);
   }
   return [...stationGroups, ...groupLookalikes(dishMembers, groupCos)];
 }
