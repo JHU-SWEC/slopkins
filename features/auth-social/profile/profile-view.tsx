@@ -85,7 +85,9 @@ export function ProfileView({
       <section
         className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 pt-2 [grid-template-areas:'photo_name'_'bio_bio'_'stats_stats'_'actions_actions'] md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-start md:gap-x-8 md:[grid-template-areas:'photo_name_actions'_'photo_stats_stats'_'photo_bio_bio']"
       >
-        <div className="rounded-full ring-1 ring-gray-200 [grid-area:photo]">
+        <div className={`rounded-full [grid-area:photo] ${profile.profile_skin_enabled
+          ? "ring-2 ring-brand ring-offset-4 ring-offset-background"
+          : "ring-1 ring-gray-200"}`}>
           <Avatar
             src={avatarSrc(profile.avatar_url)}
             name={name}

@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ACTIVITY_SEEN_COOKIE } from "./activity/shared";
+import { REFERRAL_COOKIE } from "./invites/shared";
 
 // What the sign-in button shows if something goes wrong before reaching Google.
 export type SignInState = { error?: string };
@@ -47,6 +48,8 @@ async function isGoogleEnabled() {
 export async function logOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
-  (await cookies()).delete(ACTIVITY_SEEN_COOKIE);
+  const cookieStore = await cookies();
+  cookieStore.delete(ACTIVITY_SEEN_COOKIE);
+  cookieStore.delete(REFERRAL_COOKIE);
   redirect("/");
 }

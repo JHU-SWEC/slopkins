@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState, type ComponentProps } from "react";
 import { logOut } from "@/features/auth-social/actions";
+import { ProfileSkinToggle } from "@/features/auth-social/invites/profile-skin-toggle";
 import { createClient } from "@/lib/supabase/client";
 import { toggleTheme } from "@/app/theme-toggle";
 import { PlateScanPrivacySettings } from "@/features/plate-scan/privacy-settings";
@@ -49,7 +51,11 @@ const ITEM =
  * it in the sidebar), dark mode, loot rarity scores and log out.
  * `children` is what's inside the button; `menuClassName` places the menu.
  */
-export function SettingsMenu({
+export function SettingsMenu(props: ComponentProps<typeof SettingsMenuContent>) {
+  return <Suspense><SettingsMenuContent {...props} /></Suspense>;
+}
+
+function SettingsMenuContent({
   className,
   buttonClassName,
   menuClassName,
@@ -60,18 +66,29 @@ export function SettingsMenu({
   menuClassName: string;
   children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [manuallyOpen, setManuallyOpen] = useState(false);
+  const returningToSettings = useSearchParams().get("settings") === "1";
+  const open = manuallyOpen || returningToSettings;
   const signedIn = useSignedIn();
   const root = useRef<HTMLDivElement>(null);
+
+  function close() {
+    setManuallyOpen(false);
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("settings") === "1") {
+      url.searchParams.delete("settings");
+      window.history.replaceState(null, "", url);
+    }
+  }
 
   // Close on a click outside or Escape.
   useEffect(() => {
     if (!open) return;
     function onPointer(event: PointerEvent) {
-      if (!root.current?.contains(event.target as Node)) setOpen(false);
+      if (root.current?.getClientRects().length && !root.current.contains(event.target as Node)) close();
     }
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape" && root.current?.getClientRects().length) close();
     }
     document.addEventListener("pointerdown", onPointer);
     document.addEventListener("keydown", onKey);
@@ -85,7 +102,7 @@ export function SettingsMenu({
     <div ref={root} className={className}>
       <button
         type="button"
-        onClick={() => setOpen((was) => !was)}
+        onClick={() => open ? close() : setManuallyOpen(true)}
         aria-label="More"
         aria-expanded={open}
         aria-haspopup="menu"
@@ -104,7 +121,7 @@ export function SettingsMenu({
             type="button"
             role="menuitem"
             onClick={() => {
-              setOpen(false);
+              close();
               startTour();
             }}
             className={`${ITEM} text-gray-700 md:hidden`}
@@ -121,8 +138,14 @@ export function SettingsMenu({
             <span className="hidden rarity:inline">Numeric Scores</span>
           </button>
           {signedIn && <PlateScanPrivacySettings itemClassName={ITEM} />}
+          {signedIn && (
+            <Link href="/invite?from=settings" role="menuitem" onClick={close} className={`${ITEM} text-gray-700`}>
+              Invite friends
+            </Link>
+          )}
+          {signedIn && <ProfileSkinToggle className={ITEM} />}
           {signedIn === false ? (
-            <Link href="/login" role="menuitem" onClick={() => setOpen(false)} className={`${ITEM} text-gray-700`}>
+            <Link href="/login" role="menuitem" onClick={close} className={`${ITEM} text-gray-700`}>
               Log In
             </Link>
           ) : (
