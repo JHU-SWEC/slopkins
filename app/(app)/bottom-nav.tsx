@@ -185,6 +185,15 @@ export function NavLinks({ pathname }: { pathname?: string }) {
 
   return (
     <>
+    {pathname && pathname !== "/feed" && (
+      <Link
+        href="/feed"
+        aria-label="Slopkins home"
+        className="winter-mobile-logo absolute top-0 left-1/2 z-30 h-8 w-12 -translate-x-1/2 place-items-center"
+      >
+        <Logo className="h-6" />
+      </Link>
+    )}
     <nav
       data-tour="tabs"
       // The notifications panel replaces the sidebar while it's open (laptops only;

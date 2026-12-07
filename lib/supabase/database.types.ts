@@ -961,6 +961,7 @@ export type Database = {
           featured_badges: string[] | null
           grade: string | null
           id: string
+          invite_emails_sent_count: number
           is_developer: boolean
           major: string | null
           profile_skin_enabled: boolean
@@ -978,6 +979,7 @@ export type Database = {
           featured_badges?: string[] | null
           grade?: string | null
           id: string
+          invite_emails_sent_count?: number
           is_developer?: boolean
           major?: string | null
           profile_skin_enabled?: boolean
@@ -994,6 +996,7 @@ export type Database = {
           featured_badges?: string[] | null
           grade?: string | null
           id?: string
+          invite_emails_sent_count?: number
           is_developer?: boolean
           major?: string | null
           profile_skin_enabled?: boolean
@@ -1179,6 +1182,10 @@ export type Database = {
       }
     }
     Functions: {
+      record_friend_invite_email_sent: {
+        Args: { p_reservation: string }
+        Returns: boolean
+      }
       reserve_friend_invite_email: {
         Args: {
           p_sender: string

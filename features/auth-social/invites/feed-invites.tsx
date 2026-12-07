@@ -1,15 +1,17 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { button } from "@/lib/ui";
 import { acknowledgeProfileSkin, dismissInvitePrompt } from "./actions";
 import { InviteLinkActions } from "./invite-link-actions";
 import { INVITE_SHARE_HINT } from "./shared";
 
-export function FeedInvites({ welcome, invitesLeft, showUnlock, referralCode, appUrl }: {
+export function FeedInvites({ welcome, invitesLeft, showUnlock, emailAvailable, referralCode, appUrl }: {
   welcome: boolean;
   invitesLeft: number;
   showUnlock: boolean;
+  emailAvailable: boolean;
   referralCode: string;
   appUrl?: string;
 }) {
@@ -61,10 +63,10 @@ export function FeedInvites({ welcome, invitesLeft, showUnlock, referralCode, ap
       <section aria-label="Friend invites" className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-gray-200 py-3 md:mt-4">
         <div className="min-w-0 flex-1 basis-36">
           <p className="text-sm font-semibold text-foreground">
-            {invitesLeft ? `${invitesLeft} ${invitesLeft === 1 ? "invite" : "invites"} left` : "Profile skin unlocked"}
+            {invitesLeft ? `${invitesLeft} ${invitesLeft === 1 ? "invite" : "invites"} left` : "Winter skin unlocked"}
           </p>
           {invitesLeft > 0 && (
-            <p className="mt-0.5 text-sm text-gray-600">Unlock a profile skin.</p>
+            <p className="mt-0.5 text-sm text-gray-600">Unlock the winter skin.</p>
           )}
         </div>
         <button ref={trigger} type="button" aria-haspopup="dialog" onClick={() => setOpen(true)} className={button("secondary", { size: "sm" })}>
@@ -88,13 +90,20 @@ export function FeedInvites({ welcome, invitesLeft, showUnlock, referralCode, ap
         >
           <div className="p-5 sm:p-6">
             <h2 id={titleId} className="font-serif text-2xl leading-tight">
-              {unlocking ? "You unlocked a profile skin" : "Invite friends"}
+              {unlocking ? "You unlocked the winter skin" : "Invite friends"}
             </h2>
             <p id={descriptionId} className="mt-2 text-sm leading-relaxed text-gray-600">
-              {unlocking ? "Five friends joined through your link. Turn on your new skin in Settings." : INVITE_SHARE_HINT}
-              {!unlocking && invitesLeft > 0 && ` Unlock your skin when ${invitesLeft === 1 ? "one more friend joins" : `${invitesLeft} more friends join`}.`}
+              {unlocking ? "Turn on the winter skin in Settings." : INVITE_SHARE_HINT}
+              {!unlocking && invitesLeft > 0 && (emailAvailable
+                ? " Unlock the winter skin by emailing five friends or having five join through your link."
+                : " Unlock the winter skin when five friends join through your link.")}
             </p>
             {!unlocking && <InviteLinkActions appUrl={appUrl} referralCode={referralCode} />}
+            {!unlocking && emailAvailable && (
+              <Link href="/invite" onClick={closeDialog} className={button("secondary", { size: "sm" })}>
+                Send an email invite
+              </Link>
+            )}
             {error && <p className="mt-3 text-sm" role="alert">Couldn’t save this. Try again.</p>}
             <button type="button" onClick={close} disabled={saving}
               className={unlocking ? `mt-5 ${button("primary", { size: "sm" })}` : button("ghost", { size: "sm" })}>
