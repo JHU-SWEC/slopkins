@@ -1,6 +1,17 @@
 export const INVITE_PROMPT_COOKIE = "slopkins_invite_prompt";
 export const REFERRAL_COOKIE = "slopkins_referral";
 export const REFERRAL_GOAL = 5;
+export const PROFILE_SKIN_ELIGIBILITY =
+  `is_developer.eq.true,invite_emails_sent_count.gte.${REFERRAL_GOAL},referral_count.gte.${REFERRAL_GOAL}`;
+
+export function winterInvitesLeft(profile: {
+  is_developer: boolean;
+  invite_emails_sent_count: number;
+  referral_count: number;
+}) {
+  if (profile.is_developer) return 0;
+  return Math.max(0, REFERRAL_GOAL - Math.max(profile.invite_emails_sent_count, profile.referral_count));
+}
 
 export function validReferralCode(code: string | undefined): code is string {
   return code?.length === 36 && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(code);

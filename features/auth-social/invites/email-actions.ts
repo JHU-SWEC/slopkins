@@ -1,6 +1,7 @@
 "use server";
 
 import { createHmac } from "node:crypto";
+import { refresh } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { isPlaceholderUsername } from "@/features/auth-social/profile/shared";
@@ -31,7 +32,8 @@ export async function sendInviteEmail(
   const body = inviteEmailText(profile.display_name || profile.username, url);
   if (body !== preview) return { message: "Your invite has changed. Refresh the page to review it." };
 
-  const { data: reservation, error } = await createAdminClient().rpc("reserve_friend_invite_email", {
+  const admin = createAdminClient();
+  const { data: reservation, error } = await admin.rpc("reserve_friend_invite_email", {
     p_sender: user.id,
     p_recipient_hash: createHmac("sha256", config.hashKey).update(email).digest("hex"),
     p_sender_limit: config.senderLimit,
@@ -51,7 +53,16 @@ export async function sendInviteEmail(
     signal: AbortSignal.timeout(5000),
   }).catch(() => null);
 
-  if (response?.ok) return { message: "Invite sent", sent: true };
+  if (response?.ok) {
+    const recordSent = () => admin.rpc("record_friend_invite_email_sent", { p_reservation: reservation });
+    const { data: recorded, error: recordError } = await recordSent();
+    const counted = recordError ? (await recordSent()).data : recorded;
+    refresh();
+    return {
+      message: counted ? "Invite sent" : "Invite sent, but we couldn’t save your winter skin progress.",
+      sent: true,
+    };
+  }
   if (!response || response.status >= 500 || response.status === 409) {
     return { message: "We couldn’t confirm delivery. You can still share your invite link." };
   }

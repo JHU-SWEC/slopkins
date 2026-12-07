@@ -10,6 +10,7 @@ import { NotificationsButton, NotificationsLink } from "./notifications-button";
 import { PageRail } from "./page-rail";
 import { MenuIcon, SettingsMenu } from "./settings-menu";
 import { TopScrim } from "./top-scrim";
+import { WinterFrame } from "@/features/winter/winter-frame";
 
 // Shared shell for the app screens (tabs, bell, settings). There's no auth
 // check here: each page decides what signed-out visitors see.
@@ -17,6 +18,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <MealLogGuideProvider>
       <div data-app className="@container min-h-screen bg-white pb-16 text-gray-900 md:pb-0 md:pl-[72px] lg:pl-52">
+        <Suspense>
+          <WinterFrame />
+        </Suspense>
         {/* The main column is 37.5rem (600px, like X and Threads). Wide screens
             (xl): every page also gets a 17rem right-hand column, like X, so the
             two sit in the same centered spot everywhere and nothing moves as you

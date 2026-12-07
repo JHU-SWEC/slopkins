@@ -12,39 +12,97 @@ html[data-theme="dark"] [data-app]:has(.winter-frame) {
   --color-on-slopkins-blue: #39151c;
 }
 
-/* The fixed shapes live at the corners, away from the logo and reading column. */
-.winter-frame {
-  --ice-top: #f3fbff;
-  --ice-mid: #c5dee9;
-  --ice-base: #9fbfce;
-  --icicle-width: min(24vw, 88px);
-  --drift-width: min(16vw, 64px);
-  position: fixed;
-  z-index: 41;
-  inset: 0;
+.winter-mobile-logo {
+  display: none;
+}
+
+@media (width < 48rem) {
+  [data-app]:has(.winter-frame) .winter-mobile-logo {
+    display: grid;
+  }
+}
+
+[data-app]:has(.winter-frame) .winter-logo::after {
+  content: "";
+  position: absolute;
+  inset: -8% 0 0;
+  background: url("/winter/logo-trim.png") center / 100% 100% no-repeat;
   pointer-events: none;
 }
 
-html[data-theme="dark"] .winter-frame {
-  --ice-top: #dceff5;
-  --ice-mid: #99c1d1;
-  --ice-base: #5e8a9e;
-}
-
-.winter-icicles,
-.winter-drifts {
-  position: absolute;
-  inset-inline: 0;
-}
-
+/* Keep the ice visible over the mobile Feed header and below its controls. */
 .winter-icicles {
-  top: 0;
-  height: 10px;
+  position: fixed;
+  z-index: 35;
+  inset: 0 0 auto;
+  pointer-events: none;
 }
 
-.winter-drifts {
-  bottom: 0;
-  height: 8px;
+.winter-frame {
+  --snow-floor: 64px;
+  position: fixed;
+  z-index: 20;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.winter-flurries {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  opacity: .66;
+  filter: brightness(.67) sepia(.45) hue-rotate(157deg);
+  mask-image: linear-gradient(90deg, #000, #000 10%, #0004 35% 65%, #000 90%);
+}
+
+html[data-theme="dark"] .winter-flurries {
+  opacity: .59;
+  filter: none;
+}
+
+.winter-flurries::before,
+.winter-flurries::after {
+  content: "";
+  position: absolute;
+  inset: calc(0px - var(--tile-height)) -25px 0;
+  background: url("/winter/flakes.png") repeat;
+  background-size: var(--tile-width) var(--tile-height);
+  animation: winter-snowfall var(--fall-time) linear infinite;
+}
+
+.winter-flurries::before {
+  --tile-width: 426px;
+  --tile-height: 384px;
+  --fall-time: 16s;
+  animation-delay: -4s;
+}
+
+.winter-flurries::after {
+  --tile-width: 554px;
+  --tile-height: 499px;
+  --fall-time: 28s;
+  background-position: 107px 76px;
+  animation-delay: -12s;
+  animation-name: winter-distant-snowfall;
+  opacity: .48;
+}
+
+@keyframes winter-snowfall {
+  50% { transform: translate(18px, calc(var(--tile-height) / 2)); }
+  to { transform: translateY(var(--tile-height)); }
+}
+
+@keyframes winter-distant-snowfall {
+  50% { transform: translate(-18px, calc(var(--tile-height) / 2)); }
+  to { transform: translateY(var(--tile-height)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .winter-flurries::before,
+  .winter-flurries::after {
+    animation: none;
+  }
 }
 
 .winter-icicles::before,
@@ -53,7 +111,17 @@ html[data-theme="dark"] .winter-frame {
 .winter-drifts::after {
   content: "";
   position: absolute;
-  inset-block: 0;
+  image-rendering: pixelated;
+  background-size: contain;
+  background-repeat: no-repeat;
+}
+
+.winter-icicles::before,
+.winter-icicles::after {
+  top: 0;
+  width: min(39vw, 254px);
+  aspect-ratio: 138 / 47;
+  background-image: url("/winter/icicles.png");
 }
 
 .winter-icicles::before,
@@ -67,42 +135,50 @@ html[data-theme="dark"] .winter-frame {
   transform: scaleX(-1);
 }
 
-.winter-icicles::before,
 .winter-icicles::after {
-  width: var(--icicle-width);
-  background: linear-gradient(to bottom, var(--ice-top) 0 20%, var(--ice-mid) 20% 65%, var(--ice-base) 65%);
-  clip-path: polygon(
-    0 0, 100% 0, 100% 20%, 94% 20%, 94% 40%, 88% 40%, 88% 20%,
-    76% 20%, 76% 40%, 70% 40%, 70% 60%, 64% 60%, 64% 40%,
-    55% 40%, 55% 20%, 46% 20%, 46% 40%, 40% 40%, 40% 80%,
-    34% 80%, 34% 100%, 28% 100%, 28% 60%, 22% 60%, 22% 40%,
-    15% 40%, 15% 60%, 9% 60%, 9% 80%, 3% 80%, 3% 60%, 0 60%
-  );
+  width: min(33vw, 210px);
 }
 
 .winter-drifts::before,
 .winter-drifts::after {
-  width: var(--drift-width);
-  background: linear-gradient(to bottom, var(--ice-top) 0 50%, var(--ice-mid) 50% 77%, var(--ice-base) 77%);
-  clip-path: polygon(
-    0 0, 14% 0, 14% 25%, 23% 25%, 23% 50%, 38% 50%, 38% 25%,
-    52% 25%, 52% 50%, 67% 50%, 67% 75%, 84% 75%, 84% 87%,
-    100% 87%, 100% 100%, 0 100%
-  );
+  bottom: var(--snow-floor);
+  width: clamp(82px, 16vw, 168px);
+  aspect-ratio: 112 / 29;
+  background-image: url("/winter/drift.png");
+}
+
+.winter-drifts::before {
+  width: clamp(86px, 18vw, 190px);
+}
+
+.winter-snowman {
+  position: absolute;
+  right: 2px;
+  bottom: calc(var(--snow-floor) + 7px);
+  width: 46px;
+  aspect-ratio: 54 / 66;
+  background: url("/winter/snowman.png") center / contain no-repeat;
+  image-rendering: pixelated;
 }
 
 @media (min-width: 48rem) {
   .winter-frame {
-    --icicle-width: min(22vw, 210px);
-    --drift-width: min(4vw, 54px);
+    --snow-floor: 0px;
   }
 
-  .winter-icicles { height: 19px; }
-  .winter-drifts { height: 15px; }
+  .winter-snowman {
+    right: 10px;
+    bottom: 13px;
+    width: 80px;
+  }
 }
 
-@media (min-width: 64rem) {
-  .winter-frame {
-    --drift-width: clamp(54px, calc((100vw - 73rem) / 2), 130px);
+@media (min-width: 80rem) {
+  .winter-snowman {
+    bottom: 34px;
+  }
+
+  .winter-drifts::after {
+    width: 188px;
   }
 }

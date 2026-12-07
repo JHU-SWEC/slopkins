@@ -3,8 +3,8 @@ import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { FeedInvites } from "@/features/auth-social/invites/feed-invites";
-import { getInviteAppUrl, INVITE_PROMPT_COOKIE, REFERRAL_GOAL } from "@/features/auth-social/invites/shared";
-import { WinterFrame } from "@/features/winter/winter-frame";
+import { getInviteEmailConfig } from "@/features/auth-social/invites/email-config";
+import { getInviteAppUrl, INVITE_PROMPT_COOKIE, winterInvitesLeft } from "@/features/auth-social/invites/shared";
 import { PagedPosts } from "@/features/feed/paged-posts";
 import { getPostPage } from "@/features/feed/pages";
 import { Logo } from "../logo";
@@ -18,7 +18,6 @@ export const metadata: Metadata = { title: "Feed · Slopkins" };
 export default function FeedPage() {
   return (
     <>
-      <WinterFrame />
       {/* Keep the mobile logo aligned with the fixed bell and settings buttons. */}
       <h1 className="sticky top-0 z-30 -mx-4 -mt-8 bg-background py-2.5 md:static md:mx-0 md:mt-0 md:bg-transparent md:py-0">
         <Logo className="mx-auto h-10 md:hidden" />
@@ -68,13 +67,15 @@ async function Feed() {
 async function FeedReferral({ supabase, userId }: { supabase: Awaited<ReturnType<typeof createClient>>; userId: string }) {
   const welcome = (await cookies()).get(INVITE_PROMPT_COOKIE)?.value === userId;
   const { data: referral } = await supabase.from("profiles")
-    .select("referral_code, referral_count, profile_skin_seen").eq("id", userId).single();
+    .select("referral_code, referral_count, invite_emails_sent_count, is_developer, profile_skin_seen")
+    .eq("id", userId).single();
   if (!referral) return null;
 
-  const invitesLeft = Math.max(0, REFERRAL_GOAL - referral.referral_count);
+  const invitesLeft = winterInvitesLeft(referral);
   return (
     <FeedInvites key={userId} welcome={welcome} invitesLeft={invitesLeft}
-      showUnlock={invitesLeft === 0 && !referral.profile_skin_seen}
+      showUnlock={invitesLeft === 0 && !referral.is_developer && !referral.profile_skin_seen}
+      emailAvailable={Boolean(getInviteEmailConfig())}
       referralCode={referral.referral_code} appUrl={getInviteAppUrl()} />
   );
 }

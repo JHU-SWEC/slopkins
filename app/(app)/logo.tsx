@@ -8,7 +8,9 @@ export function Logo({ className = "" }: { className?: string }) {
     <span
       role="img"
       aria-label="Slopkins"
-      className={`block aspect-[405/300] bg-slopkins-blue mask-[url(/logo.png)] mask-contain mask-no-repeat ${className}`}
-    />
+      className={`winter-logo relative block aspect-[405/300] ${className}`}
+    >
+      <span className="absolute inset-0 bg-slopkins-blue mask-[url(/logo.png)] mask-contain mask-no-repeat" />
+    </span>
   );
 }

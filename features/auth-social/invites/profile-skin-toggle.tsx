@@ -3,7 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { setProfileSkin } from "./actions";
-import { REFERRAL_GOAL } from "./shared";
+import { PROFILE_SKIN_ELIGIBILITY } from "./shared";
 
 export function ProfileSkinToggle({ className }: { className: string }) {
   const [enabled, setEnabled] = useState<boolean | null>(null);
@@ -17,7 +17,7 @@ export function ProfileSkinToggle({ className }: { className: string }) {
       const { data: { session } } = await supabase.auth.getSession();
       if (!active || !session) return;
       const { data } = await supabase.from("profiles").select("profile_skin_enabled")
-        .eq("id", session.user.id).gte("referral_count", REFERRAL_GOAL).maybeSingle();
+        .eq("id", session.user.id).or(PROFILE_SKIN_ELIGIBILITY).maybeSingle();
       if (active && data) setEnabled(data.profile_skin_enabled);
     }
     void load().catch(() => {});
@@ -35,7 +35,7 @@ export function ProfileSkinToggle({ className }: { className: string }) {
           setError(!saved);
           if (saved) setEnabled(!enabled);
         })}>
-        Profile skin <span className="text-xs text-gray-500" aria-hidden="true">{enabled ? "On" : "Off"}</span>
+        Winter skin <span className="text-xs text-gray-500" aria-hidden="true">{enabled ? "On" : "Off"}</span>
       </button>
       {error && <p className="px-3 pb-2 text-xs" role="alert">Couldn’t save your skin setting.</p>}
     </>
