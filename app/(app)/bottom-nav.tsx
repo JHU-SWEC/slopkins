@@ -76,6 +76,20 @@ const tabs: { href: string; label: string; laptopOnly?: boolean; icon: React.Rea
   },
 ];
 
+/**
+ * Tapping the tab for the page you're already on scrolls it back to the top
+ * (like Instagram, X and iOS tab bars) instead of doing nothing. Off the
+ * tab's own page (e.g. a hall's menu under Menus) it navigates as usual.
+ */
+function scrollToTopIfHere(pathname: string | undefined, href: string) {
+  return (event: React.MouseEvent) => {
+    if (pathname !== href) return;
+    event.preventDefault();
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+  };
+}
+
 export function BottomNav() {
   const pathname = usePathname();
   return <NavLinks pathname={pathname} />;
@@ -216,6 +230,7 @@ export function NavLinks({ pathname }: { pathname?: string }) {
                 data-tour={`tab-${tab.label.toLowerCase()}`}
                 aria-label={tab.label}
                 aria-current={active ? "page" : undefined}
+                onClick={scrollToTopIfHere(pathname, tab.href)}
                 className={`${ROW} ${color}`}
               >
                 <span className="relative">
@@ -239,6 +254,7 @@ export function NavLinks({ pathname }: { pathname?: string }) {
       <Link
         href="/feed"
         aria-label="Slopkins home"
+        onClick={scrollToTopIfHere(pathname, "/feed")}
         className="pointer-events-auto absolute left-0 top-6 hidden w-[72px] justify-center transition-opacity hover:opacity-80 md:flex lg:left-6 lg:w-auto"
       >
         <Logo className="h-10" />
