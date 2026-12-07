@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { FeedInvites } from "@/features/auth-social/invites/feed-invites";
 import { getInviteAppUrl, INVITE_PROMPT_COOKIE, REFERRAL_GOAL } from "@/features/auth-social/invites/shared";
+import { WinterFrame } from "@/features/winter/winter-frame";
 import { PagedPosts } from "@/features/feed/paged-posts";
 import { getPostPage } from "@/features/feed/pages";
 import { Logo } from "../logo";
@@ -17,6 +18,7 @@ export const metadata: Metadata = { title: "Feed · Slopkins" };
 export default function FeedPage() {
   return (
     <>
+      <WinterFrame />
       {/* Keep the mobile logo aligned with the fixed bell and settings buttons. */}
       <h1 className="sticky top-0 z-30 -mx-4 -mt-8 bg-background py-2.5 md:static md:mx-0 md:mt-0 md:bg-transparent md:py-0">
         <Logo className="mx-auto h-10 md:hidden" />

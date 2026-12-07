@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { Eatmap } from "@/features/ranking/components/eatmap";
 import { RankingsList } from "@/features/ranking/components/rankings-list";
 import { PaginatedBookmarks } from "@/features/ranking/components/WantToTry";
+import { WinterFrame } from "@/features/winter/winter-frame";
 import { button } from "@/lib/ui";
 import { ProfileTabs } from "./profile-tabs";
 import { ProfilePosts } from "./profile-posts";
@@ -56,6 +57,7 @@ export function ProfileView({
     // 32px; pt-6 pushes it to 56px so the header starts just below them.
     // Laptops have no floating buttons (they're in the sidebar).
     <div className="pt-6 text-heritage-blue md:pt-0 dark:text-white">
+      <WinterFrame />
       {/* New accounts start with a placeholder username; nudge them to pick a real one. */}
       {isOwner && isPlaceholderUsername(profile.username) && (
         // One quiet line, like the empty states: no colored block.

@@ -1,0 +1,108 @@
+[data-app]:has(.winter-frame) {
+  --color-brand: #24603b;
+  --color-on-brand: #fff9f1;
+  --color-slopkins-blue: #a12b38;
+  --color-on-slopkins-blue: #fff9f1;
+}
+
+html[data-theme="dark"] [data-app]:has(.winter-frame) {
+  --color-brand: #91d6a5;
+  --color-on-brand: #12301e;
+  --color-slopkins-blue: #ff9ca7;
+  --color-on-slopkins-blue: #39151c;
+}
+
+/* The fixed shapes live at the corners, away from the logo and reading column. */
+.winter-frame {
+  --ice-top: #f3fbff;
+  --ice-mid: #c5dee9;
+  --ice-base: #9fbfce;
+  --icicle-width: min(24vw, 88px);
+  --drift-width: min(16vw, 64px);
+  position: fixed;
+  z-index: 41;
+  inset: 0;
+  pointer-events: none;
+}
+
+html[data-theme="dark"] .winter-frame {
+  --ice-top: #dceff5;
+  --ice-mid: #99c1d1;
+  --ice-base: #5e8a9e;
+}
+
+.winter-icicles,
+.winter-drifts {
+  position: absolute;
+  inset-inline: 0;
+}
+
+.winter-icicles {
+  top: 0;
+  height: 10px;
+}
+
+.winter-drifts {
+  bottom: 0;
+  height: 8px;
+}
+
+.winter-icicles::before,
+.winter-icicles::after,
+.winter-drifts::before,
+.winter-drifts::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+}
+
+.winter-icicles::before,
+.winter-drifts::before {
+  left: 0;
+}
+
+.winter-icicles::after,
+.winter-drifts::after {
+  right: 0;
+  transform: scaleX(-1);
+}
+
+.winter-icicles::before,
+.winter-icicles::after {
+  width: var(--icicle-width);
+  background: linear-gradient(to bottom, var(--ice-top) 0 20%, var(--ice-mid) 20% 65%, var(--ice-base) 65%);
+  clip-path: polygon(
+    0 0, 100% 0, 100% 20%, 94% 20%, 94% 40%, 88% 40%, 88% 20%,
+    76% 20%, 76% 40%, 70% 40%, 70% 60%, 64% 60%, 64% 40%,
+    55% 40%, 55% 20%, 46% 20%, 46% 40%, 40% 40%, 40% 80%,
+    34% 80%, 34% 100%, 28% 100%, 28% 60%, 22% 60%, 22% 40%,
+    15% 40%, 15% 60%, 9% 60%, 9% 80%, 3% 80%, 3% 60%, 0 60%
+  );
+}
+
+.winter-drifts::before,
+.winter-drifts::after {
+  width: var(--drift-width);
+  background: linear-gradient(to bottom, var(--ice-top) 0 50%, var(--ice-mid) 50% 77%, var(--ice-base) 77%);
+  clip-path: polygon(
+    0 0, 14% 0, 14% 25%, 23% 25%, 23% 50%, 38% 50%, 38% 25%,
+    52% 25%, 52% 50%, 67% 50%, 67% 75%, 84% 75%, 84% 87%,
+    100% 87%, 100% 100%, 0 100%
+  );
+}
+
+@media (min-width: 48rem) {
+  .winter-frame {
+    --icicle-width: min(22vw, 210px);
+    --drift-width: min(4vw, 54px);
+  }
+
+  .winter-icicles { height: 19px; }
+  .winter-drifts { height: 15px; }
+}
+
+@media (min-width: 64rem) {
+  .winter-frame {
+    --drift-width: clamp(54px, calc((100vw - 73rem) / 2), 130px);
+  }
+}
