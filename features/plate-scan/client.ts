@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/client";
 import { isStationItem, stationItems, type Group } from "./candidates";
 import type { MenuDish } from "@/lib/menu-parse";
 import { decodeEmbedding, encodeEmbedding } from "./codec";
-import { CLIP_MODEL, CLIP_REVISION, MODEL, VISION_DTYPE } from "./model";
+import { CLIP_MODEL, CLIP_REVISION, MODEL, TUNED_MODEL, tunedEmbeddingsEnabled, VISION_DTYPE } from "./model";
 import { normalizeName, type Meal } from "./names";
 import { PROMPT_VERSION } from "./prompts";
 import type { ScanRequest, ScanResponse, Timings } from "./protocol";
@@ -71,27 +71,48 @@ export function createScanner(onProgress: (loaded: number, total: number) => voi
   };
 }
 
-/** Stored embeddings for these food ids, as unit vectors. Missing ids are left out. */
-export async function fetchEmbeddings(expected: ReadonlyMap<number, string>, signal?: AbortSignal, batchSize = expected.size) {
-  if (!expected.size) return new Map<number, Float32Array>();
+export type Embeddings = { vectors: Map<number, Float32Array>; model: string };
+
+/**
+ * Stored embeddings for these food ids, as unit vectors (missing ids are left
+ * out), and which model made them. Without `model`, and only when
+ * NEXT_PUBLIC_PLATE_SCAN_TUNED=1, uses the JHU fine-tuned ones when they cover
+ * every dish the original model does, else the original ones: the two never
+ * mix in one scan, since their scores aren't comparable. With the flag off the
+ * query is the same as before tuning existed.
+ */
+export async function fetchEmbeddings(
+  expected: ReadonlyMap<number, string>,
+  { signal, batchSize = expected.size, model: only }: { signal?: AbortSignal; batchSize?: number; model?: string } = {},
+): Promise<Embeddings> {
+  if (!expected.size) return { vectors: new Map(), model: only ?? MODEL };
+  const models = only ? [only] : tunedEmbeddingsEnabled ? [MODEL, TUNED_MODEL] : [MODEL];
   const client = createClient();
   const ids = [...expected.keys()];
-  const vectors = new Map<number, Float32Array>();
+  const rows: { id: number; model: string; embedding: string; scale: number }[] = [];
   for (let offset = 0; offset < ids.length; offset += batchSize) {
-    const query = client.from("dish_embeddings")
-      .select("nutrislice_food_id, name, embedding, scale")
-      .in("nutrislice_food_id", ids.slice(offset, offset + batchSize))
-      .eq("model", MODEL)
+    const filter = client.from("dish_embeddings")
+      .select("nutrislice_food_id, name, model, embedding, scale")
+      .in("nutrislice_food_id", ids.slice(offset, offset + batchSize));
+    const query = (models.length === 1 ? filter.eq("model", models[0]) : filter.in("model", models))
       .eq("prompt_version", PROMPT_VERSION);
     const { data, error } = await (signal ? query.abortSignal(signal) : query);
     if (error) throw new Error(error.message);
     for (const row of data) {
+      // A stale name means the dish was renamed since it was embedded.
       if (expected.get(row.nutrislice_food_id) === row.name) {
-        vectors.set(row.nutrislice_food_id, decodeEmbedding(row.embedding, row.scale));
+        rows.push({ id: row.nutrislice_food_id, model: row.model, embedding: row.embedding, scale: row.scale });
       }
     }
   }
-  return vectors;
+  const tuned = new Set(rows.filter((row) => row.model === TUNED_MODEL).map((row) => row.id));
+  const model = models.length === 1
+    ? models[0]
+    : tuned.size > 0 && rows.every((row) => tuned.has(row.id)) ? TUNED_MODEL : MODEL;
+  // Decode only the set that's used.
+  const vectors = new Map(rows.filter((row) => row.model === model)
+    .map((row) => [row.id, decodeEmbedding(row.embedding, row.scale)]));
+  return { vectors, model };
 }
 
 const MODEL_FILE = VISION_DTYPE === "q4" ? "vision_model_q4.onnx" : "vision_model_quantized.onnx";
@@ -122,7 +143,7 @@ export type StationResults = { status: StationStatus; items: Record<string, Chip
 /** Exposed results get exactly one snapshot, even when station work is cancelled. */
 export function recordScan(
   id: string,
-  menu: { hallSlug: string; meal: Meal | null; date: string; menuTypeSlug: string },
+  menu: { hallSlug: string; meal: Meal | null; date: string; menuTypeSlug: string; model: string },
   chips: Chip[],
   crops: Float32Array[],
   consent: Promise<string | null>,
@@ -163,7 +184,7 @@ export function recordScan(
         meal: menu.meal,
         menu_type_slug: menu.menuTypeSlug,
         served_on: menu.date,
-        model: MODEL,
+        model: menu.model,
         prompt_version: PROMPT_VERSION,
         chips: chips.map((chip) => item(chip)),
         station_results: {
@@ -197,7 +218,7 @@ export function recordScan(
 /** Fetch only items at suggested stations, in small batches for the REST URL. */
 export async function rankStations(
   dishes: MenuDish[], chips: Chip[], crops: Float32Array[],
-  signal: AbortSignal,
+  signal: AbortSignal, model: string,
 ): Promise<StationResults> {
   const stations = new Set(chips.flatMap((chip) => chip.station ? [chip.station] : []));
   if (!stations.size) return { status: "none", items: {} };
@@ -207,12 +228,12 @@ export async function rankStations(
   const batches: Map<number, string>[] = [];
   for (let offset = 0; offset < entries.length; offset += 80) batches.push(new Map(entries.slice(offset, offset + 80)));
   // Recheck the server read policy even for IDs that were visible in the first pass.
-  const reads = await Promise.allSettled(batches.map((batch) => fetchEmbeddings(batch, signal)));
+  const reads = await Promise.allSettled(batches.map((batch) => fetchEmbeddings(batch, { signal, model })));
   const vectors = new Map<number, Float32Array>();
   let failed = 0;
   for (const read of reads) {
     if (read.status === "rejected") failed++;
-    else for (const [id, vector] of read.value) vectors.set(id, vector);
+    else for (const [id, vector] of read.value.vectors) vectors.set(id, vector);
   }
   const items = Object.fromEntries([...stations].map((station) => [
     station, suggest(stationItems(dishes, station, vectors), crops, { priorMain: 0, top: 6 }),

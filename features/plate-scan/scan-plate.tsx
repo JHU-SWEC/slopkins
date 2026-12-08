@@ -12,7 +12,7 @@ import { stationLabel } from "@/lib/halls";
 import type { MenuDish } from "@/lib/menu-parse";
 import { button } from "@/lib/ui";
 import { buildCandidates, dishCandidates, isNatureBarItem, unambiguousDishes } from "./candidates";
-import { createScanner, fetchEmbeddings, FIRST_DOWNLOAD_MB, isModelCached, rankStations, recordScan, requestPersist, type Scanner, type StationResults } from "./client";
+import { createScanner, fetchEmbeddings, FIRST_DOWNLOAD_MB, isModelCached, rankStations, recordScan, requestPersist, type Embeddings, type Scanner, type StationResults } from "./client";
 import { requestScanVectorToken } from "./privacy";
 import { scaledSize } from "./crops";
 import { MODEL, TEXT_DTYPE, TEXT_VECTOR_CODEC } from "./model";
@@ -235,7 +235,7 @@ export default function ScanPlate({
       const expected = new Map(eligible
         .filter((dish) => ids.has(dish.id) || (meal !== null && isNatureBarItem(dish)))
         .map((dish) => [dish.id, dish.name]));
-      let preflight: Map<number, Float32Array> | undefined;
+      let preflight: Embeddings | undefined;
       if (meal === null) {
         const lookup = new AbortController();
         checking.current?.abort();
@@ -249,9 +249,9 @@ export default function ScanPlate({
           }) });
         };
         try {
-          const available = await step(STEPS.dishes, fetchEmbeddings(expected, lookup.signal, 80));
+          const available = await step(STEPS.dishes, fetchEmbeddings(expected, { signal: lookup.signal, batchSize: 80 }));
           preflight = available;
-          capture([...expected].filter(([foodId]) => available.has(foodId)));
+          capture([...expected].filter(([foodId]) => available.vectors.has(foodId)));
         } catch (error) {
           capture(null);
           throw error;
@@ -259,7 +259,7 @@ export default function ScanPlate({
           if (checking.current === lookup) checking.current = null;
         }
         if (!current()) return;
-        if (!preflight.size) throw new ScanError("Scanning isn't ready for this menu yet. Pick your dishes from the menu.");
+        if (!preflight.vectors.size) throw new ScanError("Scanning isn't ready for this menu yet. Pick your dishes from the menu.");
         setStatus(cached ? "processing" : "loading");
         if (!cached) requestPersist();
       }
@@ -268,12 +268,12 @@ export default function ScanPlate({
       });
       scanner.current = worker;
       const [embeddings, bitmap] = await Promise.all([
-        preflight ?? step(STEPS.dishes, fetchEmbeddings(expected, undefined, 80)),
+        preflight ?? step(STEPS.dishes, fetchEmbeddings(expected, { batchSize: 80 })),
         step(STEPS.photo, photoBitmap(file)),
         step(STEPS.model, worker.load()),
       ]);
       if (!current()) return bitmap.close();
-      if (embeddings.size === 0) {
+      if (embeddings.vectors.size === 0) {
         bitmap.close();
         throw new ScanError(
           "Scanning isn't ready for this menu yet. Pick your dishes from the menu.",
@@ -281,7 +281,7 @@ export default function ScanPlate({
         );
       }
       setStatus("processing");
-      const groups = buildCandidates(eligible, meal, embeddings, STATIONS);
+      const groups = buildCandidates(eligible, meal, embeddings.vectors, STATIONS);
       const { chips, crops, timings } = await step(STEPS.analyze, worker.suggest(bitmap, groups, DEFAULT_PRIOR_MAIN));
       if (!current()) return;
       console.info(`[plate-scan] ${crops.length} images, timings (ms)`, timings);
@@ -294,7 +294,7 @@ export default function ScanPlate({
       setResult({ chips, thumb: thumb.current });
       markRunning(false);
       setStatus("suggestions");
-      const log = recordScan(id, { hallSlug, meal, date, menuTypeSlug }, chips, crops, consent);
+      const log = recordScan(id, { hallSlug, meal, date, menuTypeSlug, model: embeddings.model }, chips, crops, consent);
       recording.current = log;
       onScanReady(id, log.completion);
       const controller = new AbortController();
@@ -309,7 +309,7 @@ export default function ScanPlate({
         };
         const timeout = window.setTimeout(() => finish({ status: "timeout", items: {} }), 5000);
         cancelStations.current = () => finish({ status: "cancelled", items: {} });
-        void rankStations(eligible, chips, crops, controller.signal).then((results) => {
+        void rankStations(eligible, chips, crops, controller.signal, embeddings.model).then((results) => {
           if (!controller.signal.aborted) finish(results);
         }).catch(() => {
           if (!controller.signal.aborted) finish({ status: "failed", items: {} });
