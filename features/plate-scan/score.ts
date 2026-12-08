@@ -28,7 +28,7 @@ export const DEFAULT_PRIOR_MAIN = Math.log(1.5);
  */
 const FAMILY_MERGE_WITHIN = Math.log(3);
 /** OpenAI CLIP's logit scale. */
-const LOGIT_SCALE = 100;
+export const LOGIT_SCALE = 100;
 
 /**
  * Combine overview evidence with the strongest local evidence per dish.

@@ -8,6 +8,21 @@ export const CLIP_MODEL = "Xenova/clip-vit-base-patch32";
 export const CLIP_REVISION = "6b7c523703ae26e39be4b03774966f8571c7f523";
 /** Stored with each embedding (dish_embeddings.model). */
 export const MODEL = `clip-vit-b32@${CLIP_REVISION.slice(0, 8)}`;
+/**
+ * Embeddings from the text encoder fine-tuned on JHU meals
+ * (scripts/plate-scan/train/). Same image encoder, so phones download
+ * nothing new. Each promotion overwrites these rows; plate_scan_models
+ * records which training run was live when.
+ */
+export const TUNED_MODEL = `${MODEL}+jhu`;
+
+/**
+ * Use dish vectors from the fine-tuned text encoder (scripts/plate-scan/train/)
+ * when they cover a tab. Off by default: the pipeline can train and promote
+ * models without changing what phones see. Read at build time, so turning it
+ * off again is a redeploy.
+ */
+export const tunedEmbeddingsEnabled = process.env.NEXT_PUBLIC_PLATE_SCAN_TUNED === "1";
 
 /** Changing these incompatibly also requires a new prompt lookup version. */
 export const TEXT_DTYPE = "fp32";

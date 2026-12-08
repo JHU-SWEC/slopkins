@@ -20,17 +20,17 @@
 import { existsSync } from "node:fs";
 import { readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import sharp from "sharp";
 import type { MenuDish } from "@/lib/menu-parse";
 import { buildCandidates, dishCandidates, unambiguousDishes, type Group } from "@/features/plate-scan/candidates";
 import { decodeEmbedding } from "@/features/plate-scan/codec";
-import { GRID_LAYOUT, OVERVIEW_CROPS, PAD_RGB, gridCrops, overviewCrops, LONG_SIDE } from "@/features/plate-scan/crops";
+import { GRID_LAYOUT, OVERVIEW_CROPS } from "@/features/plate-scan/crops";
 import { MODEL, VISION_DTYPE, type VisionDtype } from "@/features/plate-scan/model";
 import { isComposite, normalizeName, SKIP_STATIONS, type Meal } from "@/features/plate-scan/names";
 import { PROMPT_VERSION } from "@/features/plate-scan/prompts";
 import { suggest, toChip, type Chip } from "@/features/plate-scan/score";
-import { SLIC_LAYOUT, slicCrops, slicSampleSize } from "@/features/plate-scan/slic";
+import { SLIC_LAYOUT } from "@/features/plate-scan/slic";
 import { imageEncoder } from "./plate-scan/clip";
+import { cropImages } from "./plate-scan/crop-photo";
 import { findMenu, isCaptureId, matchesScanCapture, type CaptureDish, type ScanCapture } from "./plate-scan/menus";
 import { dishVectorKey } from "./plate-scan/vector-key";
 
@@ -297,7 +297,7 @@ async function photoVectors(photos: Photo[], dtype: VisionDtype) {
     if (cache[photo.file]?.mtime !== mtime) {
       encode ??= await imageEncoder(dtype);
       const start = performance.now();
-      const images = await cropImages(file);
+      const images = await cropImages(file, { grid: USE_GRID, slic: USE_SLIC });
       const vectors: Float32Array[] = [];
       for (let offset = 0; offset < images.length; offset += OVERVIEW_CROPS) {
         vectors.push(...await encode(images.slice(offset, offset + OVERVIEW_CROPS)));
@@ -315,38 +315,6 @@ async function photoVectors(photos: Photo[], dtype: VisionDtype) {
     await writeFile(cacheFile, JSON.stringify(cache));
   }
   return out;
-}
-
-// Same geometry as the phone (crops.ts): EXIF-rotated, long side 768, then
-// each crop padded to a gray square. Resizing differs slightly from a canvas.
-async function cropImages(file: string) {
-  const { data, info } = await sharp(file)
-    .rotate()
-    .resize({ width: LONG_SIDE, height: LONG_SIDE, fit: "inside", withoutEnlargement: true })
-    .removeAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true });
-  const [r, g, b] = PAD_RGB;
-  const regions = USE_GRID ? gridCrops(info.width, info.height) : overviewCrops(info.width, info.height);
-  if (USE_SLIC) {
-    const { width, height } = slicSampleSize(info.width, info.height);
-    const thumbnail = await sharp(data, { raw: { width: info.width, height: info.height, channels: 3 } })
-      .resize(width, height, { fit: "fill" })
-      .ensureAlpha()
-      .raw()
-      .toBuffer();
-    regions.push(...slicCrops(thumbnail, width, height, info.width, info.height));
-  }
-  return Promise.all(
-    regions.map(async (c) => {
-      const square = await sharp(data, { raw: { width: info.width, height: info.height, channels: 3 } })
-        .extract({ left: c.sx, top: c.sy, width: c.sw, height: c.sh })
-        .extend({ top: c.dy, bottom: c.size - c.sh - c.dy, left: c.dx, right: c.size - c.sw - c.dx, background: { r, g, b } })
-        .raw()
-        .toBuffer();
-      return { data: new Uint8Array(square), width: c.size, height: c.size };
-    }),
-  );
 }
 
 // ---------- reporting ----------
