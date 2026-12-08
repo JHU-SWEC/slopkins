@@ -1,9 +1,10 @@
-import { connection } from "next/server";
 import { PROFILE_SKIN_ELIGIBILITY } from "@/features/auth-social/invites/shared";
+import { connection } from "next/server";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 
 export async function WinterFrame() {
-  // Reads the signed-in user (its token check uses the clock): request time only, never prerendered.
+  // Wait for the real request: the sign-in check reads the clock, which
+  // Next.js doesn't allow while it's preparing pages ahead of time.
   await connection();
   const supabase = await createClient();
   const { data: { user } } = await getSignedInUser(supabase);

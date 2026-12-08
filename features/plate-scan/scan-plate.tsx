@@ -493,34 +493,7 @@ export default function ScanPlate({
                   )}
                 </li>
               ) : chip.alternates.length > 0 ? (
-                <li key={`dish:${chip.ids[0]}:${result.thumb}`}>
-                  <details className="group border-t border-gray-300/60">
-                    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-slopkins-blue [&::-webkit-details-marker]:hidden">
-                      <span className="min-w-0 flex-1 text-[17px]">{chip.label}</span>
-                      <span className="shrink-0 text-sm font-medium text-slopkins-blue">
-                        {chip.alternates.length + 1} options
-                      </span>
-                      <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" className="size-4 shrink-0 group-open:rotate-180">
-                        <path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    </summary>
-                    <ul aria-label={`${chip.label} options`} className="mb-2 space-y-1 pl-3">
-                      {[chip, ...chip.alternates.map((option): Chip => ({ ...option, kind: "dish", alternates: [] }))].map((option) => (
-                        <li key={option.ids[0]}>
-                          <button
-                            type="button"
-                            aria-pressed={isPicked(option.ids)}
-                            onClick={() => toggleSuggestion(option)}
-                            className="flex min-h-11 w-full items-center gap-3 rounded-lg px-2 py-1 text-left hover:bg-gray-100"
-                          >
-                            <span className="min-w-0 flex-1">{option.label}</span>
-                            <PickMark on={isPicked(option.ids)} />
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </details>
-                </li>
+                <OptionsRow key={`dish:${chip.ids[0]}:${result.thumb}`} chip={chip} isPicked={isPicked} onToggle={toggleSuggestion} />
               ) : (
                 <li key={`dish:${chip.ids[0]}`}>
                   <button type="button" aria-pressed={isPicked(chip.ids)} onClick={() => toggleSuggestion(chip)} className={ROW}>
@@ -634,6 +607,50 @@ const ROW = "flex w-full items-center gap-3 border-t border-gray-300/60 py-2.5 t
 // A station row highlights when open, so it gets side padding, pulled out so
 // its text still lines up with the dish rows.
 const STATION_ROW = "-mx-3 flex w-[calc(100%+1.5rem)] items-center gap-3 border-t border-gray-300/60 px-3 py-2.5 text-left";
+
+/**
+ * A suggestion with lookalike or same-family options ("3 chicken options"),
+ * as a dropdown. Closed, it names what you picked (else the best guess) and
+ * shows the same mark as a plain row, so a pick never hides inside it.
+ */
+function OptionsRow({ chip, isPicked, onToggle }: { chip: Chip; isPicked: (ids: number[]) => boolean; onToggle: (chip: Chip) => void }) {
+  const options = [chip, ...chip.alternates.map((option): Chip => ({ ...option, kind: "dish", alternates: [] }))];
+  const picked = options.filter((option) => isPicked(option.ids));
+  return (
+    <li>
+      <details className="group border-t border-gray-300/60">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 py-2.5 text-left focus-visible:outline-2 focus-visible:outline-slopkins-blue [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0 flex-1 text-[17px]">
+            {picked.length ? picked.map((option) => option.label).join(", ") : chip.label}
+          </span>
+          <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-slopkins-blue">
+            {options.length} {chip.family ? `${chip.family} ` : ""}options
+            <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" className="size-4 group-open:rotate-180">
+              <path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </span>
+          <PickMark on={picked.length > 0} />
+        </summary>
+        {/* -mr-2 offsets the buttons' padding so their marks line up with every other row's. */}
+        <ul aria-label={`${chip.label} options`} className="-mr-2 mb-2 space-y-1 pl-3">
+          {options.map((option) => (
+            <li key={option.ids[0]}>
+              <button
+                type="button"
+                aria-pressed={isPicked(option.ids)}
+                onClick={() => onToggle(option)}
+                className="flex min-h-11 w-full items-center gap-3 rounded-lg px-2 py-1 text-left hover:bg-gray-100"
+              >
+                <span className="min-w-0 flex-1">{option.label}</span>
+                <PickMark on={isPicked(option.ids)} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </li>
+  );
+}
 
 /** The round mark on a suggestion row: an ink check when it's on your plate. */
 function PickMark({ on }: { on: boolean }) {
