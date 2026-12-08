@@ -5,10 +5,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition, type RefObject } from "react";
 import { dishCandidates, unambiguousDishes } from "@/features/plate-scan/candidates";
-import { buildPlates, type BuiltPlate, type Preferences } from "@/features/plate-builder/build";
+import { buildPlates, fits, type BuiltPlate, type Diet, type Preferences } from "@/features/plate-builder/build";
 import { PlateBuilderSheet } from "@/features/plate-builder/plate-builder-sheet";
-import { hideDish, loadHiddenDishes } from "@/features/plate-builder/hidden";
+import { hideDish, loadHiddenDishes, unhideDish } from "@/features/plate-builder/hidden";
 import { dishMacros, PlateMacros } from "@/features/plate-builder/plate-macros";
+import { sauceSuggestions } from "@/features/plate-builder/sauces";
 import { useMealPhoto } from "@/features/ranking/components/meal-photo-picker";
 import { parseDraft, readDraftRaw, saveDraft, type MealDishSource } from "@/features/ranking/draft";
 import { SENTIMENT_STYLES } from "@/features/ranking/components/styles";
@@ -146,6 +147,14 @@ export function MenuPicker({
     index: number;
     note: string | null;
   } | null>(null);
+  // Just hid a dish from built plates: "<dish> hidden from Build a plate · Undo",
+  // with what to put back on Undo (the builder's state and your plate before).
+  const [justHidden, setJustHidden] = useState<{ dish: MenuDish; built: NonNullable<typeof built>; picks: MenuDish[] } | null>(null);
+  useEffect(() => {
+    if (!justHidden) return;
+    const timer = setTimeout(() => setJustHidden(null), 8000);
+    return () => clearTimeout(timer);
+  }, [justHidden]);
   if (!guideActive && scanFile) {
     setScanFile(null);
     setScanBusy(false);
@@ -384,8 +393,12 @@ export function MenuPicker({
 
   /** Puts a built plate on this tab's plate, replacing what was there, ready to edit or rate. */
   function applyBuiltPlate(builtPlate: BuiltPlate) {
+    applyDishes([builtPlate.main, ...builtPlate.sides]);
+  }
+
+  /** Makes these dishes this tab's plate, replacing what was there, ready to edit or rate. */
+  function applyDishes(dishes: MenuDish[]) {
     if (handoff.current) return;
-    const dishes = [builtPlate.main, ...builtPlate.sides];
     sourcesByPlate.current.set(plateKey, new Map(dishes.map((dish) => {
       const unique = tab.dishes.filter((row) => row.id === dish.id).length === 1;
       return [dish.id, unique ? { tab: tab.menuTypeSlug, station: dish.station, name: dish.name } : null];
@@ -402,6 +415,7 @@ export function MenuPicker({
   /** Builds plates and puts one on your plate: the best, or the first that keeps what `keep` says. */
   function buildPlate(prefs: Preferences, hidden = loadHiddenDishes(), keep?: (plate: BuiltPlate) => boolean) {
     setBuilderOpen(false);
+    setJustHidden(null);
     const result = buildPlates(tab.dishes, tab.meal, prefs, scores, hidden);
     const index = Math.max(0, keep ? result.plates.findIndex(keep) : 0);
     setBuilt({ plateKey, prefs, plates: result.plates, index, note: result.note });
@@ -417,12 +431,22 @@ export function MenuPicker({
     const rest = picks.filter((pick) => pick.id !== dish.id).map((pick) => pick.id);
     const ids = (plate: BuiltPlate) => [plate.main, ...plate.sides].map((d) => d.id);
     const keepsAll = (plate: BuiltPlate) => rest.every((id) => ids(plate).includes(id));
-    const hidden = hideDish(dish.id);
+    const hidden = hideDish(dish);
     const result = buildPlates(tab.dishes, tab.meal, built.prefs, scores, hidden);
     const keep = result.plates.some(keepsAll)
       ? keepsAll
       : (plate: BuiltPlate) => rest.includes(plate.main.id);
     buildPlate(built.prefs, hidden, keep);
+    setJustHidden({ dish, built, picks });
+  }
+
+  /** Undo a hide: the dish can be built with again, and the plate is what it was. */
+  function undoHide() {
+    if (!justHidden || handoff.current) return;
+    unhideDish(justHidden.dish.id);
+    setBuilt(justHidden.built);
+    applyDishes(justHidden.picks);
+    setJustHidden(null);
   }
 
   function tryAnotherPlate() {
@@ -725,6 +749,14 @@ export function MenuPicker({
       {built && built.plateKey === plateKey && built.plates.length === 0 && (
         <p role="status" className="mt-2 text-sm text-gray-500">
           Nothing on {tab.label.toLowerCase()} fits those answers. Try fewer dietary needs.
+          {justHidden && (
+            <>
+              {" "}
+              <button type="button" onClick={undoHide} className="font-medium text-foreground hover:underline">
+                Undo hiding {justHidden.dish.name}
+              </button>
+            </>
+          )}
         </p>
       )}
       {/* The plate the builder made, right under the button: what's on your plate now, so edits show here too. */}
@@ -737,16 +769,28 @@ export function MenuPicker({
             </button>
           </div>
           {built.note && <p className="mt-1 text-sm text-gray-500">{built.note}</p>}
+          {justHidden && (
+            <p role="status" className="mt-2 flex items-baseline gap-3 rounded-lg bg-gray-100 px-3 py-2 text-[13px] text-gray-600">
+              <span className="min-w-0 flex-1">{justHidden.dish.name} hidden from Build a plate</span>
+              <button type="button" onClick={undoHide} className="shrink-0 font-medium text-foreground hover:underline">
+                Undo
+              </button>
+            </p>
+          )}
           <ul className="mt-2">
             {picks.map((dish) => (
               <li key={dish.id} className="flex items-baseline gap-3 border-b border-gray-300/50 py-2 last:border-b-0">
                 <span className="min-w-0 flex-1">
-                  <span className="block font-serif text-[1.05rem] leading-tight">{dish.name}</span>
+                  <span className="flex items-baseline gap-2">
+                    <span className="min-w-0 font-serif text-[1.05rem] leading-tight">{dish.name}</span>
+                    {SHOW_BUILT_PLATE_SCORES && scores[dish.id] && <Score score={scores[dish.id]} />}
+                  </span>
                   <span className="block text-[13px] text-gray-500">{stationLabel(dish.station, tab.meal)}</span>
                   {/* Said macros matter: each dish's, one serving. */}
                   {built.prefs.macros && (
                     <span className="block text-[13px] tabular-nums text-gray-500">{dishMacros(dish)}</span>
                   )}
+                  <SauceLine dish={dish} menu={tab.dishes} meal={tab.meal} diets={built.prefs.diets} />
                 </span>
                 {!built.prefs.macros && showMacros && dish.calories !== null && (
                   <span className="shrink-0 text-[13px] tabular-nums text-gray-500">{dish.calories} cal</span>
@@ -766,7 +810,15 @@ export function MenuPicker({
               </li>
             ))}
           </ul>
-          {built.prefs.macros && <PlateMacros dishes={picks} goal={built.prefs.macros} />}
+          {built.prefs.macros && (
+            <PlateMacros
+              dishes={picks}
+              goal={built.prefs.macros}
+              // Only while the plate is still the one built (not after you swap dishes).
+              extraForCalories={built.plates[built.index]?.extraForCalories &&
+                picks.length === 4 && [built.plates[built.index].main, ...built.plates[built.index].sides].every((dish) => plate.has(dish.id))}
+            />
+          )}
           {!built.prefs.macros && showMacros && (() => {
             const totals = mealTotals(picks.map((dish) => ({ dish, servings: 1 }))).nutrition;
             return totals.calories !== null && (
@@ -1057,6 +1109,33 @@ export function MenuPicker({
     </div>
   );
 }
+
+/**
+ * Built plates: "Try with Buffalo Sauce (Passport) or Ranch Dressing", from
+ * sauces on this menu; the station shows when it's not the dish's own.
+ */
+function SauceLine({ dish, menu, meal, diets }: { dish: MenuDish; menu: MenuDish[]; meal: MenuTab["meal"]; diets: Diet[] }) {
+  const sauces = sauceSuggestions(dish, menu, (sauce) => diets.every((diet) => fits(sauce, diet)));
+  if (sauces.length === 0) return null;
+  return (
+    <span className="block text-[13px] text-gray-500">
+      Try with{" "}
+      {sauces.map((sauce, index) => (
+        <span key={sauce.id}>
+          {index > 0 && " or "}
+          <span className="text-gray-600">{sauce.name}</span>
+          {sauce.station !== dish.station && <span className="text-gray-400"> ({stationLabel(sauce.station, meal)})</span>}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * Built plates show each dish's community score next to its name, like the menu
+ * rows. On trial: set false to hide them (a low score stands out on a suggestion).
+ */
+const SHOW_BUILT_PLATE_SCORES = true;
 
 /** A tab's plate before anything's picked. Shared and never changed (setPlate always copies). */
 const NO_PICKS: Map<number, MenuDish> = new Map();

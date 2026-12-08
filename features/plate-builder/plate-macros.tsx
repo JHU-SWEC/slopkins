@@ -32,7 +32,16 @@ const MORE_STATS: { key: keyof Nutrition; label: string; unit: string }[] = [
  * macros matter: calories, protein, carbs and fat up top, then fiber, sugar and
  * sodium, and whether it lands in the calorie range they picked.
  */
-export function PlateMacros({ dishes, goal }: { dishes: MenuDish[]; goal: NonNullable<Preferences["macros"]> }) {
+export function PlateMacros({
+  dishes,
+  goal,
+  extraForCalories = false,
+}: {
+  dishes: MenuDish[];
+  goal: NonNullable<Preferences["macros"]>;
+  /** The builder added a third side to reach the calorie range. */
+  extraForCalories?: boolean;
+}) {
   const { nutrition, incomplete } = mealTotals(dishes.map((dish) => ({ dish, servings: 1 })));
   if (nutrition.calories === null) return null;
   const range = CALORIE_TARGETS.find((t) => t.value === goal.calories)!;
@@ -62,6 +71,7 @@ export function PlateMacros({ dishes, goal }: { dishes: MenuDish[]; goal: NonNul
       <p className="mt-1 text-[13px] text-gray-500">
         One serving of each.{" "}
         {fits ? `Fits your ${range.label.toLowerCase()} cal goal` : `Outside your ${range.label.toLowerCase()} cal goal`}, {proteinLabel}.
+        {extraForCalories && (fits ? " Added a fourth dish to reach it." : " Added a fourth dish to get closer.")}
         {missing.length > 0 && ` Some dishes don't list ${missing.join(", ")}, so those totals run low.`}
       </p>
     </div>

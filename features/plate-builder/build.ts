@@ -4,6 +4,7 @@
 // nutrition, the main-dish guess (MenuDish.isMain) and community scores.
 import { isComposite, isCondiment, SKIP_STATIONS, type Meal } from "@/features/plate-scan/names";
 import type { MenuDish } from "@/lib/menu-parse";
+import { isSauce } from "./sauces";
 
 export type Craving = "chicken" | "beef" | "pork" | "fish" | "vegetarian" | "any";
 export type Diet = "vegetarian" | "vegan" | "halal" | "gluten-free" | "dairy-free" | "no-pork";
@@ -23,6 +24,8 @@ export type BuiltPlate = {
   /** Total calories when every dish posts them. */
   calories: number | null;
   protein: number | null;
+  /** A third side added only because the main and two sides fell short of the calorie range. */
+  extraForCalories?: boolean;
 };
 
 export type BuildResult = {
@@ -93,7 +96,8 @@ function isPork(dish: MenuDish) {
   return has(dish, "Pork") || (PORK.test(dish.name) && !POULTRY.test(dish.name) && !isMeatless(dish));
 }
 
-function fits(dish: MenuDish, diet: Diet) {
+/** The dish meets a dietary need, going by the menu's tags. */
+export function fits(dish: MenuDish, diet: Diet) {
   switch (diet) {
     case "vegetarian":
       return isMeatless(dish);
@@ -130,7 +134,8 @@ export function matchesCraving(dish: MenuDish, craving: Craving) {
 
 /** Something you'd put on a plate as food: not a condiment, drink bar or topping. */
 function isFood(dish: MenuDish) {
-  return !SKIP_STATIONS.has(dish.station) && !isCondiment(dish.name);
+  // Sauces are suggested with dishes (sauces.ts), never a dish themselves.
+  return !SKIP_STATIONS.has(dish.station) && !isCondiment(dish.name) && !isSauce(dish);
 }
 
 function proteinOf(dish: MenuDish) {
@@ -180,20 +185,33 @@ function rankPlates(mains: MenuDish[], sides: MenuDish[], prefs: Preferences, sc
       sideSets.push([a]);
       for (const b of options.slice(i + 1)) if (b.station !== a.station && b.id !== a.id) sideSets.push([a, b]);
     });
+    // A main and two sides short of the calorie range may take a third side,
+    // from yet another station, to reach it. It earns nothing on its own, so
+    // it's only chosen when it closes the gap.
+    if (target && target.min > 0) {
+      for (const pair of sideSets.filter((set) => set.length === 2)) {
+        const pairCalories = total([main, ...pair], (dish) => dish.calories);
+        if (pairCalories === null || pairCalories >= target.min) continue;
+        for (const extra of options) {
+          if (pair.includes(extra) || pair.some((side) => side.station === extra.station || side.id === extra.id)) continue;
+          sideSets.push([...pair, extra]);
+        }
+      }
+    }
     for (const sideSet of sideSets) {
       const dishes = [main, ...sideSet];
       const calories = total(dishes, (dish) => dish.calories);
       const protein = total(dishes, (dish) => dish.nutrition.protein);
-      // The main matters most; each side adds a little, so a plate gets its sides
-      // unless they'd push it well out of the calorie range.
-      let score = value.get(main)! + sideSet.reduce((sum, side) => sum + 0.4 * value.get(side)!, 0);
+      // The main matters most; each of the first two sides adds a little, so a
+      // plate gets its sides unless they'd push it well out of the calorie range.
+      let score = value.get(main)! + sideSet.slice(0, 2).reduce((sum, side) => sum + 0.4 * value.get(side)!, 0);
       if (target && calories !== null) {
         const miss = calories < target.min ? target.min - calories : calories > target.max ? calories - target.max : 0;
         score -= miss / 60;
       }
       // Macros asked for but a dish doesn't post them: can't promise the range.
       if (target && calories === null) score -= 2;
-      plates.push({ plate: { main, sides: sideSet, calories, protein }, score });
+      plates.push({ plate: { main, sides: sideSet, calories, protein, extraForCalories: sideSet.length === 3 }, score });
     }
   }
   plates.sort((a, b) => b.score - a.score);
@@ -223,6 +241,34 @@ const CRAVING_WORDS: Record<Craving, string> = {
   any: "main",
 };
 
+/** Could be a plate's main: an entrée, or on a menu without clear entrées, any real portion. */
+function canBeMain(dish: MenuDish) {
+  return !NOT_SIDES.test(dish.name) && (dish.calories ?? 200) >= 150;
+}
+
+/** Could be a side: not an entrée, a drink, dessert, topping, bar ingredient or garnish. */
+function canBeSide(dish: MenuDish, meal: Meal | null) {
+  return !dish.isMain && !NOT_SIDES.test(dish.name) && dish.station !== "Bakery" &&
+    (dish.station === "Nature Bar" ? FRUIT.test(dish.name) : !isComposite(dish.station, meal)) &&
+    // A real side, not a garnish, when the menu says how much it is.
+    (dish.calories === null || dish.calories >= 40);
+}
+
+/**
+ * Every dish the builder could ever put on a plate from this menu, before
+ * anyone's answers: for checking what it considers food (see
+ * scripts/plate-builder-candidates.ts).
+ */
+export function plateCandidates(dishes: MenuDish[], meal: Meal | null) {
+  const unique = [...new Map(dishes.filter(isFood).map((dish) => [dish.id, dish])).values()];
+  return {
+    mains: unique.filter((dish) => dish.isMain),
+    // Used when a menu has no entrées, or none matches the craving.
+    fallbackMains: unique.filter((dish) => !dish.isMain && canBeMain(dish)),
+    sides: unique.filter((dish) => canBeSide(dish, meal)),
+  };
+}
+
 export function buildPlates(
   dishes: MenuDish[],
   meal: Meal | null,
@@ -237,13 +283,13 @@ export function buildPlates(
 
   let mainPool = unique.filter((dish) => dish.isMain);
   // A menu with no clear mains (the BLC cafe posts no nutrition): any real portion will do.
-  if (mainPool.length === 0) mainPool = unique.filter((dish) => !NOT_SIDES.test(dish.name) && (dish.calories ?? 200) >= 150);
+  if (mainPool.length === 0) mainPool = unique.filter(canBeMain);
 
   let note: string | null = null;
   let mains = mainPool.filter((dish) => matchesCraving(dish, prefs.craving));
   if (mains.length === 0) {
     // Fall back to any dish that matches the craving, then to any main.
-    mains = unique.filter((dish) => matchesCraving(dish, prefs.craving) && !NOT_SIDES.test(dish.name) && (dish.calories ?? 200) >= 150);
+    mains = unique.filter((dish) => matchesCraving(dish, prefs.craving) && canBeMain(dish));
     if (mains.length === 0 && prefs.craving !== "any") {
       note = `No ${CRAVING_WORDS[prefs.craving]} on this menu${prefs.diets.length ? " that fits your needs" : ""}, so here's the best fit.`;
       mains = mainPool;
@@ -251,22 +297,25 @@ export function buildPlates(
   }
   if (mains.length === 0) return { plates: [], note: null };
 
-  mains = mains
-    .map((dish) => ({ dish, value: dishValue(dish, prefs, scores, true, meal) }))
-    .sort((a, b) => b.value - a.value)
-    .slice(0, TOP_MAINS)
-    .map(({ dish }) => dish);
+  // A calorie goal to reach (500+, 800+): also look at the most filling
+  // options, not only the best-liked, so a plate isn't left short.
+  const minCalories = prefs.macros ? CALORIE_TARGETS.find((t) => t.value === prefs.macros!.calories)!.min : 0;
+  const best = (pool: MenuDish[], isMain: boolean, count: number, filling: number) => {
+    const ranked = pool
+      .map((dish) => ({ dish, value: dishValue(dish, prefs, scores, isMain, meal) }))
+      .sort((a, b) => b.value - a.value)
+      .map(({ dish }) => dish);
+    const picked = ranked.slice(0, count);
+    if (minCalories > 0) {
+      const heaviest = [...pool].sort((a, b) => (b.calories ?? 0) - (a.calories ?? 0)).slice(0, filling);
+      for (const dish of heaviest) if (!picked.includes(dish)) picked.push(dish);
+    }
+    return picked;
+  };
 
+  mains = best(mains, true, TOP_MAINS, 3);
   const mainIds = new Set(mains.map((dish) => dish.id));
-  const sides = unique
-    .filter((dish) => !dish.isMain && !mainIds.has(dish.id) && !NOT_SIDES.test(dish.name) && dish.station !== "Bakery")
-    .filter((dish) => (dish.station === "Nature Bar" ? FRUIT.test(dish.name) : !isComposite(dish.station, meal)))
-    // A real side, not a garnish, when the menu says how much it is.
-    .filter((dish) => dish.calories === null || dish.calories >= 40)
-    .map((dish) => ({ dish, value: dishValue(dish, prefs, scores, false, meal) }))
-    .sort((a, b) => b.value - a.value)
-    .slice(0, TOP_SIDES)
-    .map(({ dish }) => dish);
+  const sides = best(unique.filter((dish) => !mainIds.has(dish.id) && canBeSide(dish, meal)), false, TOP_SIDES, 5);
 
   return { plates: rankPlates(mains, sides, prefs, scores, meal), note };
 }

@@ -12,7 +12,7 @@ import {
   type Preferences,
   type ProteinGoal,
 } from "./build";
-import { loadHiddenDishes, unhideAllDishes } from "./hidden";
+import { loadHiddenList, unhideDish, type HiddenDish } from "./hidden";
 
 const STORAGE_KEY = "slopkins:plate-builder";
 
@@ -71,8 +71,9 @@ export function PlateBuilderSheet({
   const ref = useRef<HTMLDialogElement>(null);
   const [answers, setAnswers] = useState<Answers>(EMPTY);
   const [step, setStep] = useState<Step>("craving");
-  // How many dishes you've hidden from built plates, so they can come back.
-  const [hiddenCount, setHiddenCount] = useState(0);
+  // Dishes you've hidden from built plates, listed on demand so they can come back.
+  const [hidden, setHidden] = useState<HiddenDish[]>([]);
+  const [showHidden, setShowHidden] = useState(false);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -81,7 +82,8 @@ export function PlateBuilderSheet({
       // Each opening starts over at the first question, with last time's answers picked.
       setAnswers(loadAnswers());
       setStep("craving");
-      setHiddenCount(loadHiddenDishes().size);
+      setHidden(loadHiddenList());
+      setShowHidden(false);
       dialog.showModal();
     }
     if (!open && dialog.open) dialog.close();
@@ -222,20 +224,33 @@ export function PlateBuilderSheet({
               ← Back
             </button>
           )}
-          {step === "craving" && hiddenCount > 0 && (
-            <p className="mt-4 text-[13px] text-gray-400">
-              {hiddenCount} {hiddenCount === 1 ? "dish" : "dishes"} hidden from built plates ·{" "}
+          {step === "craving" && hidden.length > 0 && (
+            <div className="mt-4 text-[13px] text-gray-400">
               <button
                 type="button"
-                onClick={() => {
-                  unhideAllDishes();
-                  setHiddenCount(0);
-                }}
+                aria-expanded={showHidden}
+                onClick={() => setShowHidden(!showHidden)}
                 className="underline underline-offset-4 hover:text-foreground"
               >
-                Unhide all
+                {hidden.length} {hidden.length === 1 ? "dish" : "dishes"} hidden from built plates
               </button>
-            </p>
+              {showHidden && (
+                <ul className="mt-2 max-h-48 overflow-y-auto">
+                  {hidden.map((dish) => (
+                    <li key={dish.id} className="flex items-center gap-3 border-b border-gray-200 py-1.5 last:border-b-0">
+                      <span className="min-w-0 flex-1 truncate text-gray-600">{dish.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => setHidden(unhideDish(dish.id))}
+                        className="shrink-0 text-foreground hover:underline"
+                      >
+                        Unhide
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           )}
         </div>
       )}
