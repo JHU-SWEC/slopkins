@@ -17,6 +17,7 @@ import { DayMenu, type MenuDay } from "./day-switcher";
 import { HallFriends, HallHeading } from "./hall-heading";
 import { MenuPicker } from "./menu-picker";
 import { extendedScanTabEnabled, plateScanEnabled } from "@/features/plate-scan/flag";
+import { plateBuilderEnabled } from "@/features/plate-builder/flag";
 import { getFriendsByHall } from "@/features/dining/hall-summaries";
 
 // Cache Components needs at least one param to prerender.
@@ -144,6 +145,7 @@ async function HallMenu({
         canScan={plateScanEnabled && isToday && !!user}
         extendedScanTabs={plateScanEnabled && isToday && user && (hall.slug !== "levering" || freshLeveringMenu(tabs)) ? tabs.filter((tab) =>
           extendedScanTabEnabled(hall.slug, tab.menuTypeSlug)).map((tab) => tab.menuTypeSlug) : []}
+        canBuildPlate={plateBuilderEnabled}
         captureScanFixtures={process.env.VERCEL_ENV !== "production" && process.env.PLATE_SCAN_CAPTURE_FIXTURES === "1"}
       />
     </>
