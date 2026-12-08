@@ -8,15 +8,37 @@ import { CampusMap, HallMarkers } from "@/features/dining/map/campus-map";
 import { SENTIMENT_STYLES } from "@/features/ranking/components/styles";
 import { bandOf, formatScore } from "@/features/ranking/score";
 import { halls } from "@/lib/halls";
+import { todayISO } from "@/lib/dates";
+import { createClient } from "@/lib/supabase/server";
+import { RawMeatAlerts } from "@/features/dining/raw-meat/alert-list";
+import { getRawMeatAlerts } from "@/features/dining/raw-meat/queries";
 
 // Menus opens here: the campus map with every hall on it, and the same halls
 // in a list under it, each with its top-rated dish and score. Pick a hall to
 // see its menu and log a plate.
 export default function DiningOverview() {
   return (
-    <Suspense fallback={<HallChoices summaries={null} ready={false} />}>
-      <Halls />
-    </Suspense>
+    <>
+      {/* Today's raw meat alerts from every hall; nothing shows when there are none. */}
+      <Suspense>
+        <TodaysRawMeat />
+      </Suspense>
+      <Suspense fallback={<HallChoices summaries={null} ready={false} />}>
+        <Halls />
+      </Suspense>
+    </>
+  );
+}
+
+async function TodaysRawMeat() {
+  await connection();
+  const alerts = await createClient()
+    .then((supabase) => getRawMeatAlerts(supabase, todayISO()))
+    .catch(() => []);
+  return (
+    <div className="mb-4">
+      <RawMeatAlerts alerts={alerts} title="Raw meat reported today" showHall />
+    </div>
   );
 }
 
