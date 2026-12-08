@@ -1,7 +1,10 @@
+import { connection } from "next/server";
 import { PROFILE_SKIN_ELIGIBILITY } from "@/features/auth-social/invites/shared";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 
 export async function WinterFrame() {
+  // Reads the signed-in user (its token check uses the clock): request time only, never prerendered.
+  await connection();
   const supabase = await createClient();
   const { data: { user } } = await getSignedInUser(supabase);
   if (!user) return null;
