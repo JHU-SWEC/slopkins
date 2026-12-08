@@ -67,8 +67,8 @@ export async function updateSession(request: NextRequest) {
 }
 
 // Pages that stay open without a username: sign-in, the Google return trip,
-// and /welcome itself.
-const OPEN_WITHOUT_USERNAME = /^\/(?:$|login(?:\/|$)|auth\/|welcome(?:\/|$))/;
+// /welcome itself, and the privacy policy.
+const OPEN_WITHOUT_USERNAME = /^\/(?:$|login(?:\/|$)|auth\/|welcome(?:\/|$)|privacy(?:\/|$))/;
 
 function needsUsernameCheck(request: NextRequest, userId: string) {
   // Only page loads; form posts and fetches are left alone.
