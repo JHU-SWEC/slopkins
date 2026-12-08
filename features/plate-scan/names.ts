@@ -68,3 +68,29 @@ export function normalizeName(name: string) {
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 }
+
+// Main ingredients several dishes on one menu often share. The first match
+// wins, so "Chicken Sausage" counts as chicken. Burgers come first: on a
+// plate they look alike whatever the patty, so "Turkey Burger" and "Veggie
+// Burger" share a dropdown. Buns alone aren't burgers.
+const FAMILIES: [family: string, pattern: RegExp][] = [
+  ["burger", /burgers?\b(?! buns?\b)/],
+  ["chicken", /\bchicken\b/],
+  ["turkey", /\bturkey\b/],
+  ["beef", /\b(beef|steak|brisket)\b/],
+  ["pork", /\b(pork|ham)\b/],
+  ["fish", /\b(fish|salmon|tilapia|cod|pollock|tuna|catfish|swai)\b/],
+  ["shrimp", /\bshrimp\b/],
+  ["tofu", /\btofu\b/],
+];
+
+/**
+ * The main ingredient or kind of dish a dish shares with others ("chicken"
+ * for "Jerk Chicken" and "Grilled Chicken Breast", "burger" for any burger),
+ * or null. The scanner offers dishes of one
+ * family as a single dropdown when the photo can't tell them apart.
+ */
+export function dishFamily(name: string): string | null {
+  const key = normalizeName(name);
+  return FAMILIES.find(([, pattern]) => pattern.test(key))?.[0] ?? null;
+}

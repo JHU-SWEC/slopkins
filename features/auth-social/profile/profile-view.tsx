@@ -85,7 +85,7 @@ export function ProfileView({
       <section
         className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 pt-2 [grid-template-areas:'photo_name'_'bio_bio'_'stats_stats'_'actions_actions'] md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-start md:gap-x-8 md:[grid-template-areas:'photo_name_actions'_'photo_stats_stats'_'photo_bio_bio']"
       >
-        <div className={`rounded-full [grid-area:photo] ${profile.profile_skin_enabled
+        <div className={`relative rounded-full [grid-area:photo] ${profile.profile_skin_enabled
           ? "ring-2 ring-brand ring-offset-4 ring-offset-background"
           : "ring-1 ring-gray-200"}`}>
           <Avatar
@@ -95,6 +95,7 @@ export function ProfileView({
             eager
             className="size-20 text-[2rem] md:size-32 md:text-[3.25rem]"
           />
+          {isOwner && <span className="winter-wreath" aria-hidden="true" />}
         </div>
 
         <div className="min-w-0 [grid-area:name] md:pt-1">

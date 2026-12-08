@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { BestRightNow } from "@/features/dining/best-right-now";
 import { GoogleSignInButton } from "@/features/auth-social/google-sign-in-button";
@@ -20,6 +21,8 @@ export default function SignIn() {
 async function SignInContent() {
   // The home page doubles as the sign-in page. If this browser already has a
   // valid Supabase session cookie, skip the sign-in screen and open the feed.
+  // Wait for the real request first: checking the session reads the clock.
+  await connection();
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   if (data?.claims.sub) redirect("/feed");

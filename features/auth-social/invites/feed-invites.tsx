@@ -89,9 +89,16 @@ export function FeedInvites({ welcome, invitesLeft, showUnlock, emailAvailable, 
           className="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-2xl bg-background p-0 text-foreground shadow-lg backdrop:bg-[rgb(0_0_0/0.35)]"
         >
           <div className="p-5 sm:p-6">
-            <h2 id={titleId} className="font-serif text-2xl leading-tight">
-              {unlocking ? "You unlocked the winter skin" : "Invite friends"}
-            </h2>
+            {unlocking ? (
+              <div className="flex items-center">
+                <span className="winter-unlock-gift" aria-hidden="true" />
+                <h2 id={titleId} className="winter-unlock-tag font-serif text-lg font-semibold leading-tight sm:text-xl">
+                  Winter skin unlocked
+                </h2>
+              </div>
+            ) : (
+              <h2 id={titleId} className="font-serif text-2xl leading-tight">Invite friends</h2>
+            )}
             <p id={descriptionId} className="mt-2 text-sm leading-relaxed text-gray-600">
               {unlocking ? "Turn on the winter skin in Settings." : INVITE_SHARE_HINT}
               {!unlocking && invitesLeft > 0 && (emailAvailable
