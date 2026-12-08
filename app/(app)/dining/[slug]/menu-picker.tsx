@@ -5,6 +5,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition, type RefObject } from "react";
 import { dishCandidates, unambiguousDishes } from "@/features/plate-scan/candidates";
+import { buildPlates, type BuiltPlate, type Preferences } from "@/features/plate-builder/build";
+import { PlateBuilderSheet } from "@/features/plate-builder/plate-builder-sheet";
+import { hideDish, loadHiddenDishes } from "@/features/plate-builder/hidden";
+import { dishMacros, PlateMacros } from "@/features/plate-builder/plate-macros";
 import { useMealPhoto } from "@/features/ranking/components/meal-photo-picker";
 import { parseDraft, readDraftRaw, saveDraft, type MealDishSource } from "@/features/ranking/draft";
 import { SENTIMENT_STYLES } from "@/features/ranking/components/styles";
@@ -75,6 +79,7 @@ export function MenuPicker({
   canScan = false,
   extendedScanTabs = [],
   captureScanFixtures = false,
+  canBuildPlate = false,
 }: {
   /** Today and the coming week, for the day control. */
   days: MenuDay[];
@@ -104,10 +109,12 @@ export function MenuPicker({
   canScan?: boolean;
   extendedScanTabs?: string[];
   captureScanFixtures?: boolean;
+  /** Offer "Build me a plate" (its switch is on). Shown only where you can pick a plate. */
+  canBuildPlate?: boolean;
 }) {
   const router = useRouter();
   const [going, startGoing] = useTransition();
-  const { active: guideActive, scanPulsePending, checkboxFlashPending } = useMealLogGuide();
+  const { active: guideActive, setActive: setGuideActive, scanPulsePending, checkboxFlashPending } = useMealLogGuide();
   const pulse = useEntryPulse();
   const dishGuideRef = useRef<HTMLDivElement>(null);
   const scanRevealRef = useRef<HTMLDivElement>(null);
@@ -130,6 +137,15 @@ export function MenuPicker({
   const [scanFile, setScanFile] = useState<File | null>(null);
   const [scanBusy, setScanBusy] = useState(false);
   const [photoPlateKey, setPhotoPlateKey] = useState<string | null>(null);
+  // "Build me a plate": its questions, then the plates it built for one meal tab's plate.
+  const [builderOpen, setBuilderOpen] = useState(false);
+  const [built, setBuilt] = useState<{
+    plateKey: string;
+    prefs: Preferences;
+    plates: BuiltPlate[];
+    index: number;
+    note: string | null;
+  } | null>(null);
   if (!guideActive && scanFile) {
     setScanFile(null);
     setScanBusy(false);
@@ -364,6 +380,56 @@ export function MenuPicker({
     setPlate(new Map([[dish.id, dish]]));
     setSheetDish(null);
     void next([dish]);
+  }
+
+  /** Puts a built plate on this tab's plate, replacing what was there, ready to edit or rate. */
+  function applyBuiltPlate(builtPlate: BuiltPlate) {
+    if (handoff.current) return;
+    const dishes = [builtPlate.main, ...builtPlate.sides];
+    sourcesByPlate.current.set(plateKey, new Map(dishes.map((dish) => {
+      const unique = tab.dishes.filter((row) => row.id === dish.id).length === 1;
+      return [dish.id, unique ? { tab: tab.menuTypeSlug, station: dish.station, name: dish.name } : null];
+    })));
+    attributableScan.current = null;
+    confirmedScans.current.delete(plateKey);
+    extendedScans.current.delete(plateKey);
+    endScan();
+    setPlate(new Map(dishes.map((dish) => [dish.id, dish])));
+    // Picking happens in a Log Meal session: start one so the plate bar and checkmarks show.
+    if (!guideActive) setGuideActive(true);
+  }
+
+  /** Builds plates and puts one on your plate: the best, or the first that keeps what `keep` says. */
+  function buildPlate(prefs: Preferences, hidden = loadHiddenDishes(), keep?: (plate: BuiltPlate) => boolean) {
+    setBuilderOpen(false);
+    const result = buildPlates(tab.dishes, tab.meal, prefs, scores, hidden);
+    const index = Math.max(0, keep ? result.plates.findIndex(keep) : 0);
+    setBuilt({ plateKey, prefs, plates: result.plates, index, note: result.note });
+    if (result.plates[index]) applyBuiltPlate(result.plates[index]);
+  }
+
+  /**
+   * Never build plates with this dish again (it stays on menus). Only it is
+   * swapped: the plate keeps the rest of what's on it when some plate can.
+   */
+  function hideFromBuilder(dish: MenuDish) {
+    if (!built || handoff.current) return;
+    const rest = picks.filter((pick) => pick.id !== dish.id).map((pick) => pick.id);
+    const ids = (plate: BuiltPlate) => [plate.main, ...plate.sides].map((d) => d.id);
+    const keepsAll = (plate: BuiltPlate) => rest.every((id) => ids(plate).includes(id));
+    const hidden = hideDish(dish.id);
+    const result = buildPlates(tab.dishes, tab.meal, built.prefs, scores, hidden);
+    const keep = result.plates.some(keepsAll)
+      ? keepsAll
+      : (plate: BuiltPlate) => rest.includes(plate.main.id);
+    buildPlate(built.prefs, hidden, keep);
+  }
+
+  function tryAnotherPlate() {
+    if (!built || built.plates.length < 2) return;
+    const index = (built.index + 1) % built.plates.length;
+    setBuilt({ ...built, index });
+    applyBuiltPlate(built.plates[index]);
   }
 
   const sections = useMemo(
@@ -634,6 +700,19 @@ export function MenuPicker({
               </button>
             )}
           </div>
+          {canBuildPlate && canPick && (
+            <button
+              type="button"
+              onClick={() => setBuilderOpen(true)}
+              disabled={going || scanBusy || waitingForScan}
+              className="flex h-[42px] shrink-0 items-center gap-1.5 rounded-full border border-gray-300 px-4 text-[14px] transition hover:bg-gray-100 disabled:opacity-40"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
+                <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" />
+              </svg>
+              Build a plate
+            </button>
+          )}
           {guideActive && scannable && (
             <div ref={scanRevealRef} className="meal-guide-scan-expand">
               <ScanGuideButton onScan={openScan} disabled={scanBusy} pulsePending={scanPulsePending} revealRef={scanRevealRef} />
@@ -643,6 +722,85 @@ export function MenuPicker({
       )}
 
       {scanNotice && guideActive && <p role="status" className="mt-2 text-sm">{scanNotice}</p>}
+      {built && built.plateKey === plateKey && built.plates.length === 0 && (
+        <p role="status" className="mt-2 text-sm text-gray-500">
+          Nothing on {tab.label.toLowerCase()} fits those answers. Try fewer dietary needs.
+        </p>
+      )}
+      {/* The plate the builder made, right under the button: what's on your plate now, so edits show here too. */}
+      {built && built.plateKey === plateKey && built.plates.length > 0 && guideActive && plate.size > 0 && (
+        <section role="status" aria-label="Your built plate" className="mt-4 rounded-xl bg-gray-50 p-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="text-[13px] text-gray-500">Built for you</h2>
+            <button type="button" onClick={() => setBuilt(null)} className="text-[13px] text-gray-400 hover:text-foreground">
+              Hide
+            </button>
+          </div>
+          {built.note && <p className="mt-1 text-sm text-gray-500">{built.note}</p>}
+          <ul className="mt-2">
+            {picks.map((dish) => (
+              <li key={dish.id} className="flex items-baseline gap-3 border-b border-gray-300/50 py-2 last:border-b-0">
+                <span className="min-w-0 flex-1">
+                  <span className="block font-serif text-[1.05rem] leading-tight">{dish.name}</span>
+                  <span className="block text-[13px] text-gray-500">{stationLabel(dish.station, tab.meal)}</span>
+                  {/* Said macros matter: each dish's, one serving. */}
+                  {built.prefs.macros && (
+                    <span className="block text-[13px] tabular-nums text-gray-500">{dishMacros(dish)}</span>
+                  )}
+                </span>
+                {!built.prefs.macros && showMacros && dish.calories !== null && (
+                  <span className="shrink-0 text-[13px] tabular-nums text-gray-500">{dish.calories} cal</span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => hideFromBuilder(dish)}
+                  disabled={going || waitingForScan}
+                  aria-label={`Don't build plates with ${dish.name}`}
+                  title="Don't use in built plates"
+                  className="-my-1 -mr-1 grid size-8 shrink-0 place-items-center self-center text-gray-400 transition hover:text-foreground disabled:opacity-40"
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
+                    <path d="M3 3l18 18M10.6 5.1A9.8 9.8 0 0 1 12 5c5 0 9 4.5 10 7-.4 1-1.3 2.4-2.6 3.7M6.6 6.6C4.4 8 2.8 10.2 2 12c1 2.5 5 7 10 7 1.9 0 3.6-.6 5-1.5M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+                  </svg>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {built.prefs.macros && <PlateMacros dishes={picks} goal={built.prefs.macros} />}
+          {!built.prefs.macros && showMacros && (() => {
+            const totals = mealTotals(picks.map((dish) => ({ dish, servings: 1 }))).nutrition;
+            return totals.calories !== null && (
+              <p className="mt-1 text-[13px] text-gray-500">
+                About {totals.calories} cal · {totals.protein ?? 0}g protein
+              </p>
+            );
+          })()}
+          <p className="mt-2 text-[13px] text-gray-500">Tap dishes on the menu to swap anything.</p>
+          <div className="mt-3 flex gap-2">
+            {built.plates.length > 1 && (
+              <button
+                type="button"
+                onClick={tryAnotherPlate}
+                disabled={going || waitingForScan}
+                className="flex h-11 flex-1 items-center justify-center rounded-full border border-gray-300 text-[15px] transition hover:bg-gray-100 disabled:opacity-40"
+              >
+                Try another
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => next()}
+              disabled={going || scanBusy || photo.uploading || waitingForScan}
+              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-foreground text-[15px] text-background transition hover:opacity-85 disabled:opacity-40"
+            >
+              Rate it
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
+                <path d="M5 12h14M13 6l6 6-6 6" />
+              </svg>
+            </button>
+          </div>
+        </section>
+      )}
       {guideActive && scanFile && (scannable || pinnedScanTab) && (
         <ScanPlate
           key={tab.menuTypeSlug}
@@ -800,6 +958,15 @@ export function MenuPicker({
         onRemove={toggle}
         pulse={pulse}
       />
+
+      {canBuildPlate && canPick && (
+        <PlateBuilderSheet
+          open={builderOpen}
+          hasNutrition={hasNutrition}
+          onClose={() => setBuilderOpen(false)}
+          onBuild={buildPlate}
+        />
+      )}
 
       <DishSheet
         dish={sheetDish}
