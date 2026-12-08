@@ -2,7 +2,7 @@
 // Names come from real FFC and Nolan's menus, outside build-your-own stations.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isComposite, isCondiment, normalizeName } from "./names";
+import { dishFamily, isComposite, isCondiment, normalizeName } from "./names";
 
 const KEEP = [
   "Shredded Hashbrowns",
@@ -59,4 +59,16 @@ test("Blue Jay Bar is build-your-own only at breakfast", () => {
   assert.equal(isComposite("Blue Jay Bar", "lunch"), false);
   assert.equal(isComposite("Salad Bar", "dinner"), true);
   assert.equal(isComposite("Classics", "lunch"), false);
+});
+
+test("dishFamily finds the shared main ingredient", () => {
+  assert.equal(dishFamily("Jerk Chicken"), "chicken");
+  assert.equal(dishFamily("Halal Chicken Sausage"), "chicken");
+  assert.equal(dishFamily("Baked Salmon"), "fish");
+  assert.equal(dishFamily("Philly Steak"), "beef");
+  assert.equal(dishFamily("Chickpea Curry"), null);
+  for (const burger of ["Turkey Burger", "Veggie Burger", "Hamburger", "Cheeseburger", "Beyond Burger", "Grilled Chicken Burger"]) {
+    assert.equal(dishFamily(burger), "burger", burger);
+  }
+  assert.equal(dishFamily("Hamburger Bun"), null);
 });
