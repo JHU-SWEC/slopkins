@@ -100,7 +100,7 @@ self.onmessage = async (event: MessageEvent<ScanRequest>) => {
       const data = image_embeds.data as Float32Array;
       for (let i = 0; i < count; i++) crops.push(normalize(data.slice(i * dim, (i + 1) * dim)));
     }
-    const chips = suggest(request.groups, crops, { priorMain: request.priorMain });
+    const chips = suggest(request.groups, crops, { priorMain: request.priorMain, mergeFamilies: true });
     post({ type: "suggestions", id: request.id, chips, crops, timings: { ...timings, cropSelection, inference: performance.now() - start } });
   } catch (error) {
     post({ type: "error", id: request.id, message: error instanceof Error ? error.message : String(error) });
