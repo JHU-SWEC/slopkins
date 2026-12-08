@@ -4,18 +4,14 @@ export function DeveloperBadge({ insideLink = false }: { insideLink?: boolean })
       tabIndex={insideLink ? undefined : 0}
       role="img"
       aria-label="Slopkins Dev"
-      className="group/dev relative inline-flex size-6 shrink-0 align-middle focus-visible:rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      className="group/dev relative inline-grid size-6 shrink-0 place-items-center rounded-full border-2 border-slopkins-blue align-middle text-[11px] leading-none text-slopkins-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
     >
+      <span aria-hidden="true">★</span>
       <span
         aria-hidden="true"
-        className="absolute inset-y-0 left-0 z-10 flex w-6 items-center overflow-hidden rounded-full border-2 border-slopkins-blue text-slopkins-blue transition-[width] duration-200 ease-out group-hover/dev:w-24 group-focus/dev:w-24 group-focus-visible/person:w-24 motion-reduce:transition-none"
+        className="pointer-events-none absolute right-0 bottom-full z-40 mb-1.5 whitespace-nowrap rounded-full border border-slopkins-blue/25 bg-background px-2.5 py-1 text-xs font-medium leading-none opacity-0 shadow-sm transition-opacity duration-150 group-hover/dev:opacity-100 group-focus/dev:opacity-100 group-focus-visible/person:opacity-100 motion-reduce:transition-none"
       >
-        <span className="absolute inset-0 grid place-items-center text-[11px] leading-none group-hover/dev:invisible group-focus/dev:invisible group-focus-visible/person:invisible">
-          ★
-        </span>
-        <span className="invisible w-24 shrink-0 whitespace-nowrap text-center font-sans text-xs font-medium leading-none group-hover/dev:visible group-focus/dev:visible group-focus-visible/person:visible">
-          Slopkins Dev
-        </span>
+        Slopkins Dev
       </span>
     </span>
   );

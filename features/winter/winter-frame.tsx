@@ -12,11 +12,15 @@ export async function WinterFrame() {
 
   return (
     <>
-      <div className="winter-icicles" aria-hidden="true" />
+      <div className="winter-icicles" aria-hidden="true">
+        <div className="winter-roof-lights" />
+      </div>
       <div className="winter-frame" aria-hidden="true">
         <div className="winter-flurries" />
         <div className="winter-drifts" />
-        <div className="winter-snowman" />
+        <div className="winter-snowbank">
+          <div className="winter-snowman" />
+        </div>
       </div>
     </>
   );

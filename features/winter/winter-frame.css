@@ -30,12 +30,132 @@ html[data-theme="dark"] [data-app]:has(.winter-frame) {
   pointer-events: none;
 }
 
+[data-app]:has(.winter-frame) .winter-holly::after {
+  content: "";
+  display: inline-block;
+  height: 1em;
+  margin-inline-start: .35em;
+  vertical-align: -.12em;
+  aspect-ratio: 22 / 15;
+  background: url("/winter/holly.png") center / contain no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.winter-unlock-gift {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: 92px;
+  aspect-ratio: 46 / 39;
+  background: url("/winter/unlock-gift.png") center / contain no-repeat;
+  image-rendering: pixelated;
+}
+
+.winter-unlock-tag {
+  --tag-eyelet: #a87259;
+  position: relative;
+  min-width: 0;
+  margin-inline-start: -10px;
+  padding: .65rem .8rem .65rem 1.45rem;
+  color: #552d26;
+  background: #faebca;
+  clip-path: polygon(
+    0 30%, 5px 30%, 5px 19%, 10px 19%, 10px 8%, 15px 8%, 15px 0,
+    calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px,
+    100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%,
+    15px 100%, 15px 92%, 10px 92%, 10px 81%, 5px 81%, 5px 70%, 0 70%
+  );
+}
+
+.winter-unlock-tag::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  background: var(--tag-eyelet);
+  transform: translateY(-50%);
+}
+
+html[data-theme="dark"] .winter-unlock-tag {
+  --tag-eyelet: #ad795d;
+  color: #ffebc5;
+  background: #583f34;
+}
+
+.winter-wreath {
+  display: none;
+}
+
+[data-app]:has(.winter-frame) .winter-wreath {
+  display: block;
+  position: absolute;
+  inset: -17.5%;
+  background: url("/winter/wreath.png") center / contain no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+@media (width >= 48rem) {
+  [data-app]:has(.winter-frame) :has(> .winter-wreath) {
+    margin-bottom: 8px;
+  }
+}
+
+.winter-wreath::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("/winter/wreath-glints.png") center / contain no-repeat;
+  opacity: .25;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .winter-wreath {
+    animation: winter-wreath-sway 6s ease-in-out infinite;
+  }
+
+  .winter-wreath::after {
+    animation: winter-wreath-twinkle 2.8s ease-in-out infinite;
+  }
+}
+
+@keyframes winter-wreath-sway {
+  0%, 100% { transform: rotate(-2deg); }
+  50% { transform: rotate(2deg); }
+}
+
+@keyframes winter-wreath-twinkle {
+  0%, 100% { opacity: .15; }
+  50% { opacity: .85; }
+}
+
 /* Keep the ice visible over the mobile Feed header and below its controls. */
 .winter-icicles {
   position: fixed;
   z-index: 35;
   inset: 0 0 auto;
   pointer-events: none;
+}
+
+.winter-roof-lights {
+  height: 19px;
+  background: url("/winter/roof-lights.png") center top / 192px 19px repeat-x;
+  image-rendering: pixelated;
+}
+
+@media (width < 48rem) {
+  .winter-roof-lights {
+    /* Leave space for the centered Slopkins logo. */
+    mask-image: linear-gradient(
+      to right,
+      #000 calc(50% - 48px),
+      transparent calc(50% - 34px) calc(50% + 34px),
+      #000 calc(50% + 48px)
+    );
+  }
 }
 
 .winter-frame {
@@ -108,7 +228,7 @@ html[data-theme="dark"] .winter-flurries {
 .winter-icicles::before,
 .winter-icicles::after,
 .winter-drifts::before,
-.winter-drifts::after {
+.winter-snowbank::after {
   content: "";
   position: absolute;
   image-rendering: pixelated;
@@ -119,6 +239,7 @@ html[data-theme="dark"] .winter-flurries {
 .winter-icicles::before,
 .winter-icicles::after {
   top: 0;
+  z-index: 1;
   width: min(39vw, 254px);
   aspect-ratio: 138 / 47;
   background-image: url("/winter/icicles.png");
@@ -129,56 +250,49 @@ html[data-theme="dark"] .winter-flurries {
   left: 0;
 }
 
-.winter-icicles::after,
-.winter-drifts::after {
+.winter-icicles::after {
   right: 0;
+  width: min(33vw, 210px);
   transform: scaleX(-1);
 }
 
-.winter-icicles::after {
-  width: min(33vw, 210px);
-}
-
 .winter-drifts::before,
-.winter-drifts::after {
+.winter-snowbank {
   bottom: var(--snow-floor);
-  width: clamp(82px, 16vw, 168px);
   aspect-ratio: 112 / 29;
-  background-image: url("/winter/drift.png");
 }
 
 .winter-drifts::before {
   width: clamp(86px, 18vw, 190px);
+  background-image: url("/winter/drift.png");
+}
+
+.winter-snowbank {
+  position: absolute;
+  right: 0;
+  width: clamp(82px, 16vw, 188px);
+}
+
+/* The bank covers the base of the sprite so it reads as standing in the snow. */
+.winter-snowbank::after {
+  inset: 0;
+  background-image: url("/winter/drift.png");
+  transform: scaleX(-1);
 }
 
 .winter-snowman {
   position: absolute;
-  right: 2px;
-  bottom: calc(var(--snow-floor) + 7px);
-  width: 46px;
+  right: 29%;
+  bottom: 44%;
+  width: clamp(46px, 48%, 80px);
   aspect-ratio: 54 / 66;
   background: url("/winter/snowman.png") center / contain no-repeat;
   image-rendering: pixelated;
+  transform: translateX(50%);
 }
 
 @media (min-width: 48rem) {
   .winter-frame {
     --snow-floor: 0px;
-  }
-
-  .winter-snowman {
-    right: 10px;
-    bottom: 13px;
-    width: 80px;
-  }
-}
-
-@media (min-width: 80rem) {
-  .winter-snowman {
-    bottom: 34px;
-  }
-
-  .winter-drifts::after {
-    width: 188px;
   }
 }
