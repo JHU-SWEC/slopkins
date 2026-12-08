@@ -107,7 +107,7 @@ export function MenuPicker({
 }) {
   const router = useRouter();
   const [going, startGoing] = useTransition();
-  const { active: guideActive, scanPulsePending, checkboxFlashPending } = useMealLogGuide();
+  const { active: guideActive, setActive: setGuideActive, scanPulsePending, checkboxFlashPending } = useMealLogGuide();
   const pulse = useEntryPulse();
   const dishGuideRef = useRef<HTMLDivElement>(null);
   const scanRevealRef = useRef<HTMLDivElement>(null);
@@ -813,7 +813,22 @@ export function MenuPicker({
           setLabelDish(dish);
         }}
       >
-        {/* An empty plate: rank just this dish. With picks: add it to (or take it off) the plate, never replace it. */}
+        {/* Browsing: start logging a meal with this dish on the plate, so the
+            rest of the plate can be picked from the menu. */}
+        {sheetDish && canPick && !guideActive && (
+          <button
+            type="button"
+            onClick={() => {
+              if (!plate.has(sheetDish.id)) toggle(sheetDish);
+              setGuideActive(true);
+              setSheetDish(null);
+            }}
+            className="mt-5 flex h-12 w-full items-center justify-center rounded-full bg-foreground text-[15px] text-background transition hover:opacity-85"
+          >
+            Log this
+          </button>
+        )}
+        {/* Logging, an empty plate: rank just this dish. With picks: add it to (or take it off) the plate, never replace it. */}
         {sheetDish && canSelectDishes && plate.size === 0 && (
           <button
             type="button"

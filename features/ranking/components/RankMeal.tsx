@@ -176,11 +176,11 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
         className="mt-2 max-h-40 w-full resize-none border-b border-gray-300 bg-transparent py-2 text-[17px] [field-sizing:content] placeholder:text-gray-400 focus:border-foreground focus:outline-none"
       />
       <div className="mt-2 flex flex-col items-start gap-1">
-        <span className="text-xs font-bold">Tag Friends</span>
+        <span className="text-xs font-bold">Tag friends</span>
         <TagFriends tagged={tagged} onChange={setTagged} />
       </div>
       <div className="mt-2 flex flex-col items-start gap-1">
-        <span className="text-xs font-bold">Upload photos</span>
+        <span className="text-xs font-bold">Add a photo</span>
         {(photo.preview || photoPath) && (
           <div aria-label="Meal photos" className="mt-2 flex w-full min-w-0 items-center gap-2 overflow-x-auto overscroll-x-contain pb-2">
             <div role="group" aria-label="Photos attached to this post" className="flex w-max min-w-0 flex-nowrap snap-x snap-mandatory gap-3">
