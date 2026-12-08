@@ -1007,6 +1007,55 @@ export type Database = {
         }
         Relationships: []
       }
+      raw_meat_reports: {
+        Row: {
+          created_at: string
+          dining_hall_id: number
+          dish_name: string
+          food_id: number
+          id: number
+          menu_type_slug: string
+          served_on: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          dining_hall_id: number
+          dish_name: string
+          food_id: number
+          id?: never
+          menu_type_slug: string
+          served_on: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          dining_hall_id?: number
+          dish_name?: string
+          food_id?: number
+          id?: never
+          menu_type_slug?: string
+          served_on?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "raw_meat_reports_dining_hall_id_fkey"
+            columns: ["dining_hall_id"]
+            isOneToOne: false
+            referencedRelation: "dining_halls"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "raw_meat_reports_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rankings: {
         Row: {
           comment: string | null
@@ -1299,6 +1348,18 @@ export type Database = {
           p_worst?: boolean
         }
         Returns: Json
+      }
+      get_raw_meat_alerts: {
+        Args: { p_on: string }
+        Returns: {
+          dish_name: string
+          food_id: number
+          hall_name: string
+          hall_slug: string
+          last_reported_at: string
+          menu_type_slug: string
+          report_count: number
+        }[]
       }
       get_want_to_try: { Args: { p_user_id: string }; Returns: Json }
       link_plate_scan_meal: {

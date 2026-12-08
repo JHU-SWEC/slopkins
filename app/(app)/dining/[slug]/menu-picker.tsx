@@ -14,6 +14,7 @@ import { useMealPhoto } from "@/features/ranking/components/meal-photo-picker";
 import { parseDraft, readDraftRaw, saveDraft, type MealDishSource } from "@/features/ranking/draft";
 import { SENTIMENT_STYLES } from "@/features/ranking/components/styles";
 import { FavoriteToggle } from "@/features/ranking/components/favorite-toggle";
+import { RawMeatReport } from "@/features/dining/raw-meat/report-button";
 import { WantToTryToggle } from "@/features/ranking/components/want-to-try-buttons";
 import { SideColumn } from "@/lib/ui";
 import type { DishScore } from "@/features/ranking/queries";
@@ -80,6 +81,7 @@ export function MenuPicker({
   canScan = false,
   extendedScanTabs = [],
   captureScanFixtures = false,
+  rawMeat = NO_RAW_MEAT,
   canBuildPlate = false,
 }: {
   /** Today and the coming week, for the day control. */
@@ -110,6 +112,8 @@ export function MenuPicker({
   canScan?: boolean;
   extendedScanTabs?: string[];
   captureScanFixtures?: boolean;
+  /** Raw meat reports on this menu's day: everyone's count per food id, and the ones you made. */
+  rawMeat?: RawMeatState;
   /** Offer "Build me a plate" (its switch is on). Shown only where you can pick a plate. */
   canBuildPlate?: boolean;
 }) {
@@ -1111,6 +1115,19 @@ export function MenuPicker({
             </label>
           </div>
         )}
+        {/* Keyed by dish so each sheet starts from that dish's own count. */}
+        {sheetDish && (
+          <RawMeatReport
+            key={sheetDish.id}
+            hallSlug={hallSlug}
+            menuTypeSlug={tab.menuTypeSlug}
+            foodId={sheetDish.id}
+            count={rawMeat.counts[sheetDish.id] ?? 0}
+            reported={rawMeat.mine.includes(sheetDish.id)}
+            canReport={signedIn && isToday}
+            showLogIn={!signedIn && isToday}
+          />
+        )}
       </DishSheet>
 
       <NutritionFacts
@@ -1124,6 +1141,9 @@ export function MenuPicker({
     </div>
   );
 }
+
+export type RawMeatState = { counts: Record<number, number>; mine: number[] };
+const NO_RAW_MEAT: RawMeatState = { counts: {}, mine: [] };
 
 /**
  * Built plates: "Try with Buffalo Sauce (Passport) or Ranch Dressing", from
