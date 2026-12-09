@@ -7,6 +7,7 @@ import type { CommentFocus } from "./pages";
 import { timeAgo } from "@/features/auth-social/activity/shared";
 import { shownName } from "@/features/auth-social/profile/shared";
 import { addComment, deleteComment, setCommentLiked } from "./actions";
+import { ReportDialog } from "@/features/auth-social/safety/report-dialog";
 import { MentionInput } from "./mention-input";
 import { useConfirmed } from "./use-confirmed";
 import { ActionSlot } from "./action-count";
@@ -293,6 +294,8 @@ export function PostComments({
 
   const canDelete = (comment: Shown) =>
     !comment.pending && (comment.person.id === viewer.id || postOwnerId === viewer.id);
+  // Anyone else's comment can be reported.
+  const canReport = (comment: Shown) => !comment.pending && comment.person.id !== viewer.id;
 
   return (
     <div className="mt-2">
@@ -361,6 +364,7 @@ export function PostComments({
                   comment={top}
                   now={now}
                   canDelete={canDelete(top)}
+                  canReport={canReport(top)}
                   onReply={startReply}
                   onDeleted={() => forget(top.id, 1 + replies)}
                   highlighted={flashId === top.id}
@@ -376,7 +380,7 @@ export function PostComments({
                           deleted={deleted}
                           render={(reply) => (
                             <CommentRow id={rowId(reply.id)} comment={reply} now={now}
-                              canDelete={canDelete(reply)} onReply={startReply}
+                              canDelete={canDelete(reply)} canReport={canReport(reply)} onReply={startReply}
                               onDeleted={() => forget(reply.id, 1, { id: top.id, replies: top.replyCount ?? 0 })}
                               highlighted={flashId === reply.id} />
                           )}
@@ -411,6 +415,7 @@ function CommentRow({
   comment,
   now,
   canDelete,
+  canReport,
   onReply,
   onDeleted,
   highlighted,
@@ -419,12 +424,14 @@ function CommentRow({
   comment: Shown;
   now: number;
   canDelete: boolean;
+  canReport: boolean;
   onReply: (comment: Shown) => void;
   onDeleted: () => void;
   /** The comment a notification sent you to (fades after a moment). */
   highlighted: boolean;
 }) {
   const [confirming, setConfirming] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [deleting, startDeleting] = useTransition();
 
@@ -481,6 +488,11 @@ function CommentRow({
                 Delete
               </button>
             ))}
+          {canReport && !confirming && (
+            <button type="button" onClick={() => setReporting(true)} className="-mx-1.5 -my-1.5 px-1.5 py-1.5 font-semibold hover:text-gray-600">
+              Report
+            </button>
+          )}
           {error && (
             <span role="alert" className="text-red-600">
               {error}
@@ -488,6 +500,15 @@ function CommentRow({
           )}
         </div>
       </div>
+      {reporting && (
+        <ReportDialog
+          target={{ kind: "comment", id: comment.id }}
+          person={{ id: comment.person.id, username: comment.person.username }}
+          // Reported comments are hidden from you from now on, like a delete.
+          onReported={onDeleted}
+          onClose={() => setReporting(false)}
+        />
+      )}
       {/* A new comment can't be liked until it's saved. */}
       {!comment.pending && <CommentLike commentId={comment.id} liked={comment.likedByMe} likes={comment.likes} />}
     </div>

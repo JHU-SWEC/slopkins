@@ -11,6 +11,8 @@ import { ProfilePosts } from "./profile-posts";
 import { FollowButton } from "../social/follow-button";
 import { Avatar } from "./avatar";
 import { ShareButton } from "./share-button";
+import { SafetyMenu } from "../safety/safety-menu";
+import { UnblockButton } from "../safety/unblock-button";
 import type { getProfileTab, profileSelection } from "./queries";
 import {
   avatarSrc,
@@ -20,7 +22,13 @@ import {
 } from "./shared";
 
 /** How the person looking at the page relates to this profile. */
-export type Viewer = { signedIn: boolean; iFollow: boolean; followsMe: boolean };
+export type Viewer = {
+  signedIn: boolean;
+  iFollow: boolean;
+  followsMe: boolean;
+  /** You blocked them: Unblock replaces Follow, and their posts are hidden from you. */
+  iBlocked?: boolean;
+};
 
 // The whole profile page. `isOwner` = you're looking at your own profile,
 // which adds Edit, your own ranked list, and "add something" hints. Anyone else
@@ -83,7 +91,7 @@ export function ProfileView({
           One set of elements, placed by grid areas, so nothing renders twice.
           Margins rather than row gaps, so a missing bio leaves no hole. */}
       <section
-        className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 pt-2 [grid-template-areas:'photo_name'_'bio_bio'_'stats_stats'_'actions_actions'] md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-start md:gap-x-8 md:[grid-template-areas:'photo_name_actions'_'photo_stats_stats'_'photo_bio_bio']"
+        className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 pt-2 [grid-template-areas:'photo_name'_'bio_bio'_'stats_stats'_'actions_actions'_'note_note'] md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-start md:gap-x-8 md:[grid-template-areas:'photo_name_actions'_'photo_stats_stats'_'photo_bio_bio'_'photo_note_note']"
       >
         <div className={`relative rounded-full [grid-area:photo] ${profile.profile_skin_enabled
           ? "ring-2 ring-brand ring-offset-4 ring-offset-background"
@@ -141,6 +149,10 @@ export function ProfileView({
             <Link href="/profile/edit" className={button("secondary", { size: "sm" })}>
               Edit profile
             </Link>
+          ) : viewer.iBlocked ? (
+            <div className="md:min-w-28">
+              <UnblockButton targetId={profile.id} />
+            </div>
           ) : (
             <div className="md:min-w-28">
               <FollowButton
@@ -154,7 +166,25 @@ export function ProfileView({
             </div>
           )}
           <ShareButton username={profile.username} className={`w-full cursor-pointer ${button("secondary", { size: "sm" })}`} />
+          {/* Report and Block, on anyone else's profile. Its own size, not a third half. */}
+          {!isOwner && viewer.signedIn && (
+            <div className="flex-none! md:-ml-1">
+              <SafetyMenu
+                target={{ kind: "profile", id: profile.id }}
+                person={{ id: profile.id, username: profile.username }}
+                blocked={viewer.iBlocked}
+                align="right"
+                buttonClassName="grid size-9 place-items-center rounded-full border border-gray-200 text-lg leading-none text-gray-500 transition hover:bg-gray-100"
+              />
+            </div>
+          )}
         </div>
+        {viewer.iBlocked && (
+          <p className="mt-3 text-sm text-gray-500 [grid-area:note]">
+            You blocked @{profile.username}. You won&apos;t see each other&apos;s posts or comments, and they can&apos;t see
+            your profile.
+          </p>
+        )}
       </section>
 
       {/* Badges load on their own so the header never waits on them. */}

@@ -156,6 +156,72 @@ export type Database = {
           },
         ]
       }
+      content_reports: {
+        Row: {
+          comment_id: number | null
+          created_at: string
+          details: string | null
+          id: number
+          meal_id: number | null
+          profile_id: string | null
+          reason: string
+          reporter_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          comment_id?: number | null
+          created_at?: string
+          details?: string | null
+          id?: never
+          meal_id?: number | null
+          profile_id?: string | null
+          reason: string
+          reporter_id: string
+          status?: string
+        }
+        Update: {
+          comment_id?: number | null
+          created_at?: string
+          details?: string | null
+          id?: never
+          meal_id?: number | null
+          profile_id?: string | null
+          reason?: string
+          reporter_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_reports_comment_id_fkey"
+            columns: ["comment_id"]
+            isOneToOne: false
+            referencedRelation: "meal_comments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "content_reports_meal_id_fkey"
+            columns: ["meal_id"]
+            isOneToOne: false
+            referencedRelation: "meals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "content_reports_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "content_reports_reporter_id_fkey"
+            columns: ["reporter_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dining_halls: {
         Row: {
           id: number
@@ -1189,6 +1255,40 @@ export type Database = {
           },
         ]
       }
+      user_blocks: {
+        Row: {
+          blocked_id: string
+          blocker_id: string
+          created_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          blocked_id: string
+          blocker_id: string
+          created_at?: string
+        }
+        Update: {
+          blocked_id?: string
+          blocker_id?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_blocks_blocked_id_fkey"
+            columns: ["blocked_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_blocks_blocker_id_fkey"
+            columns: ["blocker_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_dining_halls: {
         Row: {
           created_at: string
@@ -1265,9 +1365,23 @@ export type Database = {
       }
     }
     Functions: {
+      block_user: { Args: { p_user: string }; Returns: undefined }
       record_friend_invite_email_sent: {
         Args: { p_reservation: string }
         Returns: boolean
+      }
+      report_content: {
+        Args: {
+          p_comment_id?: number
+          p_details?: string
+          p_meal_id?: number
+          p_profile_id?: string
+          p_reason: string
+        }
+        Returns: {
+          is_new: boolean
+          report_id: number
+        }[]
       }
       reserve_friend_invite_email: {
         Args: {
@@ -1532,6 +1646,7 @@ export type Database = {
         Returns: undefined
       }
       soft_delete_meal: { Args: { p_meal_id: number }; Returns: undefined }
+      unblock_user: { Args: { p_user: string }; Returns: undefined }
       write_menu_embeddings: {
         Args: { p_lookups: Json; p_vectors: Json }
         Returns: number
