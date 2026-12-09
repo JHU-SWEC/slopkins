@@ -3,21 +3,22 @@
 import { startTransition, useActionState, useState } from "react";
 import { chooseUsername, type EditProfileState } from "./actions";
 import { nameProblem } from "./name-rules";
-import { DISPLAY_NAME_LIMIT, USERNAME_PATTERN } from "./shared";
+import { DISPLAY_NAME_LIMIT, USERNAME_PATTERN, isPlaceholderUsername } from "./shared";
 import { button } from "@/lib/ui";
 
 const inputClass =
   "mt-1 block w-full rounded-xl border border-gray-300 bg-white px-3 py-2 text-heritage-blue placeholder:text-gray-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30";
 const labelClass = "block text-sm font-semibold";
 
-/** First sign-in: pick a username (required) and a display name (optional). */
-export function WelcomeForm({ suggested }: { suggested: { username: string; displayName: string } }) {
+export function WelcomeForm({ initialDisplayName }: { initialDisplayName: string }) {
   const [state, formAction, saving] = useActionState<EditProfileState, FormData>(chooseUsername, {});
-  const [username, setUsername] = useState(suggested.username);
-  const [displayName, setDisplayName] = useState(suggested.displayName);
+  const [username, setUsername] = useState("");
+  const [displayName, setDisplayName] = useState(initialDisplayName);
 
   // Checked as you type, so you find out before pressing Continue.
-  const usernameProblem = nameProblem(username, "username");
+  const usernameProblem = isPlaceholderUsername(username)
+    ? "Choose a username of your own."
+    : nameProblem(username, "username");
   const displayNameProblem = nameProblem(displayName, "display name");
   const usernameOk = USERNAME_PATTERN.test(username) && !usernameProblem;
 
@@ -33,7 +34,7 @@ export function WelcomeForm({ suggested }: { suggested: { username: string; disp
     <form onSubmit={handleSubmit} className="space-y-5 text-left text-heritage-blue">
       <div>
         <label htmlFor="username" className={labelClass}>
-          Username
+          Choose a username
         </label>
         <div className="relative">
           <span className="pointer-events-none absolute top-1/2 left-3 mt-0.5 -translate-y-1/2 text-gray-400">
@@ -46,7 +47,7 @@ export function WelcomeForm({ suggested }: { suggested: { username: string; disp
             autoFocus
             maxLength={20}
             autoComplete="username"
-            aria-invalid={!usernameOk}
+            aria-invalid={Boolean(username) && !usernameOk}
             aria-describedby="username-hint"
             value={username}
             onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s/g, ""))}
