@@ -40,8 +40,20 @@ export const USERNAME_CHOSEN_COOKIE_OPTIONS = {
 } as const;
 
 /** "Amy.Yang7@gmail.com" -> "amyyang7". Empty if nothing usable is left. */
-export function suggestUsername(email: string | undefined) {
-  const base = (email ?? "").split("@")[0].toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 20);
+/**
+ * A starting username from the display name ("Jane Doe" → "janedoe"),
+ * falling back to the email's local part. "" if neither gives 3+ characters.
+ */
+export function suggestUsername(displayName: string | null | undefined, email?: string) {
+  return usernameFrom(displayName ?? "") || usernameFrom((email ?? "").split("@")[0]);
+}
+
+function usernameFrom(text: string) {
+  const base = text
+    .normalize("NFKD") // "José" → "Jose" + accent mark, which the next line drops
+    .toLowerCase()
+    .replace(/[^a-z0-9_]/g, "")
+    .slice(0, 20);
   return base.length >= 3 ? base : "";
 }
 

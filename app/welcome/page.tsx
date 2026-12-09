@@ -42,12 +42,11 @@ async function Welcome() {
 
   // Starting values from the Google account. Nothing is saved until Continue.
   const googleName = user.user_metadata?.full_name ?? user.user_metadata?.name;
+  const displayName = profile?.display_name ?? (typeof googleName === "string" ? googleName : "");
   return (
     <WelcomeForm
-      suggested={{
-        username: suggestUsername(user.email),
-        displayName: profile?.display_name ?? (typeof googleName === "string" ? googleName : ""),
-      }}
+      email={user.email}
+      suggested={{ username: suggestUsername(displayName, user.email), displayName }}
     />
   );
 }

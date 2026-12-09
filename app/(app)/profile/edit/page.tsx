@@ -55,9 +55,12 @@ async function EditProfile() {
   // Starting values from the Google account, used only where the profile is still blank.
   // Nothing is saved until the user presses Save.
   const googleName = user.user_metadata?.full_name ?? user.user_metadata?.name;
+  const suggestedName = basic.display_name ? null : typeof googleName === "string" ? googleName : null;
   const suggested = {
-    displayName: basic.display_name ? null : typeof googleName === "string" ? googleName : null,
-    username: isPlaceholderUsername(basic.username) ? suggestUsername(user.email) || null : null,
+    displayName: suggestedName,
+    username: isPlaceholderUsername(basic.username)
+      ? suggestUsername(basic.display_name ?? suggestedName, user.email) || null
+      : null,
   };
 
   const profile = { ...basic, ...details.details };

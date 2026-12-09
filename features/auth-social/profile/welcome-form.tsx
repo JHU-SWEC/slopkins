@@ -3,7 +3,7 @@
 import { startTransition, useActionState, useState } from "react";
 import { chooseUsername, type EditProfileState } from "./actions";
 import { nameProblem } from "./name-rules";
-import { DISPLAY_NAME_LIMIT, USERNAME_PATTERN } from "./shared";
+import { DISPLAY_NAME_LIMIT, USERNAME_PATTERN, suggestUsername } from "./shared";
 import { button } from "@/lib/ui";
 
 const inputClass =
@@ -11,10 +11,18 @@ const inputClass =
 const labelClass = "block text-sm font-semibold";
 
 /** First sign-in: pick a username (required) and a display name (optional). */
-export function WelcomeForm({ suggested }: { suggested: { username: string; displayName: string } }) {
+export function WelcomeForm({
+  suggested,
+  email,
+}: {
+  suggested: { username: string; displayName: string };
+  email?: string;
+}) {
   const [state, formAction, saving] = useActionState<EditProfileState, FormData>(chooseUsername, {});
   const [username, setUsername] = useState(suggested.username);
   const [displayName, setDisplayName] = useState(suggested.displayName);
+  // The username follows the display name until you type in it yourself.
+  const [usernameEdited, setUsernameEdited] = useState(false);
 
   // Checked as you type, so you find out before pressing Continue.
   const usernameProblem = nameProblem(username, "username");
@@ -49,7 +57,10 @@ export function WelcomeForm({ suggested }: { suggested: { username: string; disp
             aria-invalid={!usernameOk}
             aria-describedby="username-hint"
             value={username}
-            onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s/g, ""))}
+            onChange={(e) => {
+              setUsernameEdited(true);
+              setUsername(e.target.value.toLowerCase().replace(/\s/g, ""));
+            }}
             className={`${inputClass} pl-7`}
           />
         </div>
@@ -73,7 +84,10 @@ export function WelcomeForm({ suggested }: { suggested: { username: string; disp
           maxLength={DISPLAY_NAME_LIMIT}
           autoComplete="name"
           value={displayName}
-          onChange={(e) => setDisplayName(e.target.value)}
+          onChange={(e) => {
+            setDisplayName(e.target.value);
+            if (!usernameEdited) setUsername(suggestUsername(e.target.value, email));
+          }}
           placeholder="e.g. Johns Hopkins"
           aria-invalid={Boolean(displayNameProblem)}
           aria-describedby={displayNameProblem ? "display-name-hint" : undefined}
