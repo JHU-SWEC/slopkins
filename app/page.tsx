@@ -34,7 +34,12 @@ async function SignInContent() {
           <Logo className="mx-auto h-24" />
           <span className="sr-only">Slopkins</span>
         </h1>
-        <p className="mt-5 text-[15px] text-gray-500">{INVITE_DESCRIPTION}</p>
+        {/* Names Slopkins in plain text: the logo is an image, and Google's brand
+            verification checks that the home page shows the app's name. */}
+        <p className="mt-5 text-[15px] text-gray-500">
+          <span className="font-medium text-foreground">Slopkins</span> is a free app for Johns Hopkins students.{" "}
+          {INVITE_DESCRIPTION}
+        </p>
 
         <div className="mt-10">
           <GoogleSignInButton />
@@ -48,6 +53,11 @@ async function SignInContent() {
         <Suspense>
           <BestRightNow />
         </Suspense>
+        <p className="mt-3">
+          <Link href="/privacy" className="text-[13px] text-gray-400 transition hover:text-foreground">
+            Privacy policy
+          </Link>
+        </p>
       </footer>
     </div>
   );
