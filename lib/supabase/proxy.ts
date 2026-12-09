@@ -3,8 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import {
   USERNAME_CHOSEN_COOKIE,
   USERNAME_CHOSEN_COOKIE_OPTIONS,
-  isPlaceholderUsername,
 } from "@/features/auth-social/profile/shared";
+import { getOnboardingProfile, hasChosenUsername } from "./onboarding";
 
 // Refreshes the Supabase auth session on each request (only calls Supabase
 // when the token is about to expire).
@@ -43,36 +43,26 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims.sub;
 
-  // Signed in but still on the placeholder username: send them to /welcome
-  // to pick one before they use the app.
+  // Require a saved username before entering the app.
   if (userId && needsUsernameCheck(request, userId)) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("username")
-      .eq("id", userId)
-      .maybeSingle();
-    if (profile && isPlaceholderUsername(profile.username)) {
-      const redirect = NextResponse.redirect(new URL("/welcome", request.url));
+    const { data: profile, error } = await getOnboardingProfile(supabase, userId);
+    if (error || !hasChosenUsername(profile)) {
+      const redirect = NextResponse.redirect(new URL("/welcome", request.url), 303);
       // Keep any refreshed login cookies.
       response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
       return redirect;
     }
-    // Picked one (or no profile yet): remember it so later requests skip the query.
-    if (profile) {
-      response.cookies.set(USERNAME_CHOSEN_COOKIE, userId, USERNAME_CHOSEN_COOKIE_OPTIONS);
-    }
+    response.cookies.set(USERNAME_CHOSEN_COOKIE, userId, USERNAME_CHOSEN_COOKIE_OPTIONS);
   }
 
   return response;
 }
 
 // Pages that stay open without a username: sign-in, the Google return trip,
-// and /welcome itself.
-const OPEN_WITHOUT_USERNAME = /^\/(?:$|login(?:\/|$)|auth\/|welcome(?:\/|$))/;
+// /welcome itself, and the privacy policy.
+const OPEN_WITHOUT_USERNAME = /^\/(?:$|login(?:\/|$)|auth\/|welcome(?:\/|$)|privacy(?:\/|$))/;
 
 function needsUsernameCheck(request: NextRequest, userId: string) {
-  // Only page loads; form posts and fetches are left alone.
-  if (request.method !== "GET") return false;
   if (OPEN_WITHOUT_USERNAME.test(request.nextUrl.pathname)) return false;
   // The cookie holds the id of whoever picked a username in this browser, so
   // switching accounts checks again.

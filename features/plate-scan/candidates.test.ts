@@ -45,3 +45,31 @@ test("a matching fruit vector can bring Nature Bar into the first pass", () => {
   ]);
   assert.equal(rank(chicken)[0].label, "Roasted Chicken");
 });
+
+test("close same-family dishes share one dropdown; distant ones and other foods keep their rows", () => {
+  const dishes = [
+    { id: 1, name: "Jerk Chicken", station: "Hot Line", isMain: true },
+    { id: 2, name: "Grilled Chicken Breast", station: "Grill", isMain: true },
+    { id: 3, name: "Chicken Noodle Soup", station: "Soup", isMain: true },
+    { id: 4, name: "Steamed Rice", station: "Hot Line", isMain: false },
+  ];
+  // Orthogonal vectors so nothing groups as a lookalike; the crop sets each score.
+  const axis = (i: number) => Float32Array.from({ length: 4 }, (_, j) => (j === i ? 1 : 0));
+  const embeddings = new Map(dishes.map(({ id }, i) => [id, axis(i)]));
+  // CLIP logit scale is 100, so a 0.01 cosine gap is a factor of e (< 3) and 0.05 is ~150.
+  const crop = Float32Array.of(0.5, 0.49, 0.44, 0.48);
+  const norm = Math.hypot(...crop);
+  const chips = suggest(
+    buildCandidates(dishes, "lunch", embeddings, {}),
+    [crop.map((x) => x / norm)],
+    { priorMain: 0, mergeFamilies: true },
+  );
+
+  assert.deepEqual(chips.map(({ label, alternates, family }) => [label, alternates.map((a) => a.label), family]), [
+    ["Jerk Chicken", ["Grilled Chicken Breast"], "chicken"],
+    ["Steamed Rice", [], undefined],
+    ["Chicken Noodle Soup", [], undefined],
+  ]);
+  // Off by default (station items show as plain buttons).
+  assert.equal(suggest(buildCandidates(dishes, "lunch", embeddings, {}), [crop.map((x) => x / norm)], { priorMain: 0 }).length, 4);
+});

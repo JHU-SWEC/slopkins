@@ -49,11 +49,20 @@ create trigger follow_starters_on_username
   when (old.username ~ '^user_[0-9a-f]{12}$' and new.username !~ '^user_[0-9a-f]{12}$')
   execute function private.follow_starters_on_username();
 
--- Placeholder profiles are visible only to their owner.
+-- Placeholder profiles are visible only to their owner. Both select policies
+-- (from 20261208140000_blocks_and_reports) get the rule, since policies OR.
 drop policy "profiles are readable by everyone" on public.profiles;
 create policy "profiles with a username are readable by everyone" on public.profiles
-  for select to anon, authenticated
-  using (username !~ '^user_[0-9a-f]{12}$' or (select auth.uid()) = id);
+  for select to anon
+  using (username !~ '^user_[0-9a-f]{12}$');
+
+drop policy "profiles are readable unless they blocked you" on public.profiles;
+create policy "profiles are readable unless they blocked you" on public.profiles
+  for select to authenticated
+  using (
+    not (id = any ((select private.blocked_me_ids())::uuid[]))
+    and (username !~ '^user_[0-9a-f]{12}$' or (select auth.uid()) = id)
+  );
 
 -- No follows until you have a username.
 drop policy "users follow as themselves" on public.follows;

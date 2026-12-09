@@ -6,6 +6,7 @@ import { PageControls, usePagedList } from "@/lib/use-paged-list";
 import type { PostPage } from "./pages";
 import { Post } from "./post";
 import { POST_MUTATION_EVENT, type PostMutation } from "./post-mutation";
+import { BLOCKED_EVENT } from "@/features/auth-social/safety/shared";
 import type { FeedPost } from "./queries";
 
 const postKey = (post: FeedPost) => post.id;
@@ -48,6 +49,13 @@ function PostTraversal({ initial, latest, endpoint, signedIn, viewerId, automati
 }) {
   const list = usePagedList({ initial, url: endpoint, itemKey: postKey, automatic });
   const [mutations, setMutations] = useState<Record<number, PostMutation>>({});
+  // People you block while this list is open: their posts go at once.
+  const [blocked, setBlocked] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    const onBlocked = (event: Event) => setBlocked((current) => new Set(current).add((event as CustomEvent<string>).detail));
+    window.addEventListener(BLOCKED_EVENT, onBlocked);
+    return () => window.removeEventListener(BLOCKED_EVENT, onBlocked);
+  }, []);
   useEffect(() => {
     const onChange = (event: Event) => {
       const change = (event as CustomEvent<PostMutation>).detail;
@@ -67,7 +75,7 @@ function PostTraversal({ initial, latest, endpoint, signedIn, viewerId, automati
       <NewPostsPill shown={hasNew} onShow={reload} />
       <ul className={className}>
         {list.items.map((item) => {
-          if (mutations[item.id]?.deleted) return null;
+          if (mutations[item.id]?.deleted || blocked.has(item.person.id)) return null;
           const post = { ...(refreshed.get(item.id) ?? item), ...mutations[item.id]?.patch };
           return <Post key={post.id} post={post} now={latest.now} mine={post.person.id === viewerId}
             viewer={latest.viewer} signedIn={signedIn} />;

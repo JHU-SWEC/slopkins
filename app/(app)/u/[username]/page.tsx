@@ -9,6 +9,7 @@ import {
   profileSelection,
 } from "@/features/auth-social/profile/queries";
 import { getRelationships } from "@/features/auth-social/social/queries";
+import { didIBlock } from "@/features/auth-social/safety/queries";
 import { ProfileView } from "@/features/auth-social/profile/profile-view";
 import { ProfileMessage, ProfileSkeleton } from "@/features/auth-social/profile/profile-shell";
 import { connection } from "next/server";
@@ -70,9 +71,10 @@ async function UserProfile({ username, searchParams }: { username: string } & Pi
   const selection = profileSelection(await searchParams);
   const tabs = getProfileTab(supabase, data.profile.id, viewerId, selection);
   // The header still needs their plate count and whether you follow each other.
-  const [plates, { iFollow, followsMe }] = await Promise.all([
+  const [plates, { iFollow, followsMe }, iBlocked] = await Promise.all([
     getPlateCount(supabase, data.profile.id),
     getRelationships(supabase, viewerId, [data.profile.id]),
+    didIBlock(supabase, viewerId, data.profile.id),
   ]);
 
   return (
@@ -87,6 +89,7 @@ async function UserProfile({ username, searchParams }: { username: string } & Pi
         signedIn: viewerId !== null,
         iFollow: iFollow.has(data.profile.id),
         followsMe: followsMe.has(data.profile.id),
+        iBlocked,
       }}
     />
   );

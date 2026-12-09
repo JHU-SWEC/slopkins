@@ -12,6 +12,7 @@ import type { CommentFocus } from "./pages";
 import { PostComments } from "./post-comments";
 import { plateTitle, titleNamesEvery } from "./plate-title";
 import { PostMenu } from "./post-menu";
+import { SafetyMenu } from "@/features/auth-social/safety/safety-menu";
 import type { FeedComment, FeedPost, TaggedPerson } from "./queries";
 import { SaveCount, SavePlateButton } from "./save-plate-button";
 
@@ -47,9 +48,14 @@ export function Post({
   ) : (
     <SavePlateButton mealId={post.id} saved={post.savedByMe} saves={post.saves} />
   );
-  // Your own post's ⋯ menu sits after the comment icon (kept out of the
-  // header so the score sits in the same spot on every post).
-  const menu = mine ? <PostMenu post={post} now={now} /> : null;
+  // The ⋯ menu sits after the comment icon (kept out of the header so the
+  // score sits in the same spot on every post): Edit and Delete on yours,
+  // Report and Block on anyone else's.
+  const menu = mine ? (
+    <PostMenu post={post} now={now} />
+  ) : signedIn ? (
+    <SafetyMenu target={{ kind: "post", id: post.id }} person={{ id: post.person.id, username: post.person.username }} />
+  ) : null;
   const profileHref = `/u/${post.person.username}`;
   const title = post.customTitle || plateTitle(post.dishes, post.meal);
 

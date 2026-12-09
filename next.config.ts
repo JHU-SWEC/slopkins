@@ -1,5 +1,14 @@
 import type { NextConfig } from "next";
 
+// Where Supabase Storage photos can come from. Always *.supabase.co (older
+// photos keep those links), plus the project's own address when it uses a
+// custom domain (e.g. https://auth.slopkins.com in NEXT_PUBLIC_SUPABASE_URL).
+function supabaseImageHosts(): string[] {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const host = url ? new URL(url).hostname : null;
+  return host && !host.endsWith(".supabase.co") ? ["*.supabase.co", host] : ["*.supabase.co"];
+}
+
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
@@ -14,20 +23,15 @@ const nextConfig: NextConfig = {
     agentUpgrade: "security",
   },
   images: {
-    // Allow images from Supabase Storage's public buckets.
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "*.supabase.co",
-        pathname: "/storage/v1/object/public/avatars/**",
-      },
-      // Meal photos on the feed, from the public "meal-photos" bucket.
-      {
-        protocol: "https",
-        hostname: "*.supabase.co",
-        pathname: "/storage/v1/object/public/meal-photos/**",
-      },
-    ],
+    // Allow images from Supabase Storage's public buckets: profile photos
+    // ("avatars") and meal photos on the feed ("meal-photos").
+    remotePatterns: supabaseImageHosts().flatMap((hostname) =>
+      ["avatars", "meal-photos"].map((bucket) => ({
+        protocol: "https" as const,
+        hostname,
+        pathname: `/storage/v1/object/public/${bucket}/**`,
+      })),
+    ),
   },
   turbopack: {
     resolveAlias: {

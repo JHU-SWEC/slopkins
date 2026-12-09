@@ -156,6 +156,72 @@ export type Database = {
           },
         ]
       }
+      content_reports: {
+        Row: {
+          comment_id: number | null
+          created_at: string
+          details: string | null
+          id: number
+          meal_id: number | null
+          profile_id: string | null
+          reason: string
+          reporter_id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          comment_id?: number | null
+          created_at?: string
+          details?: string | null
+          id?: never
+          meal_id?: number | null
+          profile_id?: string | null
+          reason: string
+          reporter_id: string
+          status?: string
+        }
+        Update: {
+          comment_id?: number | null
+          created_at?: string
+          details?: string | null
+          id?: never
+          meal_id?: number | null
+          profile_id?: string | null
+          reason?: string
+          reporter_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "content_reports_comment_id_fkey"
+            columns: ["comment_id"]
+            isOneToOne: false
+            referencedRelation: "meal_comments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "content_reports_meal_id_fkey"
+            columns: ["meal_id"]
+            isOneToOne: false
+            referencedRelation: "meals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "content_reports_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "content_reports_reporter_id_fkey"
+            columns: ["reporter_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       dining_halls: {
         Row: {
           id: number
@@ -860,6 +926,40 @@ export type Database = {
           },
         ]
       }
+      plate_scan_models: {
+        Row: {
+          base_model: string
+          examples: number
+          id: number
+          metrics: NonNullable<Json>
+          promoted_at: string | null
+          prompt_version: number
+          trained_at: string
+          weights_path: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          base_model: string
+          examples: number
+          id?: never
+          metrics: NonNullable<Json>
+          promoted_at?: string | null
+          prompt_version: number
+          trained_at?: string
+          weights_path?: string | null
+        }
+        Update: {
+          base_model?: string
+          examples?: number
+          id?: never
+          metrics?: NonNullable<Json>
+          promoted_at?: string | null
+          prompt_version?: number
+          trained_at?: string
+          weights_path?: string | null
+        }
+        Relationships: []
+      }
       plate_scan_vectors: {
         Row: {
           representation: NonNullable<Json>
@@ -1007,6 +1107,55 @@ export type Database = {
         }
         Relationships: []
       }
+      raw_meat_reports: {
+        Row: {
+          created_at: string
+          dining_hall_id: number
+          dish_name: string
+          food_id: number
+          id: number
+          menu_type_slug: string
+          served_on: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          dining_hall_id: number
+          dish_name: string
+          food_id: number
+          id?: never
+          menu_type_slug: string
+          served_on: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          dining_hall_id?: number
+          dish_name?: string
+          food_id?: number
+          id?: never
+          menu_type_slug?: string
+          served_on?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "raw_meat_reports_dining_hall_id_fkey"
+            columns: ["dining_hall_id"]
+            isOneToOne: false
+            referencedRelation: "dining_halls"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "raw_meat_reports_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rankings: {
         Row: {
           comment: string | null
@@ -1106,6 +1255,40 @@ export type Database = {
           },
         ]
       }
+      user_blocks: {
+        Row: {
+          blocked_id: string
+          blocker_id: string
+          created_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          blocked_id: string
+          blocker_id: string
+          created_at?: string
+        }
+        Update: {
+          blocked_id?: string
+          blocker_id?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_blocks_blocked_id_fkey"
+            columns: ["blocked_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_blocks_blocker_id_fkey"
+            columns: ["blocker_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_dining_halls: {
         Row: {
           created_at: string
@@ -1182,9 +1365,23 @@ export type Database = {
       }
     }
     Functions: {
+      block_user: { Args: { p_user: string }; Returns: undefined }
       record_friend_invite_email_sent: {
         Args: { p_reservation: string }
         Returns: boolean
+      }
+      report_content: {
+        Args: {
+          p_comment_id?: number
+          p_details?: string
+          p_meal_id?: number
+          p_profile_id?: string
+          p_reason: string
+        }
+        Returns: {
+          is_new: boolean
+          report_id: number
+        }[]
       }
       reserve_friend_invite_email: {
         Args: {
@@ -1299,6 +1496,18 @@ export type Database = {
           p_worst?: boolean
         }
         Returns: Json
+      }
+      get_raw_meat_alerts: {
+        Args: { p_on: string }
+        Returns: {
+          dish_name: string
+          food_id: number
+          hall_name: string
+          hall_slug: string
+          last_reported_at: string
+          menu_type_slug: string
+          report_count: number
+        }[]
       }
       get_want_to_try: { Args: { p_user_id: string }; Returns: Json }
       link_plate_scan_meal: {
@@ -1437,8 +1646,13 @@ export type Database = {
         Returns: undefined
       }
       soft_delete_meal: { Args: { p_meal_id: number }; Returns: undefined }
+      unblock_user: { Args: { p_user: string }; Returns: undefined }
       write_menu_embeddings: {
         Args: { p_lookups: Json; p_vectors: Json }
+        Returns: number
+      }
+      write_tuned_dish_embeddings: {
+        Args: { p_model: string; p_prompt_version: number; p_rows: Json }
         Returns: number
       }
     }

@@ -593,6 +593,17 @@ So bar items are ranked **only against each other**, in a second pass, and only 
 ---
 
 
+## Retraining the text half on JHU meals (added Dec 8)
+
+A scheduled pipeline fine-tunes CLIP's text half on logged meals. The image half is frozen, so phones download nothing new. Its training data:
+
+- posted photos, encoded by the phone's own encoder;
+- otherwise, the linked scan's shared vectors.
+
+It starts at 30 labeled meals and scores each run by cross-validation over whole days. A run is promoted only when it beats the live model. The app uses the tuned dish vectors only when they cover the whole tab. See [scripts/plate-scan/train/README.md](../scripts/plate-scan/train/README.md).
+
+---
+
 ## Phase 2: Portion estimates and a trained classifier (deferred)
 
 ### Summary

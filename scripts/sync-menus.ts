@@ -17,7 +17,8 @@ import { dishVectorKey } from "./plate-scan/vector-key";
 async function main() {
   const client = snapshotClient();
   const today = todayISO();
-  const weeks = [...new Set(menuSnapshotDays(today).map(weekStart))];
+  const currentWeekOnly = process.env.MENU_SYNC_CURRENT_WEEK === "true";
+  const weeks = currentWeekOnly ? [weekStart(today)] : [...new Set(menuSnapshotDays(today).map(weekStart))];
   // Nutrislice has dated snapshots. Fixed menus each have a current catalog.
   const groups = halls.filter((hall) => hall.source === "nutrislice").flatMap((hall) => weeks.map((sunday) => ({ hall, sunday })));
   const notes: string[] = [];
@@ -32,6 +33,7 @@ async function main() {
     const results = await Promise.allSettled(hall.menus.map(async (menu) => {
       requests++;
       const res = await fetch(weekUrl(hall.schoolSlug, menu.menuTypeSlug, sunday), {
+        headers: { "Cache-Control": "no-cache" },
         signal: AbortSignal.timeout(15_000),
       });
       if (!res.ok) throw new Error(`${menu.menuTypeSlug}: HTTP ${res.status}`);
@@ -104,7 +106,7 @@ async function main() {
     }
   }
 
-  const fixed = Promise.all([
+  const fixed = currentWeekOnly ? [] : [
     publishFixedMenu("blc", fetchSquareCatalog),
     publishFixedMenu("stuce", () => {
       const fetchedAt = new Date().toISOString();
@@ -114,7 +116,7 @@ async function main() {
       if ([...dishes.values()].some((rows) => rows.length === 0)) throw new Error("A configured Student Center stall has no menu");
       return { dishes, fetchedAt };
     }),
-  ]);
+  ];
   await Promise.all(Array.from({ length: 2 }, async () => {
     for (let group = groups.shift(); group; group = groups.shift()) {
       const label = `${group.hall.slug} week of ${group.sunday}`;
@@ -129,10 +131,13 @@ async function main() {
     }
   }));
 
-  await fixed;
-  const { error } = await client.rpc("reconcile_menu_snapshots");
-  if (error) notes.push(`Snapshot reconciliation failed: ${error.message}`);
-  const metrics = `Fetched ${requests} menu-weeks and ${bytes.toLocaleString("en-US")} upstream bytes.`;
+  await Promise.all(fixed);
+  if (!currentWeekOnly) {
+    const { error } = await client.rpc("reconcile_menu_snapshots");
+    if (error) notes.push(`Snapshot reconciliation failed: ${error.message}`);
+  }
+  const scope = currentWeekOnly ? "Current week refresh" : "Full sync";
+  const metrics = `${scope}: fetched ${requests} menu-weeks and ${bytes.toLocaleString("en-US")} upstream bytes.`;
   console.log(metrics);
   if (process.env.GITHUB_STEP_SUMMARY) {
     await appendFile(process.env.GITHUB_STEP_SUMMARY, [metrics, ...notes].join("\n") + "\n");

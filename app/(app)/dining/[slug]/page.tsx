@@ -17,7 +17,10 @@ import { DayMenu, type MenuDay } from "./day-switcher";
 import { HallFriends, HallHeading } from "./hall-heading";
 import { MenuPicker } from "./menu-picker";
 import { extendedScanTabEnabled, plateScanEnabled } from "@/features/plate-scan/flag";
+import { plateBuilderEnabled } from "@/features/plate-builder/flag";
 import { getFriendsByHall } from "@/features/dining/hall-summaries";
+import { RawMeatAlerts } from "@/features/dining/raw-meat/alert-list";
+import { getMyRawMeatReports, getRawMeatAlerts } from "@/features/dining/raw-meat/queries";
 
 // Cache Components needs at least one param to prerender.
 export function generateStaticParams() {
@@ -71,7 +74,7 @@ async function HallMenu({
     .then(({ data }) => data.user)
     .catch(() => null);
 
-  const [menus, scores, savedFoodIds, favoriteFoodIds, pending] = await Promise.all([
+  const [menus, scores, savedFoodIds, favoriteFoodIds, pending, rawMeatAlerts, myRawMeat] = await Promise.all([
     menusPromise,
     // Every item's score from everyone's ranked plates; missing ones just don't show.
     menusPromise.then(({ tabs }) =>
@@ -83,7 +86,16 @@ async function HallMenu({
     user ? getFavoriteFoodIds(supabase, user.id).catch(() => null) : null,
     // Plates saved before ranking was required, still waiting (usually none).
     user && isToday ? getMealsWithPendingDishes(supabase, user.id).catch(() => []) : [],
+    // Raw meat reports at this hall on this day (public), and which ones are yours.
+    date <= today
+      ? getRawMeatAlerts(supabase, date)
+          .then((alerts) => alerts.filter((a) => a.hallSlug === hall.slug))
+          .catch(() => [])
+      : [],
+    user && isToday ? getMyRawMeatReports(supabase, user.id, hall.slug, date).catch(() => []) : [],
   ]);
+  const rawMeatCounts: Record<number, number> = {};
+  for (const alert of rawMeatAlerts) rawMeatCounts[alert.foodId] = (rawMeatCounts[alert.foodId] ?? 0) + alert.reportCount;
 
   // The halls show at once; today's friends stream in without holding up the menu.
   const header = (
@@ -124,6 +136,10 @@ async function HallMenu({
     <>
       {header}
       <PendingMealsList meals={pending} />
+      <RawMeatAlerts
+        alerts={rawMeatAlerts}
+        title={isToday ? "Raw meat reported today" : `Raw meat reported ${formatDay(date)}`}
+      />
       {/* Keyed by date so picking another day starts fresh. */}
       <MenuPicker
         key={date}
@@ -144,7 +160,9 @@ async function HallMenu({
         canScan={plateScanEnabled && isToday && !!user}
         extendedScanTabs={plateScanEnabled && isToday && user && (hall.slug !== "levering" || freshLeveringMenu(tabs)) ? tabs.filter((tab) =>
           extendedScanTabEnabled(hall.slug, tab.menuTypeSlug)).map((tab) => tab.menuTypeSlug) : []}
+        canBuildPlate={plateBuilderEnabled}
         captureScanFixtures={process.env.VERCEL_ENV !== "production" && process.env.PLATE_SCAN_CAPTURE_FIXTURES === "1"}
+        rawMeat={{ counts: rawMeatCounts, mine: myRawMeat }}
       />
     </>
   );
