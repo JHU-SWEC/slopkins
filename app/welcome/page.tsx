@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { getBasicProfile } from "@/features/auth-social/profile/queries";
-import { isPlaceholderUsername, suggestUsername } from "@/features/auth-social/profile/shared";
 import { WelcomeForm } from "@/features/auth-social/profile/welcome-form";
+import { getOnboardingProfile, hasChosenUsername } from "@/lib/supabase/onboarding";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Pick a username · Slopkins" };
@@ -30,24 +29,28 @@ async function Welcome() {
   // Wait for the real request: the sign-in check reads cookies.
   await connection();
   const supabase = await createClient();
-  // getUser, not getSignedInUser: the suggestions need the Google email and name.
+  // Read the Google account's display name for the form.
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const profile = await getBasicProfile(supabase, { id: user.id });
+  const { data: profile, error } = await getOnboardingProfile(supabase, user.id);
+  if (error || !profile) {
+    return (
+      <p className="text-sm">
+        Your profile couldn&apos;t be loaded.{" "}
+        <a href="/welcome" className="font-semibold underline">Try again</a>
+      </p>
+    );
+  }
   // Already picked one (e.g. pressed Back after saving).
-  if (profile && !isPlaceholderUsername(profile.username)) redirect("/feed");
+  if (hasChosenUsername(profile)) redirect("/feed");
 
-  // Starting values from the Google account. Nothing is saved until Continue.
   const googleName = user.user_metadata?.full_name ?? user.user_metadata?.name;
   return (
     <WelcomeForm
-      suggested={{
-        username: suggestUsername(user.email),
-        displayName: profile?.display_name ?? (typeof googleName === "string" ? googleName : ""),
-      }}
+      initialDisplayName={profile.display_name ?? (typeof googleName === "string" ? googleName : "")}
     />
   );
 }

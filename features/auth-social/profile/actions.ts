@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect, RedirectType } from "next/navigation";
 import { INVITE_PROMPT_COOKIE, REFERRAL_COOKIE, validReferralCode } from "@/features/auth-social/invites/shared";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
+import { getOnboardingProfile, hasChosenUsername } from "@/lib/supabase/onboarding";
 import {
   BIO_LIMIT,
   DISPLAY_NAME_LIMIT,
@@ -71,8 +72,7 @@ export async function updateProfile(
 }
 
 /**
- * /welcome: a new account picks its username (and optionally a display name)
- * before using the app. Then on to the feed.
+ * /welcome: a new account picks its username before using the app.
  */
 export async function chooseUsername(
   _prevState: EditProfileState,
@@ -97,6 +97,15 @@ export async function chooseUsername(
     p_referral_code: validReferralCode(referral) ? referral : null,
   });
   if (error) return { error: saveError(error.code, username, "your username") };
+
+  if (!completed) {
+    // Another tab may have finished setup already. A missing profile also
+    // produces false, so confirm a username before allowing access.
+    const { data: profile, error: profileError } = await getOnboardingProfile(supabase, user.id);
+    if (profileError || !hasChosenUsername(profile)) {
+      return { error: "Couldn't finish setting up your profile. Please try again." };
+    }
+  }
 
   // Tell the proxy they're set, so it doesn't look up the username again.
   cookieStore.delete(REFERRAL_COOKIE);
