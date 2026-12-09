@@ -49,21 +49,24 @@ export async function getMenus(hall: Hall, date: string): Promise<MenuTab<FullDi
   if (hall.source === "transact") return getStuceMenus(hall);
   if (process.env.MENU_SNAPSHOTS_ENABLED !== "1") return getLiveMenus(hall, date, false);
 
-  const snapshot = await getSnapshot(hall.slug, date, MENU_PAYLOAD_VERSION).catch((error: Error) => {
+  const isToday = date === todayISO();
+  const snapshot = await getSnapshot(hall.slug, date, MENU_PAYLOAD_VERSION, isToday).catch((error: Error) => {
     console.warn("[menus] snapshot unavailable", hall.slug, date, error.message);
     return null;
   });
   if (!snapshot) return getLiveMenus(hall, date);
-  if (date !== todayISO() || Date.now() - snapshot.fetchedAt < 24 * 60 * 60_000) return snapshot.tabs;
+  if (!isToday || Date.now() - snapshot.fetchedAt < 24 * 60 * 60_000) return snapshot.tabs;
   return getLiveMenus(hall, date).catch((error: Error) => {
     console.warn("[menus] retaining stale snapshot", hall.slug, date, error.message);
     return snapshot.tabs;
   });
 }
 
-async function getSnapshot(hallSlug: Hall["slug"], date: string, version: number) {
+async function getSnapshot(hallSlug: Hall["slug"], date: string, version: number, isToday: boolean) {
   "use cache";
-  cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
+  // Today's menu can change at service. Bound how long a new request can
+  // receive an older snapshot after the sync job publishes a correction.
+  cacheLife(isToday ? { stale: 30, revalidate: 30, expire: 120 } : { stale: 300, revalidate: 300, expire: 3600 });
   const { data, error } = await createAdminClient()
     .from("menu_snapshots")
     .select("tabs, fetched_at")
@@ -76,7 +79,7 @@ async function getSnapshot(hallSlug: Hall["slug"], date: string, version: number
   if (!data || !hall || !isSnapshotTabs(data.tabs, hall.menus)) throw new Error("No compatible daily menu");
   const fetchedAt = Date.parse(data.fetched_at);
   if (!Number.isFinite(fetchedAt)) throw new Error("Invalid snapshot timestamp");
-  if (date === todayISO() && Date.now() - fetchedAt > 6 * 60 * 60_000) {
+  if (isToday && Date.now() - fetchedAt > 6 * 60 * 60_000) {
     console.warn("[menus] snapshot older than six hours", hallSlug, date, data.fetched_at);
   }
   return { tabs: data.tabs.map((tab) => ({ ...tab, fetchedAt })), fetchedAt };
@@ -87,8 +90,11 @@ async function getLiveMenus(hall: Hall, date: string, requireValid = true): Prom
 }
 
 async function getLiveMenuObservations(hall: Hall, date: string, requireValid: boolean, fresh = false) {
-  const readWeek = fresh ? fetchWeek : getWeek;
-  const weeks = await Promise.all(hall.menus.map((menu) => readWeek(hall.schoolSlug, menu.menuTypeSlug, weekStart(date))));
+  const sunday = weekStart(date);
+  const isToday = date === todayISO();
+  const weeks = await Promise.all(hall.menus.map(({ menuTypeSlug }) => fresh
+    ? fetchWeek(hall.schoolSlug, menuTypeSlug, sunday)
+    : getWeek(hall.schoolSlug, menuTypeSlug, sunday, isToday)));
   const conflicts = ambiguousIds(weeks.flatMap((week) => week.observations?.[date] ?? []));
   const fetchedAt = Math.min(...weeks.map((week) => week.fetchedAt ?? NaN));
   const complete = weeks.every((week) => week.observations && Object.hasOwn(week.observations, date));
@@ -114,7 +120,7 @@ export async function getNotificationMenu(hall: Hall, date: string, asOf: number
   const fresh = (observation: { fetchedAt: number }) =>
     Number.isFinite(observation.fetchedAt) && asOf - observation.fetchedAt < 24 * 60 * 60_000;
   const snapshot = process.env.MENU_SNAPSHOTS_ENABLED === "1"
-    ? await getSnapshot(hall.slug, date, MENU_PAYLOAD_VERSION).catch(() => null)
+    ? await getSnapshot(hall.slug, date, MENU_PAYLOAD_VERSION, date === todayISO()).catch(() => null)
     : null;
   if (snapshot && fresh(snapshot)) return { tabs: snapshot.tabs, complete: true };
   const cached = await getLiveMenuObservations(hall, date, true).catch(() => null);
@@ -192,15 +198,20 @@ async function getWeek(
   schoolSlug: string,
   menuTypeSlug: string,
   sunday: string,
+  isToday: boolean,
 ) {
   "use cache";
-  // Refreshed in the background after an hour, in case the hall edits it.
-  cacheLife("hours");
+  // Use a shorter window when today's snapshot is missing or disabled.
+  if (isToday) cacheLife({ stale: 30, revalidate: 120, expire: 300 });
+  else cacheLife("hours");
   return fetchWeek(schoolSlug, menuTypeSlug, sunday);
 }
 
 async function fetchWeek(schoolSlug: string, menuTypeSlug: string, sunday: string) {
-  const res = await fetch(weekUrl(schoolSlug, menuTypeSlug, sunday), { signal: AbortSignal.timeout(15_000) });
+  const res = await fetch(weekUrl(schoolSlug, menuTypeSlug, sunday), {
+    headers: { "Cache-Control": "no-cache" },
+    signal: AbortSignal.timeout(15_000),
+  });
   if (!res.ok) throw new Error(`Nutrislice returned ${res.status} for ${menuTypeSlug}`);
   const raw: unknown = await res.json();
   const fetchedAt = Date.now();
