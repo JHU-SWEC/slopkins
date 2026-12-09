@@ -1,0 +1,72 @@
+# Fine-tunes the plate scanner's text encoder on JHU meals and promotes it
+# only if it beats the live model (scripts/plate-scan/train/README.md).
+# Skips itself until there are 30 labeled meals, so it's safe to leave on.
+name: Retrain plate scan
+
+on:
+  schedule:
+    # Between the 9:15 and 12:15 UTC menu syncs, which take the same database lock.
+    - cron: "45 10 * * 1" # Mondays, 5:45–6:45am Baltimore
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Train even below the data thresholds
+        type: boolean
+        default: false
+      dry_run:
+        description: Train and report, but save nothing to Supabase
+        type: boolean
+        default: false
+
+concurrency:
+  group: retrain-plate-scan
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  retrain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      ONNXRUNTIME_NODE_INSTALL: skip
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: .cache/transformers
+          key: clip-${{ hashFiles('features/plate-scan/model.ts') }}
+      # Labels from logged meals; image vectors from the phone's encoder
+      # (posted photos) or from scans whose owners share scan data.
+      - run: npx tsx scripts/plate-scan/train/export-dataset.ts
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scripts/plate-scan/train/requirements.txt
+      - run: |
+          pip install --index-url https://download.pytorch.org/whl/cpu torch==2.8.0 torchvision==0.23.0
+          pip install -r scripts/plate-scan/train/requirements.txt
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: open-clip-vit-b32-openai
+      - run: >-
+          python scripts/plate-scan/train/train.py
+          ${{ inputs.force && '--force' || '' }}
+          ${{ inputs.dry_run && '--dry-run' || '' }}
+      # The dataset never leaves the runner; only the test scores are kept.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report
+          path: scripts/plate-scan-data/train/report.md
+          if-no-files-found: ignore

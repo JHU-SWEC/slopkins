@@ -860,6 +860,40 @@ export type Database = {
           },
         ]
       }
+      plate_scan_models: {
+        Row: {
+          base_model: string
+          examples: number
+          id: number
+          metrics: NonNullable<Json>
+          promoted_at: string | null
+          prompt_version: number
+          trained_at: string
+          weights_path: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          base_model: string
+          examples: number
+          id?: never
+          metrics: NonNullable<Json>
+          promoted_at?: string | null
+          prompt_version: number
+          trained_at?: string
+          weights_path?: string | null
+        }
+        Update: {
+          base_model?: string
+          examples?: number
+          id?: never
+          metrics?: NonNullable<Json>
+          promoted_at?: string | null
+          prompt_version?: number
+          trained_at?: string
+          weights_path?: string | null
+        }
+        Relationships: []
+      }
       plate_scan_vectors: {
         Row: {
           representation: NonNullable<Json>
@@ -1500,6 +1534,10 @@ export type Database = {
       soft_delete_meal: { Args: { p_meal_id: number }; Returns: undefined }
       write_menu_embeddings: {
         Args: { p_lookups: Json; p_vectors: Json }
+        Returns: number
+      }
+      write_tuned_dish_embeddings: {
+        Args: { p_model: string; p_prompt_version: number; p_rows: Json }
         Returns: number
       }
     }
