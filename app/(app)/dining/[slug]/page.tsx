@@ -19,7 +19,7 @@ import { MenuPicker } from "./menu-picker";
 import { extendedScanTabEnabled, plateScanEnabled } from "@/features/plate-scan/flag";
 import { plateBuilderEnabled } from "@/features/plate-builder/flag";
 import { getFriendsByHall } from "@/features/dining/hall-summaries";
-import { RawMeatAlerts, RawMeatHint } from "@/features/dining/raw-meat/alert-list";
+import { RawMeatAlerts } from "@/features/dining/raw-meat/alert-list";
 import { getMyRawMeatReports, getRawMeatAlerts } from "@/features/dining/raw-meat/queries";
 
 // Cache Components needs at least one param to prerender.
@@ -140,7 +140,6 @@ async function HallMenu({
         alerts={rawMeatAlerts}
         title={isToday ? "Raw meat reported today" : `Raw meat reported ${formatDay(date)}`}
       />
-      {isToday && <RawMeatHint />}
       {/* Keyed by date so picking another day starts fresh. */}
       <MenuPicker
         key={date}

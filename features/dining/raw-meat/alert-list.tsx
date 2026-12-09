@@ -81,14 +81,3 @@ export function WarningIcon({ className = "size-4 shrink-0" }: { className?: str
     </svg>
   );
 }
-
-// Under the red box on today's menu (or alone when nothing's reported yet):
-// how to report, since the button is inside each dish's panel.
-export function RawMeatHint() {
-  return (
-    <p className="mt-3 flex items-center gap-1.5 text-[13px] text-gray-500 dark:text-white/60">
-      <WarningIcon className="size-3.5 shrink-0" />
-      Got raw meat? Tap ⋯ on the dish and choose &ldquo;Report raw meat.&rdquo;
-    </p>
-  );
-}

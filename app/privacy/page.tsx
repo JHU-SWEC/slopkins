@@ -49,6 +49,11 @@ export default function PrivacyPolicy() {
             <b>Raw meat reports:</b> the dish, dining hall and day you reported.
           </li>
           <li>
+            <b>Blocks and reports:</b> who you block, and the posts, comments or profiles you report, with the reason
+            and any details you add. Only the Slopkins team sees reports, and the person you report or block isn&apos;t
+            told.
+          </li>
+          <li>
             <b>Plate scanner:</b> the scanner runs in your browser, and it doesn&apos;t upload your photo. We save which
             dishes it suggested and which ones you picked, so we can measure how accurate it is. If &ldquo;Share scan
             data for model improvement&rdquo; is on (it is unless you turn it off), we also save a short list of
@@ -110,6 +115,7 @@ export default function PrivacyPolicy() {
         <ul className="list-disc space-y-2 pl-5">
           <li>Edit your profile, or delete your posts, photos and comments, at any time.</li>
           <li>Undo a raw meat report on the same day.</li>
+          <li>Block someone, or report a post, comment or profile, from its ⋯ menu.</li>
           <li>Turn off &ldquo;Share scan data for model improvement&rdquo; in the settings menu. Doing so also deletes the scan data saved before.</li>
           <li>
             To delete your account and everything in it, email us at{" "}
