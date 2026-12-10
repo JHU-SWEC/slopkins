@@ -1,6 +1,10 @@
 // Server-side reads for meals and rankings. Writes are in actions.ts.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { shownName } from "@/features/auth-social/profile/shared";
+import { plateTitle } from "@/features/feed/plate-title";
+import { startOfDay, todayISO } from "@/lib/dates";
 import { getHall, sourceTabs, type HallSlug } from "@/lib/halls";
+import { mealTitle } from "./format";
 import { SENTIMENT_ORDER } from "./insertion";
 import type {
   Dish,
@@ -254,4 +258,70 @@ export async function getDishScoresByFoodId(
     byFoodId[row.nutrislice_food_id] = { score: Number(score.avg_score), plates: Number(score.num_rankings) };
   }
   return byFoodId;
+}
+
+/** A plate someone ranked today, for Explore's "Ranked today". */
+export type TodayPlate = {
+  meal_id: number;
+  score: number;
+  sentiment: Sentiment;
+  title: string;
+  /** "Kyle Li · FFC · Lunch". */
+  detail: string;
+  photo_path: string | null;
+};
+
+/**
+ * The plates ranked today (since midnight in Baltimore), newest first, from
+ * everyone. Deleted or reported meals, blocked people and accounts still on
+ * a placeholder username drop out through RLS (the !inner joins).
+ */
+export async function getRankedToday(supabase: SupabaseClient, limit = 5): Promise<TodayPlate[]> {
+  const { data, error } = await supabase
+    .from("plate_rankings")
+    .select(
+      "score, sentiment, created_at, meals!inner(id, meal, photo_path, custom_title, plate_title_sources, hall:dining_halls(slug), meal_dishes(dish:dishes(id, name)), profile:profiles!meals_user_id_fkey!inner(username, display_name))",
+    )
+    .gte("created_at", startOfDay(todayISO()))
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) console.error("getRankedToday failed", error);
+
+  type Row = {
+    score: number | string;
+    sentiment: Sentiment;
+    meals: {
+      id: number;
+      meal: MealType | null;
+      photo_path: string | null;
+      custom_title: string | null;
+      plate_title_sources: unknown;
+      hall: unknown;
+      meal_dishes: { dish: unknown }[];
+      profile: unknown;
+    };
+  };
+  return ((data ?? []) as unknown as Row[]).flatMap(({ score, sentiment, meals: meal }) => {
+    const profile = one<{ username: string; display_name: string | null }>(meal.profile);
+    if (!profile) return [];
+    const dishes = meal.meal_dishes.flatMap(({ dish }) => {
+      const d = one<{ id: number; name: string }>(dish);
+      return d ? [d] : [];
+    });
+    const where = mealTitle({
+      hall_slug: hallSlug(one<{ slug: string }>(meal.hall)?.slug),
+      meal: meal.meal,
+      tabs: sourceTabs(meal.plate_title_sources),
+    });
+    return [
+      {
+        meal_id: meal.id,
+        score: Number(score),
+        sentiment,
+        title: meal.custom_title || plateTitle(dishes, meal.meal),
+        detail: `${shownName(profile)} · ${where}`,
+        photo_path: meal.photo_path,
+      },
+    ];
+  });
 }

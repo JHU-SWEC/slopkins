@@ -7,12 +7,9 @@ import { DishList, DishListSkeleton } from "@/features/dining/dish-list";
 import { searchDishes } from "@/features/dining/queries";
 import { PeopleList } from "@/features/auth-social/social/people-list";
 import { LeaderboardList } from "@/features/auth-social/social/leaderboard";
-import {
-  getActiveProfiles,
-  getLeaderboard,
-  searchProfiles,
-  type LeaderboardPeriod,
-} from "@/features/auth-social/social/queries";
+import { getActiveProfiles, getLeaderboard, searchProfiles } from "@/features/auth-social/social/queries";
+import { RankedTodayList } from "@/features/ranking/components/ranked-today";
+import { getRankedToday } from "@/features/ranking/queries";
 import { SearchBox } from "@/features/auth-social/social/search-box";
 import { connection } from "next/server";
 import { EmptyState, PAGE_TITLE } from "@/lib/ui";
@@ -25,13 +22,11 @@ type Group = "people" | "dishes";
 const SHOWN = 5;
 
 // /explore?q=...[&show=people|dishes] — find people and dishes. (/search redirects here.)
-// Before you type: Slop of the Week, the leaderboard (?board=today for today's),
-// then people to follow.
+// Before you type: Slop of the Week, plates ranked today, the leaderboard, then people to follow.
 export default function ExplorePage({ searchParams }: PageProps<"/explore">) {
-  const params = searchParams.then(({ q, show, board }) => ({
+  const params = searchParams.then(({ q, show }) => ({
     q: typeof q === "string" ? q.trim() : "",
     show: show === "people" || show === "dishes" ? (show as Group) : null,
-    board: (board === "today" ? "today" : "all") as LeaderboardPeriod,
   }));
   return (
     <div>
@@ -44,21 +39,24 @@ export default function ExplorePage({ searchParams }: PageProps<"/explore">) {
         </Suspense>
       </div>
       <Suspense fallback={<Section title="Results"><DishListSkeleton /></Section>}>
-        {params.then(({ q, show, board }) => (q ? <SearchResults query={q} show={show} /> : <Discover board={board} />))}
+        {params.then(({ q, show }) => (q ? <SearchResults query={q} show={show} /> : <Discover />))}
       </Suspense>
     </div>
   );
 }
 
 /** Before you type. Each section streams in on its own, so none waits for another. */
-function Discover({ board }: { board: LeaderboardPeriod }) {
+function Discover() {
   return (
     <>
       <Suspense>
         <SlopOfTheWeek />
       </Suspense>
       <Suspense>
-        <Leaderboard period={board} />
+        <RankedToday />
+      </Suspense>
+      <Suspense>
+        <Leaderboard />
       </Suspense>
       <Suspense>
         <SuggestedPeople />
@@ -67,51 +65,38 @@ function Discover({ board }: { board: LeaderboardPeriod }) {
   );
 }
 
-/** Who ranked the most plates, all time or today, with a quiet switch between the two. */
-async function Leaderboard({ period }: { period: LeaderboardPeriod }) {
-  // Reads today's date and who's signed in, which need a real request.
+/** The latest plates anyone ranked today. Left out until someone does. */
+async function RankedToday() {
+  // Reads today's date, which needs a real request.
   await connection();
-  const supabase = await createClient();
-  const [entries, signedIn] = await Promise.all([getLeaderboard(supabase, period, SHOWN), getSignedInUser(supabase)]);
-  const viewerId = signedIn.data.user?.id ?? null;
-  // Couldn't load: leave the section out rather than break the page.
-  if (!entries) return null;
+  const plates = await getRankedToday(await createClient(), SHOWN);
+  if (plates.length === 0) return null;
   return (
-    <Section title="Leaderboard" aside={<PeriodSwitch period={period} />}>
-      {entries.length > 0 ? (
-        <LeaderboardList entries={entries} viewerId={viewerId} />
-      ) : (
-        <p className="border-y border-gray-200 px-4 py-3.5 text-sm text-gray-500">
-          {period === "today" ? "No plates ranked yet today." : "No plates ranked yet."}
-        </p>
-      )}
+    <Section title="Ranked today">
+      <RankedTodayList plates={plates} />
     </Section>
   );
 }
 
-/** "All time · Today" as quiet text links; the one showing is in ink. */
-function PeriodSwitch({ period }: { period: LeaderboardPeriod }) {
-  const options: { value: LeaderboardPeriod; label: string; href: string }[] = [
-    { value: "all", label: "All time", href: "/explore" },
-    { value: "today", label: "Today", href: "/explore?board=today" },
-  ];
+/** Who ranked the most plates, all time. */
+async function Leaderboard() {
+  // Reads who's signed in, which needs a real request.
+  await connection();
+  const supabase = await createClient();
+  const [entries, signedIn] = await Promise.all([getLeaderboard(supabase, SHOWN), getSignedInUser(supabase)]);
+  const viewerId = signedIn.data.user?.id ?? null;
+  // Couldn't load: leave the section out rather than break the page.
+  if (!entries) return null;
   return (
-    <div className="flex items-baseline gap-1.5 text-sm text-gray-500">
-      {options.map((option, i) => (
-        <span key={option.value} className="flex items-baseline gap-1.5">
-          {i > 0 && <span aria-hidden>·</span>}
-          {option.value === period ? (
-            <span aria-current="true" className="text-foreground">
-              {option.label}
-            </span>
-          ) : (
-            <Link href={option.href} scroll={false} className="transition hover:text-foreground">
-              {option.label}
-            </Link>
-          )}
-        </span>
-      ))}
-    </div>
+    <Section title="Leaderboard">
+      {entries.length > 0 ? (
+        <LeaderboardList entries={entries} viewerId={viewerId} />
+      ) : (
+        <p className="border-y border-gray-200 px-4 py-3.5 text-sm text-gray-500">
+          No plates ranked yet.
+        </p>
+      )}
+    </Section>
   );
 }
 
@@ -177,19 +162,14 @@ async function SearchResults({ query, show }: { query: string; show: Group | nul
   );
 }
 
-/**
- * A section of the page: serif heading, then its list. On the right, a quiet
- * link (`more`) or anything else small (`aside`), such as a switch.
- */
+/** A section of the page: serif heading, an optional quiet link on the right, then its list. */
 function Section({
   title,
   more,
-  aside,
   children,
 }: {
   title: string;
   more?: { label: string; href: string };
-  aside?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -201,7 +181,6 @@ function Section({
             {more.label}
           </Link>
         )}
-        {aside}
       </div>
       {children}
     </section>
