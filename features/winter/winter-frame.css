@@ -3,6 +3,8 @@
   --color-on-brand: #fff9f1;
   --color-slopkins-blue: #a12b38;
   --color-on-slopkins-blue: #fff9f1;
+  /* The profile eatmap is shaded in the skin's evergreen instead of JHU blue. */
+  --jhu-blue: var(--color-brand);
 }
 
 html[data-theme="dark"] [data-app]:has(.winter-frame) {
