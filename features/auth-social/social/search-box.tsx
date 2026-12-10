@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
 // Search-as-you-type box. Updates the URL (?q=...) a moment after you stop
-// typing; the page reads the URL and shows the matching people.
+// typing; the page reads the URL and shows the matching people and dishes.
 export function SearchBox({ initialQuery }: { initialQuery: string }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -36,8 +36,8 @@ export function SearchBox({ initialQuery }: { initialQuery: string }) {
       }}
       className="relative"
     >
-      <label htmlFor="people-search" className="sr-only">
-        Search people
+      <label htmlFor="explore-search" className="sr-only">
+        Search people and dishes
       </label>
       <svg
         viewBox="0 0 24 24"
@@ -52,13 +52,13 @@ export function SearchBox({ initialQuery }: { initialQuery: string }) {
         <path d="m20 20-3.5-3.5" />
       </svg>
       <input
-        id="people-search"
+        id="explore-search"
         type="search"
         autoComplete="off"
         autoFocus
         value={value}
         onChange={(e) => handleChange(e.target.value)}
-        placeholder="Search by name or @username"
+        placeholder="Search people and dishes"
         className="block w-full rounded-xl border border-gray-300 bg-gray-50 py-3 pr-10 pl-10 text-heritage-blue placeholder:text-gray-400 focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/30 dark:border-white/15 dark:bg-white/5 dark:text-white dark:placeholder:text-white/40 dark:focus:bg-white/10"
       />
       {searching && (

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { decodeCursor, encodeCursor, isTimestamp, isUuid } from "@/lib/page-cursor";
 import type { Page } from "@/lib/pagination";
+import { startOfDay, todayISO } from "@/lib/dates";
 import { isPlaceholderUsername, type Profile } from "../profile/shared";
 
 /** A person in a list (followers, following, search results). */
@@ -217,4 +218,32 @@ export async function getActiveProfiles(
       detail: !n ? "New on Slopkins" : n === 1 ? "1 plate this week" : `${n} plates this week`,
     };
   });
+}
+
+/** One person's place on the leaderboard. */
+export type LeaderboardEntry = PersonBasics & { plates: number };
+
+export type LeaderboardPeriod = "all" | "today";
+
+/**
+ * Who ranked the most plates, all time or today (since midnight in
+ * Baltimore), from get_plate_leaderboard. Ties go to whoever got there
+ * first. Deleted meals don't count, and accounts still on a placeholder
+ * username are left out. Null if the call fails (e.g. the migration isn't on
+ * this database yet), so the page can leave the section out.
+ */
+export async function getLeaderboard(
+  supabase: SupabaseClient,
+  period: LeaderboardPeriod,
+  limit = 5,
+): Promise<LeaderboardEntry[] | null> {
+  const { data, error } = await supabase.rpc("get_plate_leaderboard", {
+    p_since: period === "today" ? startOfDay(todayISO()) : null,
+    p_limit: limit,
+  });
+  if (error) {
+    console.error("get_plate_leaderboard failed", error);
+    return null;
+  }
+  return (data ?? []) as LeaderboardEntry[];
 }

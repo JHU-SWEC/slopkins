@@ -138,3 +138,93 @@ function awardsFor(rows: Row[]): Omit<WeeklyAwards, "start" | "end" | "lastWeek"
   };
   return Object.values(awards).some(Boolean) ? awards : null;
 }
+
+/** A dish as Explore lists it: its community score and where it's eaten. */
+export type DishListing = {
+  id: number;
+  name: string;
+  /** Average plate score (dish_scores), or null if nobody has ranked it. */
+  score: number | null;
+  plates: number;
+  /** The hall most of its plates came from, else where it was last served. */
+  hallSlug: string | null;
+};
+
+/**
+ * Find dishes by name. Names that start with what you typed come first, then
+ * ones that contain it as a word; within each, ranked dishes before unranked,
+ * more plates first.
+ */
+export async function searchDishes(supabase: Supabase, query: string, limit = 25): Promise<DishListing[]> {
+  // Same cleanup as people search: no characters with meaning in the filter.
+  const term = query.trim().replace(/[^\p{L}\p{N} _'-]/gu, "").slice(0, 50);
+  if (!term) return [];
+
+  const { data } = await supabase
+    .from("dishes")
+    .select("id, name, dish_scores(avg_score, num_rankings)")
+    .ilike("name", `%${term}%`)
+    .order("name")
+    .limit(100);
+
+  const lower = term.toLowerCase();
+  const tier = (name: string) => {
+    const n = name.toLowerCase();
+    return n === lower ? 0 : n.startsWith(lower) ? 1 : n.includes(` ${lower}`) ? 2 : 3;
+  };
+  const found = (data ?? [])
+    .map((row) => {
+      const score = (Array.isArray(row.dish_scores) ? row.dish_scores[0] : row.dish_scores) as
+        | { avg_score: number | null; num_rankings: number | null }
+        | null
+        | undefined;
+      return {
+        id: row.id,
+        name: row.name,
+        score: score?.avg_score == null ? null : Number(score.avg_score),
+        plates: Number(score?.num_rankings ?? 0),
+      };
+    })
+    .sort((a, b) => tier(a.name) - tier(b.name) || b.plates - a.plates || a.name.localeCompare(b.name))
+    .slice(0, limit);
+
+  const halls = await dishHalls(
+    supabase,
+    found.map((d) => d.id),
+  );
+  return found.map((d) => ({ ...d, hallSlug: halls.get(d.id) ?? null }));
+}
+
+/**
+ * Each dish's hall: the one most of its plates came from (as Top hall picks
+ * it), or for a dish nobody has ranked, the last hall that served it.
+ */
+async function dishHalls(supabase: Supabase, ids: number[]): Promise<Map<number, string>> {
+  if (ids.length === 0) return new Map();
+  const [{ data: plates }, { data: places }] = await Promise.all([
+    // meals!inner drops dishes on deleted meals (meals RLS).
+    supabase.from("meal_dishes").select("dish_id, meals!inner(dining_halls(slug))").in("dish_id", ids),
+    supabase.from("dish_places").select("dish_id, hall_slug").in("dish_id", ids),
+  ]);
+
+  const counts = new Map<number, Map<string, number>>();
+  for (const row of (plates ?? []) as { dish_id: number; meals: unknown }[]) {
+    const meal = (Array.isArray(row.meals) ? row.meals[0] : row.meals) as
+      | { dining_halls: { slug: string } | { slug: string }[] | null }
+      | null;
+    const hall = Array.isArray(meal?.dining_halls) ? meal.dining_halls[0] : meal?.dining_halls;
+    if (!hall) continue;
+    const byHall = counts.get(row.dish_id) ?? new Map<string, number>();
+    byHall.set(hall.slug, (byHall.get(hall.slug) ?? 0) + 1);
+    counts.set(row.dish_id, byHall);
+  }
+
+  const halls = new Map<number, string>();
+  for (const place of places ?? []) {
+    if (place.dish_id !== null && place.hall_slug) halls.set(place.dish_id, place.hall_slug);
+  }
+  for (const [id, byHall] of counts) {
+    halls.set(id, [...byHall.entries()].sort((a, b) => b[1] - a[1])[0][0]);
+  }
+  return halls;
+}

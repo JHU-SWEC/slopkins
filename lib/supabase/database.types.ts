@@ -1472,6 +1472,16 @@ export type Database = {
         }
         Returns: Json
       }
+      get_plate_leaderboard: {
+        Args: { p_limit?: number; p_since?: string }
+        Returns: {
+          avatar_url: string
+          display_name: string
+          id: string
+          plates: number
+          username: string
+        }[]
+      }
       get_post: { Args: { p_meal_id: number }; Returns: Json }
       get_post_detail_v2: { Args: { p_meal: number }; Returns: Json }
       get_posts: {
