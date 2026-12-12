@@ -54,7 +54,6 @@ Sign in with Google to use the app. Pages like the feed show a log-in prompt whe
 ```
 app/
   page.tsx              Google sign-in (/login shows the same screen)
-  welcome/              pick a username after first sign-in
   auth/                 OAuth callback and error page
   (app)/                screens with the bottom nav; each page handles signed-out visitors
     feed/ dining/ rank/ profile/ activity/ search/ u/[username]/
@@ -63,7 +62,7 @@ features/
   ranking/              log + rank flow: binary insertion, band scores, queries, actions
   feed/                 feed posts, likes, comments, saves, edit/delete
   auth-social/          sign-in, profiles, follows, search, notifications
-  tour/                 first-visit guided tour
+  tour/                 optional guided tour
   dining/               feature notes
 lib/
   supabase/             browser, server, admin (secret key) and proxy clients, generated DB types
@@ -73,7 +72,7 @@ lib/
   dates.ts              menu dates in Baltimore time
 supabase/migrations/    database migrations
 docs/                   project plan, schema, UI/UX roadmap, to-do
-proxy.ts                refreshes the Supabase session; sends new users to /welcome
+proxy.ts                refreshes the Supabase session; gives new accounts a username
 ```
 
 ## Docs

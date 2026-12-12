@@ -4,7 +4,12 @@ import {
   USERNAME_CHOSEN_COOKIE,
   USERNAME_CHOSEN_COOKIE_OPTIONS,
 } from "@/features/auth-social/profile/shared";
-import { getOnboardingProfile, hasChosenUsername } from "./onboarding";
+import {
+  INVITE_PROMPT_COOKIE,
+  REFERRAL_COOKIE,
+  validReferralCode,
+} from "@/features/auth-social/invites/shared";
+import { getOnboardingProfile, giveDefaultUsername, hasChosenUsername } from "./onboarding";
 
 // Refreshes the Supabase auth session on each request (only calls Supabase
 // when the token is about to expire).
@@ -43,24 +48,42 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims.sub;
 
-  // Require a saved username before entering the app.
+  // New accounts get a username made from their name on their first visit.
   if (userId && needsUsernameCheck(request, userId)) {
     const { data: profile, error } = await getOnboardingProfile(supabase, userId);
-    if (error || !hasChosenUsername(profile)) {
-      const redirect = NextResponse.redirect(new URL("/welcome", request.url), 303);
-      // Keep any refreshed login cookies.
-      response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
-      return redirect;
+    let named = !error && hasChosenUsername(profile);
+    let justNamed = false;
+    if (!error && profile && !named) {
+      const referral = request.cookies.get(REFERRAL_COOKIE)?.value;
+      ({ named, justNamed } = await giveDefaultUsername(
+        supabase,
+        { id: userId, email: data.claims.email, user_metadata: data.claims.user_metadata },
+        validReferralCode(referral) ? referral : null,
+      ));
     }
-    response.cookies.set(USERNAME_CHOSEN_COOKIE, userId, USERNAME_CHOSEN_COOKIE_OPTIONS);
+    // If naming failed, try again on the next request. The app still works,
+    // but others can't see the account until it has a name.
+    if (named) {
+      const newCookies = [USERNAME_CHOSEN_COOKIE];
+      // First time in: the feed opens with the invite prompt.
+      if (justNamed) newCookies.push(INVITE_PROMPT_COOKIE);
+      // Set them on this request too, so the page it renders sees them.
+      const refreshed = response.cookies.getAll();
+      newCookies.forEach((name) => request.cookies.set(name, userId));
+      if (justNamed) request.cookies.delete(REFERRAL_COOKIE);
+      response = NextResponse.next({ request });
+      refreshed.forEach((cookie) => response.cookies.set(cookie));
+      newCookies.forEach((name) => response.cookies.set(name, userId, USERNAME_CHOSEN_COOKIE_OPTIONS));
+      if (justNamed) response.cookies.delete(REFERRAL_COOKIE); // credited
+    }
   }
 
   return response;
 }
 
-// Pages that stay open without a username: sign-in, the Google return trip,
-// /welcome itself, and the privacy policy.
-const OPEN_WITHOUT_USERNAME = /^\/(?:$|login(?:\/|$)|auth\/|welcome(?:\/|$)|privacy(?:\/|$))/;
+// Pages that don't need the username: sign-in, the Google return trip (its
+// session cookie isn't set yet), and the privacy policy.
+const OPEN_WITHOUT_USERNAME = /^\/(?:$|login(?:\/|$)|auth\/|privacy(?:\/|$))/;
 
 function needsUsernameCheck(request: NextRequest, userId: string) {
   if (OPEN_WITHOUT_USERNAME.test(request.nextUrl.pathname)) return false;

@@ -45,7 +45,7 @@ supabase gen types typescript --local > lib/supabase/database.types.ts
 - `server.ts` — `createClient()` for Server Components/Actions/Route Handlers. Use `getSignedInUser(supabase)` to get the user: it verifies the JWT locally via `getClaims()` (no network call). Use `auth.getUser()` only when live account data is needed.
 - `client.ts` — browser client.
 - `admin.ts` — secret-key client that bypasses RLS (`server-only`). Only for writes users can't make themselves, e.g. inserting `dishes`/`menu_items` from Nutrislice.
-- `proxy.ts` — `updateSession` refreshes the session on every request and redirects signed-in users with a placeholder username to `/welcome` (cached via a cookie keyed by user id).
+- `proxy.ts` — `updateSession` refreshes the session on every request and gives a new account (still on its hidden placeholder `user_…` name) a username made from its Google name, via `giveDefaultUsername` in `lib/supabase/onboarding.ts`; it can be changed in Edit profile. Checked once per browser via a cookie keyed by user id.
 
 **Data writes go through Postgres RPCs** where they span tables or need permission logic (`log_meal`, `rank_plate`, `get_feed`, `get_posts`, `profile_rank`, `soft_delete_meal`, `set_meal_caption`, …), defined in `supabase/migrations/`. Meals and comments are soft-deleted.
 

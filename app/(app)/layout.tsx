@@ -1,7 +1,4 @@
-import { cookies } from "next/headers";
 import { Suspense } from "react";
-import { INVITE_PROMPT_COOKIE } from "@/features/auth-social/invites/shared";
-import { USERNAME_CHOSEN_COOKIE } from "@/features/auth-social/profile/shared";
 import { TodaysMenu } from "@/features/dining/todays-menu";
 import { Tour } from "@/features/tour/Tour";
 import { BottomNav, NavLinks } from "./bottom-nav";
@@ -57,17 +54,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         >
           <MenuIcon />
         </SettingsMenu>
-        {/* First-visit guided tour; reads the pathname, so it suspends on its own. */}
+        {/* Guided tour, opened from "How Slopkins works"; reads the pathname, so it suspends on its own. */}
         <Suspense>
-          <AppTour />
+          <Tour />
         </Suspense>
       </div>
     </MealLogGuideProvider>
   );
-}
-
-async function AppTour() {
-  const cookieStore = await cookies();
-  const pendingInvite = cookieStore.get(INVITE_PROMPT_COOKIE)?.value;
-  return <Tour waitForFeedInvite={Boolean(pendingInvite && pendingInvite === cookieStore.get(USERNAME_CHOSEN_COOKIE)?.value)} />;
 }
