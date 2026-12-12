@@ -55,7 +55,6 @@ export function SearchBox({ initialQuery }: { initialQuery: string }) {
         id="explore-search"
         type="search"
         autoComplete="off"
-        autoFocus
         value={value}
         onChange={(e) => handleChange(e.target.value)}
         placeholder="Search people and dishes"
