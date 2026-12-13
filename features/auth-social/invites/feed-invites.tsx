@@ -102,8 +102,8 @@ export function FeedInvites({ welcome, invitesLeft, showUnlock, emailAvailable, 
             <p id={descriptionId} className="mt-2 text-sm leading-relaxed text-gray-600">
               {unlocking ? "Turn on the winter skin in Settings." : INVITE_SHARE_HINT}
               {!unlocking && invitesLeft > 0 && (emailAvailable
-                ? " Unlock the winter skin by emailing five friends or having five join through your link."
-                : " Unlock the winter skin when five friends join through your link.")}
+                ? " Unlock the winter skin by emailing three friends or having three join through your link."
+                : " Unlock the winter skin when three friends join through your link.")}
             </p>
             {!unlocking && <InviteLinkActions appUrl={appUrl} referralCode={referralCode} />}
             {!unlocking && emailAvailable && (

@@ -4,12 +4,12 @@ import { NextRequest } from "next/server";
 import { GET } from "../../../app/auth/invite/[code]/route";
 import { inviteEmailText, inviteReturnPath, normalizeInviteEmail, referralUrl, validReferralCode, winterInvitesLeft } from "./shared";
 
-test("winter skin unlocks at five sends or referrals, or immediately for developers", () => {
+test("winter skin unlocks at three sends or referrals, or immediately for developers", () => {
   const progress = { is_developer: false, invite_emails_sent_count: 0, referral_count: 0 };
-  assert.equal(winterInvitesLeft(progress), 5);
-  assert.equal(winterInvitesLeft({ ...progress, invite_emails_sent_count: 4, referral_count: 4 }), 1);
-  assert.equal(winterInvitesLeft({ ...progress, invite_emails_sent_count: 5 }), 0);
-  assert.equal(winterInvitesLeft({ ...progress, referral_count: 5 }), 0);
+  assert.equal(winterInvitesLeft(progress), 3);
+  assert.equal(winterInvitesLeft({ ...progress, invite_emails_sent_count: 2, referral_count: 2 }), 1);
+  assert.equal(winterInvitesLeft({ ...progress, invite_emails_sent_count: 3 }), 0);
+  assert.equal(winterInvitesLeft({ ...progress, referral_count: 3 }), 0);
   assert.equal(winterInvitesLeft({ ...progress, is_developer: true }), 0);
 });
 
