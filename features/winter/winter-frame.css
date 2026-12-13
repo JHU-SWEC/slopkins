@@ -20,7 +20,28 @@ html[data-theme="dark"] [data-app]:has(.winter-frame) {
 
 @media (width < 48rem) {
   [data-app]:has(.winter-frame) .winter-mobile-logo {
-    display: grid;
+    display: block;
+  }
+
+  /* Every page starts at the same height, just below the logo, so the
+     pages' own phone spacing (winter-flush) and Feed's logo bar step aside. */
+  [data-app]:has(.winter-frame) > main {
+    padding-top: 60px;
+  }
+
+  [data-app]:has(.winter-frame) .winter-flush {
+    margin-top: 0;
+    padding-top: 0;
+  }
+
+  [data-app]:has(.winter-frame) .winter-feed-bar {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 
@@ -146,18 +167,6 @@ html[data-theme="dark"] .winter-unlock-tag {
   height: 19px;
   background: url("/winter/roof-lights.png") center top / 192px 19px repeat-x;
   image-rendering: pixelated;
-}
-
-@media (width < 48rem) {
-  .winter-roof-lights {
-    /* Leave space for the centered Slopkins logo. */
-    mask-image: linear-gradient(
-      to right,
-      #000 calc(50% - 48px),
-      transparent calc(50% - 34px) calc(50% + 34px),
-      #000 calc(50% + 48px)
-    );
-  }
 }
 
 .winter-frame {

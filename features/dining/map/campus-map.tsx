@@ -68,7 +68,7 @@ export function CampusMap({ base, children }: { base: React.ReactNode; children:
   };
 
   return (
-    <div className="-mx-1 mt-5 md:mx-0 md:mt-0">
+    <div className="winter-flush -mx-1 mt-5 md:mx-0 md:mt-0">
       <div
         ref={card}
         onPointerMove={drift}

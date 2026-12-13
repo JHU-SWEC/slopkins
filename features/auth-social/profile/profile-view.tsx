@@ -63,7 +63,7 @@ export function ProfileView({
     // (top-3, 36px tall, so they end 48px down). Main's py-8 starts the page at
     // 32px; pt-6 pushes it to 56px so the header starts just below them.
     // Laptops have no floating buttons (they're in the sidebar).
-    <div className="pt-6 text-heritage-blue md:pt-0 dark:text-white">
+    <div className="winter-flush pt-6 text-heritage-blue md:pt-0 dark:text-white">
       {/* New accounts start with a placeholder username; nudge them to pick a real one. */}
       {isOwner && isPlaceholderUsername(profile.username) && (
         // One quiet line, like the empty states: no colored block.

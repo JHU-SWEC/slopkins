@@ -19,7 +19,7 @@ export default function FeedPage() {
   return (
     <>
       {/* Keep the mobile logo aligned with the fixed bell and settings buttons. */}
-      <h1 className="sticky top-0 z-30 -mx-4 -mt-8 bg-background py-2.5 md:static md:mx-0 md:mt-0 md:bg-transparent md:py-0">
+      <h1 className="winter-feed-bar sticky top-0 z-30 -mx-4 -mt-8 bg-background py-2.5 md:static md:mx-0 md:mt-0 md:bg-transparent md:py-0">
         <Logo className="mx-auto h-10 md:hidden" />
         <span className={`hidden md:block ${PAGE_TITLE}`}>
           Your feed

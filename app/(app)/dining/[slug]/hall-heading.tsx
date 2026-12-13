@@ -13,7 +13,7 @@ export function HallHeading({ date }: { date: string | null }) {
   return (
     // #menu-top: where "Top of menu" (BackToMenuTop) scrolls to. On phones it
     // starts below the floating bell/menu row.
-    <div id="menu-top" className="mt-5 scroll-mt-4 md:mt-0">
+    <div id="menu-top" className="winter-flush mt-5 scroll-mt-4 md:mt-0">
       <Link href="/dining" className="-ml-1 inline-flex items-center gap-0.5 py-1 text-sm text-gray-500 transition hover:text-foreground">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-3.5">
           <path d="M15 5l-7 7 7 7" />

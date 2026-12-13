@@ -30,7 +30,7 @@ async function Invite({ searchParams }: Pick<PageProps<"/invite">, "searchParams
   const { data: profile } = await supabase.from("profiles").select("referral_code, display_name, username").eq("id", user.id).single();
   const emailConfig = getInviteEmailConfig();
   return (
-    <section className="mx-auto max-w-md pt-9 md:mx-0 md:pt-0">
+    <section className="winter-flush mx-auto max-w-md pt-9 md:mx-0 md:pt-0">
       <h1 className={PAGE_TITLE}>Invite friends</h1>
       <p className="mt-3 max-w-sm text-gray-600">{INVITE_SHARE_HINT}</p>
       {profile?.referral_code ? (
