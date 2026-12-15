@@ -417,6 +417,39 @@ export type Database = {
         }
         Relationships: []
       }
+      feedback: {
+        Row: {
+          body: string
+          created_at: string
+          id: number
+          page: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          created_at?: string
+          id?: never
+          page?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          body?: string
+          created_at?: string
+          id?: never
+          page?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feedback_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       follows: {
         Row: {
           created_at: string
@@ -1630,6 +1663,10 @@ export type Database = {
       save_plate_scan_vector: {
         Args: { p_scan: string; p_token: string; p_vector: Json }
         Returns: undefined
+      }
+      send_feedback: {
+        Args: { p_body: string; p_page?: string }
+        Returns: number
       }
       sentiment_score: {
         Args: {

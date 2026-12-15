@@ -16,7 +16,7 @@ Signed-out visitors aren't affected, since everything they see is public.
 
 ## Handling a report
 
-Each new report is emailed to **swec@jhu.edu**. The email has a link and a copy of what was reported. To handle it:
+Each new report is emailed to **jhuswec@gmail.com**. The email has a link and a copy of what was reported. To handle it:
 
 1. In Supabase, open **Table Editor → content_reports**. Find the report number from the email.
 2. Open the link and decide whether it breaks the rules.
@@ -38,4 +38,4 @@ order by r.created_at desc;
 
 ## Email setup
 
-The report email uses the same Resend account and sender as friend invites (`RESEND_API_KEY`, `FRIEND_INVITE_FROM`). Set `SAFETY_REPORTS_EMAIL` to send reports somewhere other than swec@jhu.edu. Without these (e.g. on localhost) reports are still saved; only the email is skipped.
+The report email uses the same Resend account and sender as friend invites (`RESEND_API_KEY`, `FRIEND_INVITE_FROM`). Set `SAFETY_REPORTS_EMAIL` to send reports somewhere other than jhuswec@gmail.com. Without these (e.g. on localhost) reports are still saved; only the email is skipped.

@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 // storing something new, add it here and update the date.
 const UPDATED = "December 8, 2026";
 // Where privacy questions and account deletion requests go.
-const CONTACT_EMAIL = "swec@jhu.edu";
+const CONTACT_EMAIL = "jhuswec@gmail.com";
 
 export default function PrivacyPolicy() {
   return (

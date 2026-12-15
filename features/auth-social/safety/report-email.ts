@@ -6,7 +6,7 @@ import { reasonLabel, type ReportTarget } from "./shared";
 // Emails each new report to the team so nobody has to keep checking the
 // table. Uses the same Resend account and sender as friend invites. Without
 // them (e.g. on localhost) the report is still saved; only the email is skipped.
-const TEAM_EMAIL = process.env.SAFETY_REPORTS_EMAIL || "swec@jhu.edu";
+const TEAM_EMAIL = process.env.SAFETY_REPORTS_EMAIL || "jhuswec@gmail.com";
 
 export async function emailReport(report: {
   id: number;

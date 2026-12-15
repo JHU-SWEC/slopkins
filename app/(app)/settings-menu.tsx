@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ComponentProps } from "react";
 import { logOut } from "@/features/auth-social/actions";
+import { FeedbackDialog } from "@/features/feedback/feedback-dialog";
 import { ProfileSkinToggle } from "@/features/auth-social/invites/profile-skin-toggle";
 import { createClient } from "@/lib/supabase/client";
 import { toggleTheme } from "@/app/theme-toggle";
@@ -48,7 +49,7 @@ const ITEM =
 
 /**
  * More: three lines that open a small menu with the tutorial (phones only: laptops have
- * it in the sidebar), dark mode, loot rarity scores and log out.
+ * it in the sidebar), dark mode, loot rarity scores, feedback and log out.
  * `children` is what's inside the button; `menuClassName` places the menu.
  */
 export function SettingsMenu(props: ComponentProps<typeof SettingsMenuContent>) {
@@ -67,6 +68,7 @@ function SettingsMenuContent({
   children: React.ReactNode;
 }) {
   const [manuallyOpen, setManuallyOpen] = useState(false);
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const returningToSettings = useSearchParams().get("settings") === "1";
   const open = manuallyOpen || returningToSettings;
   const signedIn = useSignedIn();
@@ -144,6 +146,17 @@ function SettingsMenuContent({
             </Link>
           )}
           {signedIn && <ProfileSkinToggle className={ITEM} />}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              close();
+              setFeedbackOpen(true);
+            }}
+            className={`${ITEM} text-gray-700`}
+          >
+            Send feedback
+          </button>
           {signedIn === false ? (
             <Link href="/login" role="menuitem" onClick={close} className={`${ITEM} text-gray-700`}>
               Log In
@@ -157,6 +170,7 @@ function SettingsMenuContent({
           )}
         </div>
       )}
+      {feedbackOpen && <FeedbackDialog onClose={() => setFeedbackOpen(false)} />}
     </div>
   );
 }
