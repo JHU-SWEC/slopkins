@@ -4,49 +4,16 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { startOfDay, todayISO } from "@/lib/dates";
 import { halls } from "@/lib/halls";
 import { getNotificationMenu } from "@/lib/menus";
-import { decodeCursor, encodeCursor, isBigintId, isTimestamp, isUuid } from "@/lib/page-cursor";
 import { PaginationError } from "@/lib/pagination";
-import type { MenuPlace } from "@/features/ranking/favorites";
-import type { ActivityItem, FavoriteOnMenuItem } from "./queries";
+import { readSocial, readState } from "@slopkins/core/activity/social";
+import type { FavoriteOnMenuItem, MenuPlace } from "@slopkins/core/activity/types";
 import { activityTimestamp } from "./shared";
 import type { ActivityBadgeData, ActivityWatermarks } from "./page-types";
 
-type State = Omit<ActivityWatermarks, "viewer"> & { asOf: string };
-type SocialPage = { items: ActivityItem[]; nextCursor: string | null };
+export { acknowledgeActivity, getOlderActivity } from "@slopkins/core/activity/social";
+
 type Favorites = { items: FavoriteOnMenuItem[]; status: "complete" | "partial" | "unavailable" };
-const ONE_HOUR = 60 * 60_000;
 const RECEIPT_LIFETIME = 10 * 60_000;
-
-async function readState(supabase: SupabaseClient): Promise<State> {
-  const { data, error } = await supabase.rpc("get_activity_state");
-  if (error) throw error;
-  return data as State;
-}
-
-async function readSocial(supabase: SupabaseClient, viewer: string, asOf: string, parts: string[], legacy = false): Promise<SocialPage> {
-  const [at, kind, key] = parts;
-  const { data, error } = await supabase.rpc("get_activity_page", {
-    p_as_of: asOf, p_before_at: at, p_before_kind: kind, p_before_key: key, p_legacy: legacy,
-  });
-  if (error) throw error;
-  const result = data as { valid: boolean; items: ActivityItem[]; hasMore: boolean; after: { at: string; kind: string; key: string } | null };
-  if (!result.valid) throw new PaginationError(410, "This notification list has expired.");
-  return {
-    items: result.items,
-    nextCursor: result.hasMore && result.after ? encodeCursor(`activity:${viewer}`,
-      [asOf, result.after.at, result.after.kind, result.after.key]) : null,
-  };
-}
-
-export async function getOlderActivity(supabase: SupabaseClient, viewer: string, cursor: string) {
-  const [asOf, at, kind, key] = decodeCursor(cursor, `activity:${viewer}`, [
-    isTimestamp, isTimestamp, (value) => ["follow", "comment", "reply", "mention", "tag", "save", "like"].includes(value),
-    (value) => isUuid(value) || isBigintId(value),
-  ]);
-  if (kind === "follow" ? !isUuid(key) : !isBigintId(key)) throw new PaginationError(400, "Invalid activity cursor.");
-  if (Date.now() - Date.parse(asOf) > ONE_HOUR) throw new PaginationError(410, "This notification list has expired.");
-  return readSocial(supabase, viewer, asOf, [at, kind, key]);
-}
 
 async function readFavorites(supabase: SupabaseClient, viewer: string, asOf: string): Promise<Favorites> {
   const date = todayISO(new Date(asOf));
@@ -176,15 +143,4 @@ export function readActivityReceipt(receipt: string): ActivityWatermarks {
     throw new PaginationError(410, "This acknowledgment has expired.");
   }
   return value;
-}
-
-export async function acknowledgeActivity(supabase: SupabaseClient, eligible: ActivityWatermarks) {
-  if (!eligible.social && !eligible.favorites) return null;
-  const { data, error } = await supabase.rpc("acknowledge_activity_page", {
-    p_expected: eligible.viewer,
-    p_social: eligible.social ?? undefined,
-    p_favorites: eligible.favorites ?? undefined,
-  });
-  if (error) throw error;
-  return data as ActivityWatermarks;
 }

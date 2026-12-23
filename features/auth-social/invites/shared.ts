@@ -14,9 +14,7 @@ export function winterInvitesLeft(profile: {
   return Math.max(0, REFERRAL_GOAL - Math.max(profile.invite_emails_sent_count, profile.referral_count));
 }
 
-export function validReferralCode(code: string | undefined): code is string {
-  return code?.length === 36 && /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(code);
-}
+export { validReferralCode } from "@slopkins/core/invites/code";
 export const INVITE_DESCRIPTION = "See what friends are eating, rate dining hall meals, and find something new to try.";
 export const INVITE_SHARE_HINT = "Share a signup link with a friend.";
 

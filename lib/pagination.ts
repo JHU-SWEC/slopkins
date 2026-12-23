@@ -1,10 +1,6 @@
-export type Page<T> = { items: T[]; nextCursor: string | null };
+import { PaginationError } from "@slopkins/core/pagination";
 
-export class PaginationError extends Error {
-  constructor(readonly status: number, message: string) {
-    super(message);
-  }
-}
+export * from "@slopkins/core/pagination";
 
 export function paginationResponse(body: unknown, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });

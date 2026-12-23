@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* The iPhone app has its own styles. */
+@source not "../apps";
 
 /* `dark:` follows the toggle (data-theme on <html>), not the OS setting. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));

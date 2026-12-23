@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { plateTitle, type PlateDish } from "./plate-title";
+import { plateTitle, type PlateDish } from "../src/feed/plate-title";
 
 const salad = { tab: "lunch", station: "Salad Bar" };
 const omelet = { tab: "breakfast", station: "Omelet Bar" };

@@ -1,4 +1,4 @@
-# Lint and typecheck every pull request, and main after each merge.
+# Lint, typecheck and test every pull request, and main after each merge.
 name: Check
 
 on:
@@ -28,8 +28,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      # tsc needs the route types that Next generates.
-      - run: npx next typegen
+      # Generates the route types that tsc needs, then checks the website,
+      # packages/core and the iPhone app.
+      - run: npm run typecheck
         if: ${{ !cancelled() }}
-      - run: npx tsc --noEmit
+      - run: npm test
         if: ${{ !cancelled() }}

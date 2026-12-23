@@ -3,30 +3,15 @@
 import "server-only";
 import { cacheLife } from "next/cache";
 import { todayISO, weekStart } from "@/lib/dates";
-import { getHall, type Hall, type HallMenu } from "@/lib/halls";
-import { parseWeek, weekUrl, type DishDetails, type FullDish, type MenuDish, type NutrisliceWeek } from "@/lib/menu-parse";
+import { getHall, type Hall } from "@/lib/halls";
+import { parseWeek, weekUrl, type DishDetails, type FullDish, type NutrisliceWeek } from "@/lib/menu-parse";
 import { stuceDishes } from "@/lib/stuce-menu";
 import { fetchSquareCatalog } from "@/lib/square-catalog";
 import { ambiguousIds, isSnapshotTabs, makeSnapshotTab, MENU_PAYLOAD_VERSION, readMenuWeek, staplesOf } from "@/lib/menu-snapshot";
+import type { MenuTab } from "@slopkins/core/menu-types";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type { DishDetails, FullDish, MenuDish, Nutrition } from "@/lib/menu-parse";
-
-export type MenuTab<Dish extends MenuDish = MenuDish> = {
-  label: string;
-  meal: HallMenu["meal"];
-  menuTypeSlug: string;
-  dishes: Dish[];
-  /**
-   * Food ids served every day this week at this meal: the salad bar, cereal,
-   * yogurt. The menu tucks them under "Always here" so the day's real dishes
-   * stand out. Empty when nearly all of it never changes (Levering's kitchens).
-   */
-  staples: number[];
-  ambiguousFoodIds?: number[];
-  ambiguityScope?: "hall-date";
-  fetchedAt?: number;
-};
+export type { DishDetails, FullDish, MenuDish, MenuTab, Nutrition } from "@slopkins/core/menu-types";
 
 export function freshLeveringMenu(tabs: readonly MenuTab[], asOf = Date.now()) {
   return tabs.length > 0 && tabs.every((tab) =>

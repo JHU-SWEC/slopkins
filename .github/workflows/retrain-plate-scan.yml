@@ -39,7 +39,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      - run: npm ci --workspace=packages/core --include-workspace-root
       - uses: actions/cache@v4
         with:
           path: .cache/transformers

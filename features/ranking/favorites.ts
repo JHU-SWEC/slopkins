@@ -2,9 +2,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { todayISO } from "@/lib/dates";
 import { halls } from "@/lib/halls";
 import { getMenus } from "@/lib/menus";
+import type { MenuPlace } from "@slopkins/core/activity/types";
 
-/** Where a dish is served today: a hall, with its meals or kitchens. */
-export type MenuPlace = { hall: { slug: string; name: string }; labels: string[] };
+export type { MenuPlace };
 
 /** One of your favorite dishes, and where it's on today's menu (empty if nowhere). */
 export type FavoriteDish = {

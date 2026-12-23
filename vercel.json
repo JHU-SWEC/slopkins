@@ -1,4 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["pdx1"]
+  "regions": ["pdx1"],
+  "installCommand": "npm ci --workspace=packages/core --include-workspace-root",
+  "ignoreCommand": "node scripts/skip-app-only-deploy.mjs"
 }

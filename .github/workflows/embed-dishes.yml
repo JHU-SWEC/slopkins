@@ -33,7 +33,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      - run: npm ci --workspace=packages/core --include-workspace-root
       - name: Publish menu snapshots
         run: npx tsx scripts/sync-menus.ts
         env:
@@ -57,7 +57,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      - run: npm ci --workspace=packages/core --include-workspace-root
       - uses: actions/cache@v4
         with:
           path: .cache/transformers
@@ -97,7 +97,7 @@ jobs:
           node-version: 24
           cache: npm
       - if: steps.live.outputs.promoted != '0'
-        run: npm ci
+        run: npm ci --workspace=packages/core --include-workspace-root
       - if: steps.live.outputs.promoted != '0'
         run: npx tsx scripts/plate-scan/train/export-dataset.ts --config-only
       - if: steps.live.outputs.promoted != '0'

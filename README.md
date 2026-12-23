@@ -65,11 +65,11 @@ features/
   tour/                 optional guided tour
   dining/               feature notes
 lib/
-  supabase/             browser, server, admin (secret key) and proxy clients, generated DB types
-  halls.ts              the three dining halls and their Nutrislice menus
+  supabase/             browser, server, admin (secret key) and proxy clients
   menus.ts              fetches and caches Nutrislice menus (server-only)
-  nutrition.ts          nutrition per serving or per 100 g
-  dates.ts              menu dates in Baltimore time
+packages/core/          plain TypeScript the website shares with the iPhone app: halls, hours, dates,
+                        ranking rules, queries, name rules, generated DB types. Most of lib/ and
+                        features/*/queries.ts just re-export it.
 supabase/migrations/    database migrations
 docs/                   project plan, schema, UI/UX roadmap, to-do
 proxy.ts                refreshes the Supabase session; gives new accounts a username
@@ -87,8 +87,8 @@ proxy.ts                refreshes the Supabase session; gives new accounts a use
 
 - Branch off `main` and open a PR. Don't push straight to `main`.
 - **Database changes:**
-  - Create each change with `npx supabase@2 migration new <name>` on your branch, and include the regenerated `lib/supabase/database.types.ts` in the same PR.
+  - Create each change with `npx supabase@2 migration new <name>` on your branch, and include the regenerated `packages/core/src/database.types.ts` in the same PR.
   - Migrations are pushed to the shared Supabase project only from `main`, after merge.
   - Never edit a migration that has already been applied. Write a new one.
   - Don't change the schema in the Supabase dashboard.
-- Before opening a PR, run `npx tsc --noEmit`, `npm run lint` and `npm run build`.
+- Before opening a PR, run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`.

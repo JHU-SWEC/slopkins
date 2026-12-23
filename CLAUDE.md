@@ -10,19 +10,20 @@ Slopkins is a Beli-style app for JHU meal-plan students: rank dining hall plates
 
 ```bash
 npm run dev            # http://localhost:3000 (needs .env.local, see README)
-npx tsc --noEmit       # typecheck
+npm run typecheck      # website and packages/core
+npm test               # node --test on every *.test.ts
 npm run lint           # eslint (next core-web-vitals + typescript)
 npm run build
 ```
 
-There is no test suite. Run typecheck, lint and build before opening a PR.
+CI runs typecheck, lint and the tests. Run those and the build before opening a PR.
 
 Database:
 
 ```bash
 npx supabase@2 migration new <name>     # new file in supabase/migrations/
 supabase db reset                       # apply migrations locally
-supabase gen types typescript --local > lib/supabase/database.types.ts
+supabase gen types typescript --local > packages/core/src/database.types.ts
 ```
 
 ## Rules
@@ -32,14 +33,18 @@ supabase gen types typescript --local > lib/supabase/database.types.ts
   - Pages that read the user/cookies call `await connection()` first and wrap dynamic parts in `<Suspense>`.
   - Server Actions call `refresh()` from `next/cache` after writes.
   - Only `lib/menus.ts` uses `"use cache"` + `cacheLife("hours")` (Nutrislice weeks, the Square cafe menu).
-- **Migrations:** never edit one that has already been applied; write a new one. Commit the regenerated `lib/supabase/database.types.ts` in the same PR. Don't change schema in the Supabase dashboard, and don't push migrations to the shared project except from `main` after merge. Every table has RLS with policies.
+- **Migrations:** never edit one that has already been applied; write a new one. Commit the regenerated `packages/core/src/database.types.ts` in the same PR. Don't change schema in the Supabase dashboard, and don't push migrations to the shared project except from `main` after merge. Every table has RLS with policies.
 - Branch off `main` and open a PR; don't push to `main`.
 - `features/ranking/score.ts` (`SCORE_RANGES`, `sentimentScore`) is mirrored by the SQL function `public.sentiment_score`. Change both together.
 - Server-only secrets must never use the `NEXT_PUBLIC_` prefix.
 
 ## Architecture
 
-**Layout.** `app/` holds routes only; logic lives in `features/<area>/` (`ranking`, `feed`, `auth-social`, `tour`, `dining`) with a consistent split: `queries.ts` (server reads), `actions.ts` (`"use server"` writes, return `{ error? }`), plus components. Shared code is in `lib/`. `app/(app)/` is the shell with bottom nav/sidebar; it does **no** auth check — each page decides what signed-out visitors see.
+**Layout.** `app/` holds routes only; logic lives in `features/<area>/` (`ranking`, `feed`, `auth-social`, `tour`, `dining`) with a consistent split: `queries.ts` (server reads), `actions.ts` (`"use server"` writes, return `{ error? }`), plus components. Shared code is in `lib/`.
+
+**`packages/core`** is plain TypeScript the website shares with the iPhone app: halls, hours, dates, ranking rules, name rules, Supabase queries and the generated database types. The old paths (`lib/halls.ts`, `features/ranking/queries.ts`, …) are one-line re-exports, so edit the file in `packages/core/src`. It never imports React, Next or Expo and never reads `process.env` (ESLint checks this); import each file by its own path (`@slopkins/core/dates`), never through an index file.
+
+In the website, `app/(app)/` is the shell with bottom nav/sidebar; it does **no** auth check — each page decides what signed-out visitors see.
 
 **Supabase clients** (`lib/supabase/`):
 - `server.ts` — `createClient()` for Server Components/Actions/Route Handlers. Use `getSignedInUser(supabase)` to get the user: it verifies the JWT locally via `getClaims()` (no network call). Use `auth.getUser()` only when live account data is needed.
