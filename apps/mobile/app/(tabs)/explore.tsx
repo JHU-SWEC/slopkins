@@ -58,7 +58,7 @@ function Discover({ data: { awards, today, leaderboard, suggested } }: { data: R
       {rows.length > 0 && (
         <Section title="Slop of the Week" right={<Txt size="small" color="gray500">{week!.ends} · {week!.range}</Txt>}>
           {rows.map(({ label, emoji, award, detail, hallSlug }) => (
-            <PlateRow key={label} lead={<Txt accessible={false} style={styles.emoji}>{emoji}</Txt>} over={label} title={award.name} detail={detail}
+            <PlateRow key={label} lead={<Txt accessible={false} allowFontScaling={false} style={styles.emoji}>{emoji}</Txt>} over={label} title={award.name} detail={detail}
               score={{ score: award.score, sentiment: bandOf(award.score) }}
               onPress={hallSlug ? () => router.push(`/dining/${hallSlug}`) : undefined} />
           ))}
@@ -76,7 +76,7 @@ function Discover({ data: { awards, today, leaderboard, suggested } }: { data: R
         <Section title="Leaderboard">
           {leaderboard.data.map((person, index) => (
             <View key={person.id} style={{ flexDirection: "row", alignItems: "center" }}>
-              <Txt color="gray500" style={styles.place}>{index + 1}</Txt>
+              <Txt color="gray500" maxFontSizeMultiplier={1.3} style={styles.place}>{index + 1}</Txt>
               <View style={{ flex: 1 }}>
                 <PersonRow person={person} detail={person.id === viewer ? "You" : `@${person.username}`}
                   right={<Txt size="small" color="gray500">{plateCount(person.plates)}</Txt>} />

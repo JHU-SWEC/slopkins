@@ -60,6 +60,7 @@ jobs:
             echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY"
             echo "SUPABASE_SECRET_KEY=$SECRET_KEY"
             echo "MENU_SNAPSHOTS_ENABLED=1"
+            echo "PUSH_WEBHOOK_SECRET=only-for-this-run"
           } > .env.local
       - run: npm run build
       - name: Test /api/v1

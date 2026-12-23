@@ -80,7 +80,7 @@ function Invite() {
       <TextInput
         accessibilityLabel="Invite link"
         placeholder="Paste your invite link"
-        placeholderTextColor={colors.gray400}
+        placeholderTextColor={colors.gray500}
         value={text}
         onChangeText={(value) => { setText(value); setError(false); }}
         onSubmitEditing={() => void use(text)}

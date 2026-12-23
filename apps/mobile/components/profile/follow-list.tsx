@@ -44,7 +44,7 @@ function People({ data, start }: { data: ProfileData; start: Kind }) {
         {(["followers", "following"] as const).map((each) => (
           <Pressable key={each} accessibilityRole="tab" accessibilityState={{ selected: each === kind }} onPress={() => setKind(each)}
             style={[styles.tab, { borderColor: each === kind ? colors.accent : "transparent" }]}>
-            <Txt size="small" weight="semibold" color={each === kind ? "foreground" : "gray500"}>
+            <Txt size="small" weight="semibold" maxFontSizeMultiplier={1.6} color={each === kind ? "foreground" : "gray500"}>
               {data[each]} {each === "followers" && data.followers === 1 ? "follower" : each}
             </Txt>
           </Pressable>

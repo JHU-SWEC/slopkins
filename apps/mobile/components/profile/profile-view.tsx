@@ -119,7 +119,7 @@ function TabBar({ tab, onPick }: { tab: ProfileTab; onPick: (tab: ProfileTab) =>
       {TABS.map(({ id, label }) => (
         <Pressable key={id} accessibilityRole="tab" accessibilityState={{ selected: id === tab }} onPress={() => { tick(); onPick(id); }}
           style={[styles.tab, { borderColor: id === tab ? colors.accent : "transparent" }]}>
-          <Txt size="small" weight="semibold" color={id === tab ? "foreground" : "gray500"} style={{ textAlign: "center" }}>{label}</Txt>
+          <Txt size="small" weight="semibold" maxFontSizeMultiplier={1.4} color={id === tab ? "foreground" : "gray500"} style={{ textAlign: "center" }}>{label}</Txt>
         </Pressable>
       ))}
     </View>

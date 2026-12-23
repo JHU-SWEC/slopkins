@@ -28,6 +28,16 @@ Halls, hours, dates, ranking rules, name rules and most queries come from `packa
 
 Without a Mac you can still check your work with `npm run typecheck`, `npm run lint`, `npm test` (all from the repo root) and `npm run bundle` here, which builds the app's JavaScript.
 
+## Tests
+
+`npm test` at the root runs the `*.test.ts` files here and in `packages/core`. The flows in `.maestro` drive the real app on an iOS simulator (a Mac, with [Maestro](https://maestro.mobile.dev)). Sign in by hand once first, since Apple's and Google's sign-in windows can't be scripted. `browse.yaml` starts signed out, so run it last:
+
+```bash
+maestro test -e APP_ID=com.slopkins.app.preview .maestro/rank.yaml
+```
+
+Before a release, go through the checklist in [docs/app-store-listing.md](../../docs/app-store-listing.md) on a real iPhone.
+
 ## Builds
 
 | Profile | For | Backend |

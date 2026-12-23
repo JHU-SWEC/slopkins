@@ -267,6 +267,14 @@ Public bucket, 5 MB limit, JPG/PNG/WebP/GIF. Users can upload, replace and delet
 
 No table. Query `rankings` joined with `follows` where `follower_id = auth.uid()`, ordered by `updated_at desc`. Add an index on `rankings (updated_at desc)` if the query is slow.
 
+### Push notifications
+
+For the iPhone app. Setup is in [its README](../apps/mobile/README.md#push-setup).
+
+- `push_tokens` (`token` PK, `user_id`, `last_seen_at`): each person's phones, ten at most. No access except through `register_push_token` and `unregister_push_token`.
+- `push_settings` (`user_id` PK, `comments`, `tags`, `follows`, `likes`): what to hear about. No row means the defaults: everything but likes. A user can read and change only their own row.
+- `notification_outbox`: one row per push, filled by triggers on `follows`, `meal_comments`, `comment_mentions`, `meal_tags`, `meal_likes` and `saved_plates`. No access for users. The website takes a row with `claim_notification(id)`. `private.sweep_notifications()` runs every five minutes: it retries unsent rows, drops those over an hour old, and deletes the rest after a day.
+
 ### RLS
 
 - `profiles`: readable by everyone. A user can update only their own row.
@@ -277,5 +285,5 @@ No table. Query `rankings` joined with `follows` where `follower_id = auth.uid()
 
 1. Write the migration in `supabase/migrations/`.
 2. Test it locally with `supabase db reset`.
-3. Regenerate types with `supabase gen types typescript --local > lib/supabase/database.types.ts`.
+3. Regenerate types with `supabase gen types typescript --local > packages/core/src/database.types.ts`.
 4. Open a PR. Don't apply migrations to the remote project by hand.

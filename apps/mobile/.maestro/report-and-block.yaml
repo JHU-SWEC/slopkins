@@ -1,0 +1,21 @@
+# Report a post, then block who made it. Needs a signed-in app, and someone
+# else's post first in the feed. Use test accounts: the report is real.
+appId: ${APP_ID}
+---
+- launchApp
+- tapOn: "Home"
+- tapOn:
+    text: "Post options"
+    index: 0
+- tapOn: "Report post"
+- tapOn: "Spam or ads"
+- tapOn: "Send report"
+- tapOn: "Block @.*"
+- assertVisible: "You blocked @.*"
+- tapOn: "Done"
+- tapOn: "Settings"
+- tapOn: "Blocked people"
+- assertVisible: "Unblock @.*"
+- tapOn:
+    text: "Unblock @.*"
+    index: 0

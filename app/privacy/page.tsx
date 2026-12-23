@@ -30,6 +30,16 @@ export default function PrivacyPolicy() {
             password.
           </li>
           <li>
+            <b>From Sign in with Apple:</b> your name and email address. If you choose to hide your email, we only get
+            the private address Apple makes for you.
+          </li>
+          <li>
+            <b>In the iPhone app, if you turn on notifications:</b> a code that lets us send them to your phone, and
+            which kinds you want. Logging out on that phone deletes its code. The app asks for your camera only when you
+            take a photo, removes location data from photos before uploading them, and doesn&apos;t track you across
+            other apps or websites.
+          </li>
+          <li>
             <b>Your profile:</b> your username, display name, profile photo, and the dining halls you&apos;ve marked as
             visited or want to try. Your grade, major and bio too, if you add them.
           </li>
@@ -92,7 +102,12 @@ export default function PrivacyPolicy() {
             <b>Vercel:</b> hosts the website.
           </li>
           <li>
-            <b>Google:</b> signs you in.
+            <b>Google and Apple:</b> sign you in. Apple also delivers notifications to iPhones and runs the App Store,
+            which can send us crash reports if you share them with app developers.
+          </li>
+          <li>
+            <b>Expo:</b> passes notifications to Apple (who did what, and the start of a comment) and delivers updates
+            to the iPhone app.
           </li>
           <li>
             <b>Resend:</b> sends friend invite emails.
@@ -106,12 +121,13 @@ export default function PrivacyPolicy() {
       <Section title="Your choices">
         <ul className="list-disc space-y-2 pl-5">
           <li>Edit your profile, or delete your posts, photos and comments, at any time.</li>
+          <li>Choose which notifications the iPhone app sends, or turn them all off, in its settings.</li>
           <li>Undo a raw meat report on the same day.</li>
           <li>Block someone, or report a post, comment or profile, from its ⋯ menu.</li>
           <li>Turn off &ldquo;Share scan data for model improvement&rdquo; in the settings menu. Doing so also deletes the scan data saved before.</li>
           <li>
             Delete your account and everything in it from{" "}
-            <Link href="/profile/delete" className="underline underline-offset-2">Edit profile → Delete account</Link>.
+            <Link href="/profile/delete" className="underline underline-offset-2">Edit profile → Delete account</Link>, or in the iPhone app under Settings → Delete account.
             It happens right away and can&apos;t be undone. Feedback and reports you sent stay, without your name, and the
             team&apos;s email inbox keeps copies of reports. If you can&apos;t sign in, email us at{" "}
             <ContactLink />.

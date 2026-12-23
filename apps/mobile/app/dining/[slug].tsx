@@ -315,6 +315,7 @@ function DishRow({ dish, meta, score, picked, onPick, onOpen }: {
     <View style={styles.inset}>
       <View style={styles.row}>
         <Pressable
+          testID="dish"
           accessibilityRole={canPick ? "checkbox" : "button"}
           accessibilityState={canPick ? { checked: picked } : undefined}
           accessibilityHint={canPick ? "Puts it on your plate" : "Shows more about it"}

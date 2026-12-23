@@ -75,7 +75,7 @@ function Appear({ children }: { children: React.ReactNode }) {
     if (!still) Animated.timing(shown, { toValue: 1, duration: 220, useNativeDriver: true }).start();
   }, [shown, still]);
   return (
-    <Animated.View style={{ flex: 1, opacity: shown, transform: [{ translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}>
+    <Animated.View style={{ flexGrow: 1, opacity: shown, transform: [{ translateY: shown.interpolate({ inputRange: [0, 1], outputRange: [10, 0] }) }] }}>
       {children}
     </Animated.View>
   );
@@ -83,7 +83,8 @@ function Appear({ children }: { children: React.ReactNode }) {
 
 const styles = StyleSheet.create({
   page: { flexGrow: 1, padding: 20, paddingTop: 8, gap: 10 },
-  card: { flex: 1, minHeight: 170, borderRadius: 22, overflow: "hidden" },
+  // Both fill the screen, and grow past it when large text needs the room.
+  card: { flexGrow: 1, minHeight: 170, borderRadius: 22, overflow: "hidden" },
   photo: { width: "100%", flexGrow: 1, minHeight: 120 },
   words: { padding: 18, gap: 4, marginTop: "auto" },
   center: { textAlign: "center" },
