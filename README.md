@@ -81,6 +81,7 @@ proxy.ts                refreshes the Supabase session; gives new accounts a use
 - [Database schema](docs/database-schema.md) and [diagram](docs/schema-diagram.md)
 - [To-do](docs/todo.md): next features, in order
 - [UI/UX roadmap](docs/ux-roadmap.md): planned UI and UX improvements, by phase
+- [iOS app plan](docs/ios-app-plan.md): design doc for a native iPhone app on the App Store
 
 ## Workflow
 
