@@ -77,6 +77,7 @@ lib/
 packages/core/          plain TypeScript the website shares with the iPhone app: halls, hours, dates,
                         ranking rules, queries, name rules, generated DB types. Most of lib/ and
                         features/*/queries.ts just re-export it.
+apps/mobile/            the iPhone app (Expo); see its README
 supabase/migrations/    database migrations
 docs/                   project plan, schema, UI/UX roadmap, to-do
 proxy.ts                refreshes the Supabase session; gives new accounts a username

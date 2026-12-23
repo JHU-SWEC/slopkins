@@ -10,10 +10,10 @@ Slopkins is a Beli-style app for JHU meal-plan students: rank dining hall plates
 
 ```bash
 npm run dev            # http://localhost:3000 (needs .env.local, see README)
-npm run typecheck      # website and packages/core
+npm run typecheck      # website, packages/core and the iPhone app
 npm test               # node --test on every *.test.ts
 npm run test:api       # tests/api against a local Supabase and `npm run dev` (tests/api/README.md)
-npm run lint           # eslint (next core-web-vitals + typescript)
+npm run lint           # eslint: the website and packages/core, then the app with its own config
 npm run build
 ```
 
@@ -44,6 +44,8 @@ supabase gen types typescript --local > packages/core/src/database.types.ts
 **Layout.** `app/` holds routes only; logic lives in `features/<area>/` (`ranking`, `feed`, `auth-social`, `tour`, `dining`) with a consistent split: `queries.ts` (server reads), `actions.ts` (`"use server"` writes, return `{ error? }`), plus components. Shared code is in `lib/`.
 
 **`packages/core`** is plain TypeScript the website shares with the iPhone app: halls, hours, dates, ranking rules, name rules, Supabase queries and the generated database types. The old paths (`lib/halls.ts`, `features/ranking/queries.ts`, …) are one-line re-exports, so edit the file in `packages/core/src`. It never imports React, Next or Expo and never reads `process.env` (ESLint checks this); import each file by its own path (`@slopkins/core/dates`), never through an index file.
+
+**`apps/mobile`** is the iPhone app: Expo SDK 58, Expo Router, TanStack Query, `StyleSheet` with `lib/theme.tsx`. Read [its README](apps/mobile/README.md) first. It talks to Supabase directly and to `/api/v1`; it never calls Server Actions and imports nothing from the website except `packages/core`. Its packages are pinned to the versions Expo SDK 58 expects (`node_modules/expo/bundledNativeModules.json`). Vercel doesn't install or build it.
 
 In the website, `app/(app)/` is the shell with bottom nav/sidebar; it does **no** auth check — each page decides what signed-out visitors see.
 
