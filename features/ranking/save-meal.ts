@@ -4,6 +4,7 @@ import "server-only";
 // the same on each. Callers check who's signed in.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { after } from "next/server";
+import { DISH_LISTS, removeFromList, type DishList } from "@slopkins/core/ranking/dish-lists";
 import { blockedTextMessage, isBlockedText } from "@slopkins/core/safety/text-filter";
 import { fail, type Failure } from "@/lib/api";
 import { canLogOn, pickMenuDate, todayISO } from "@/lib/dates";
@@ -368,10 +369,6 @@ function forgetWantToTry({ supabase, userId }: Caller, dishIds: number[]) {
   });
 }
 
-/** Want to try (dish_alerts) and Favorites (dish_favorites). RLS lets you read or change only your own rows. */
-const DISH_LISTS = { "want-to-try": "dish_alerts", favorites: "dish_favorites" } as const;
-export type DishList = keyof typeof DISH_LISTS;
-
 export function isDishList(value: unknown): value is DishList {
   return typeof value === "string" && Object.hasOwn(DISH_LISTS, value);
 }
@@ -413,10 +410,6 @@ export async function saveDish(
 /** Takes a dish off one of your lists, by its Nutrislice food id. Returns null when it worked. */
 export async function unsaveDish({ supabase, userId }: Caller, list: DishList, foodId: number): Promise<Failure | null> {
   if (!isFoodId(foodId)) return fail("not_found", "That dish couldn't be found.");
-  const { data: dish } = await supabase.from("dishes").select("id").eq("nutrislice_food_id", foodId).maybeSingle();
-  if (dish) {
-    const { error } = await supabase.from(DISH_LISTS[list]).delete().eq("user_id", userId).eq("dish_id", dish.id);
-    if (error) return fail("failed", "Couldn't remove that. Please try again.");
-  }
+  if (!(await removeFromList(supabase, userId, list, foodId))) return fail("failed", "Couldn't remove that. Please try again.");
   return null;
 }

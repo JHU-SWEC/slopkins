@@ -59,3 +59,54 @@ export function mealTotals(items: { dish: MenuDish; servings: number }[]): MealT
   }
   return { nutrition, incomplete };
 }
+
+// FDA Daily Values for a 2,000 calorie diet, used for the % column.
+const DAILY_VALUES: Partial<Record<keyof Nutrition, number>> = {
+  fat: 78,
+  saturatedFat: 20,
+  cholesterol: 300,
+  sodium: 2300,
+  carbs: 275,
+  fiber: 28,
+  addedSugar: 50,
+  protein: 50,
+  vitaminD: 20,
+  calcium: 1300,
+  iron: 18,
+  potassium: 4700,
+};
+
+/** One line of a nutrition label. */
+export type LabelRow = {
+  key: keyof Nutrition;
+  label: string;
+  unit: string;
+  indent?: boolean;
+  bold?: boolean;
+};
+
+export const MACRO_ROWS: LabelRow[] = [
+  { key: "fat", label: "Total Fat", unit: "g", bold: true },
+  { key: "saturatedFat", label: "Saturated Fat", unit: "g", indent: true },
+  { key: "transFat", label: "Trans Fat", unit: "g", indent: true },
+  { key: "cholesterol", label: "Cholesterol", unit: "mg", bold: true },
+  { key: "sodium", label: "Sodium", unit: "mg", bold: true },
+  { key: "carbs", label: "Total Carbohydrate", unit: "g", bold: true },
+  { key: "fiber", label: "Dietary Fiber", unit: "g", indent: true },
+  { key: "sugar", label: "Total Sugars", unit: "g", indent: true },
+  { key: "addedSugar", label: "Includes Added Sugars", unit: "g", indent: true },
+  { key: "protein", label: "Protein", unit: "g", bold: true },
+];
+
+export const MINERAL_ROWS: LabelRow[] = [
+  { key: "vitaminD", label: "Vitamin D", unit: "mcg" },
+  { key: "calcium", label: "Calcium", unit: "mg" },
+  { key: "iron", label: "Iron", unit: "mg" },
+  { key: "potassium", label: "Potassium", unit: "mg" },
+];
+
+/** How much of a day's worth `value` is, or null when there's no daily value for it. */
+export function dailyPercent(key: keyof Nutrition, value: number | null): number | null {
+  const daily = DAILY_VALUES[key];
+  return value !== null && daily ? Math.round((value / daily) * 100) : null;
+}

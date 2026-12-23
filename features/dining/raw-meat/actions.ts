@@ -5,9 +5,9 @@
 // who reported. Reads are in queries.ts; the table is in
 // supabase/migrations/20261208120000_raw_meat_reports.sql.
 import { refresh } from "next/cache";
-import { todayISO } from "@/lib/dates";
 import { getHall } from "@/lib/halls";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
+import { undoRawMeatReport } from "./queries";
 import { isFoodId, reportRawMeat, type RawMeatInput } from "./report";
 
 export type RawMeatResult = { error?: string };
@@ -34,21 +34,8 @@ export async function undoRawMeatReportAction(input: RawMeatInput): Promise<RawM
   if (!user) return { error: "Log in first." };
   if (!getHall(input.hallSlug) || !isFoodId(input.foodId)) return { error: "That dish couldn't be found." };
 
-  // The database only lets you delete your own reports.
-  const { data: hallRow } = await supabase.from("dining_halls").select("id").eq("slug", input.hallSlug).maybeSingle();
-  if (!hallRow) return { error: "That dish couldn't be found." };
-  const { error } = await supabase
-    .from("raw_meat_reports")
-    .delete()
-    .eq("user_id", user.id)
-    .eq("dining_hall_id", hallRow.id)
-    .eq("food_id", input.foodId)
-    .eq("served_on", todayISO());
-  if (error) {
-    console.error("[raw-meat] undo failed", error);
-    return { error: "Couldn't take that back. Please try again." };
-  }
-
+  const undone = await undoRawMeatReport(supabase, user.id, input.hallSlug, input.foodId);
+  if (undone.error) return undone;
   refresh();
   return {};
 }

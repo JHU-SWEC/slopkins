@@ -2,52 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { DishDetails, MenuDish, Nutrition } from "@/lib/menus";
-import { nutritionFor, type Basis } from "@/lib/nutrition";
+import { dailyPercent, MACRO_ROWS, MINERAL_ROWS, nutritionFor, type Basis, type LabelRow } from "@/lib/nutrition";
 import { BasisToggle } from "./basis-toggle";
-
-// FDA Daily Values for a 2,000 calorie diet, used for the % column.
-const DAILY_VALUES: Partial<Record<keyof Nutrition, number>> = {
-  fat: 78,
-  saturatedFat: 20,
-  cholesterol: 300,
-  sodium: 2300,
-  carbs: 275,
-  fiber: 28,
-  addedSugar: 50,
-  protein: 50,
-  vitaminD: 20,
-  calcium: 1300,
-  iron: 18,
-  potassium: 4700,
-};
-
-type Row = {
-  key: keyof Nutrition;
-  label: string;
-  unit: string;
-  indent?: boolean;
-  bold?: boolean;
-};
-
-const MACRO_ROWS: Row[] = [
-  { key: "fat", label: "Total Fat", unit: "g", bold: true },
-  { key: "saturatedFat", label: "Saturated Fat", unit: "g", indent: true },
-  { key: "transFat", label: "Trans Fat", unit: "g", indent: true },
-  { key: "cholesterol", label: "Cholesterol", unit: "mg", bold: true },
-  { key: "sodium", label: "Sodium", unit: "mg", bold: true },
-  { key: "carbs", label: "Total Carbohydrate", unit: "g", bold: true },
-  { key: "fiber", label: "Dietary Fiber", unit: "g", indent: true },
-  { key: "sugar", label: "Total Sugars", unit: "g", indent: true },
-  { key: "addedSugar", label: "Includes Added Sugars", unit: "g", indent: true },
-  { key: "protein", label: "Protein", unit: "g", bold: true },
-];
-
-const MINERAL_ROWS: Row[] = [
-  { key: "vitaminD", label: "Vitamin D", unit: "mcg" },
-  { key: "calcium", label: "Calcium", unit: "mg" },
-  { key: "iron", label: "Iron", unit: "mg" },
-  { key: "potassium", label: "Potassium", unit: "mg" },
-];
 
 // Modal with a dish's full nutrition label. Pass null to close it.
 export function NutritionFacts({
@@ -252,9 +208,8 @@ export function NutritionLabel({
   );
 }
 
-function FactRow({ row, value, incomplete }: { row: Row; value: number | null; incomplete?: boolean }) {
-  const daily = DAILY_VALUES[row.key];
-  const percent = value !== null && daily ? Math.round((value / daily) * 100) : null;
+function FactRow({ row, value, incomplete }: { row: LabelRow; value: number | null; incomplete?: boolean }) {
+  const percent = dailyPercent(row.key, value);
   return (
     <div className={`flex justify-between border-b border-gray-400 py-0.5 ${row.indent ? "pl-4" : ""}`}>
       <span>
