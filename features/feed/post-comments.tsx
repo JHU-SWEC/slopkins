@@ -1,5 +1,6 @@
 "use client";
 
+import { splitMentions } from "@slopkins/core/feed/text";
 import Link from "next/link";
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { PageControls, usePagedList } from "@/lib/use-paged-list";
@@ -515,29 +516,17 @@ function CommentRow({
   );
 }
 
-/** Same rule as add_comment: "@name" at the start or after a non-name character. */
-const MENTION = /(^|[^A-Za-z0-9_@])@([A-Za-z0-9_]{3,20})(?![A-Za-z0-9_])/g;
-
 // The comment's text, with each @mention of a real account linked to their profile.
 function CommentText({ body, mentions }: { body: string; mentions: string[] }) {
-  if (mentions.length === 0) return body;
-  const known = new Set(mentions);
-  const parts: React.ReactNode[] = [];
-  let from = 0;
-  for (const match of body.matchAll(MENTION)) {
-    const username = match[2].toLowerCase();
-    if (!known.has(username)) continue;
-    const at = match.index + match[1].length;
-    parts.push(body.slice(from, at));
-    parts.push(
-      <Link key={at} href={`/u/${username}`} className="font-semibold text-brand hover:underline">
-        @{match[2]}
-      </Link>,
-    );
-    from = at + 1 + match[2].length;
-  }
-  parts.push(body.slice(from));
-  return parts;
+  return splitMentions(body, mentions).map(({ text, username }, index) =>
+    username ? (
+      <Link key={index} href={`/u/${username}`} className="font-semibold text-brand hover:underline">
+        {text}
+      </Link>
+    ) : (
+      text
+    ),
+  );
 }
 
 /**

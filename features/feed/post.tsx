@@ -1,10 +1,10 @@
+import { mealWhen } from "@slopkins/core/feed/text";
 import Image from "next/image";
 import { placeName } from "@/lib/halls";
 import Link from "next/link";
 import { Avatar } from "@/features/auth-social/profile/avatar";
 import { avatarSrc, shownName } from "@/features/auth-social/profile/shared";
 import { timeAgo } from "@/features/auth-social/activity/shared";
-import { addDays, formatDay, todayISO } from "@/lib/dates";
 import { SerifScore } from "@/features/ranking/components/serif-score";
 import { mealPhotoSrc } from "@/features/ranking/photo";
 import { LikeButton } from "./like-button";
@@ -56,6 +56,7 @@ export function Post({
   ) : signedIn ? (
     <SafetyMenu target={{ kind: "post", id: post.id }} person={{ id: post.person.id, username: post.person.username }} />
   ) : null;
+  const when = mealWhen(post, now);
   const profileHref = `/u/${post.person.username}`;
   const title = post.customTitle || plateTitle(post.dishes, post.meal);
 
@@ -81,7 +82,7 @@ export function Post({
               ) : (
                 "A dining hall"
               )}
-              <MealWhen meal={post.meal} eatenOn={post.eatenOn} at={post.at} now={now} />
+              {when && ` · ${when}`}
               {" · "}
               <time dateTime={post.at}>{timeAgo(post.at, now)}</time>
             </p>
@@ -207,27 +208,5 @@ function TaggedWith({ people }: { people: TaggedPerson[] }) {
       {names.length > 0 && " and "}
       {last}
     </span>
-  );
-}
-
-/**
- * " · Dinner" after the hall. A meal logged on a later day than it was eaten
- * also says when: " · Dinner yesterday", " · Dinner on Tuesday", " · Lunch on Nov 22".
- */
-function MealWhen({ meal, eatenOn, at, now }: { meal: string | null; eatenOn?: string; at: string; now: number }) {
-  const late = eatenOn && eatenOn < todayISO(new Date(at)) ? eatenOn : null;
-  const today = todayISO(new Date(now));
-  const day = !late
-    ? null
-    : late === addDays(today, -1)
-      ? "yesterday"
-      : `on ${formatDay(late, late >= addDays(today, -6) ? { weekday: "long", month: undefined, day: undefined } : { weekday: undefined })}`;
-  if (!meal && !day) return null;
-  return (
-    <>
-      {" · "}
-      {meal ? <span className="capitalize">{meal}</span> : null}
-      {day && (meal ? ` ${day}` : day.replace(/^on /, "").replace(/^./, (c) => c.toUpperCase()))}
-    </>
   );
 }

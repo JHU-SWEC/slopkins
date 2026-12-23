@@ -4,37 +4,28 @@
 // does the real work (block_user, report_content, and the policies that hide
 // content across a block); these check the input and refresh the page.
 import { refresh } from "next/cache";
+import * as writes from "@slopkins/core/social/writes";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { reportContent } from "./report";
 import type { ReportTarget } from "./shared";
 
 export type SafetyResult = { error?: string };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export async function blockUserAction(targetId: string): Promise<SafetyResult> {
+async function setBlocked(targetId: string, block: boolean): Promise<SafetyResult> {
   const supabase = await createClient();
   const { data: { user } } = await getSignedInUser(supabase);
   if (!user) return { error: "Log in first." };
-  if (!UUID.test(targetId)) return { error: "That account couldn't be found." };
-  if (targetId === user.id) return { error: "You can't block yourself." };
+  const result = await writes.setBlocked({ supabase, userId: user.id }, targetId, block);
+  if (!result.error) refresh();
+  return result;
+}
 
-  const { error } = await supabase.rpc("block_user", { p_user: targetId });
-  if (error) return { error: "Couldn't block. Please try again." };
-  refresh();
-  return {};
+export async function blockUserAction(targetId: string): Promise<SafetyResult> {
+  return setBlocked(targetId, true);
 }
 
 export async function unblockUserAction(targetId: string): Promise<SafetyResult> {
-  const supabase = await createClient();
-  const { data: { user } } = await getSignedInUser(supabase);
-  if (!user) return { error: "Log in first." };
-  if (!UUID.test(targetId)) return { error: "That account couldn't be found." };
-
-  const { error } = await supabase.rpc("unblock_user", { p_user: targetId });
-  if (error) return { error: "Couldn't unblock. Please try again." };
-  refresh();
-  return {};
+  return setBlocked(targetId, false);
 }
 
 export async function reportAction(target: ReportTarget, reason: string, details: string): Promise<SafetyResult> {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import { BLOCK_EXPLAINED } from "@slopkins/core/social/writes";
 import { button } from "@/lib/ui";
 import { blockUserAction, unblockUserAction } from "./actions";
 import { ReportDialog } from "./report-dialog";
@@ -103,8 +104,7 @@ export function SafetyMenu({
             <div className="p-4 text-left">
               <p className="text-sm font-semibold text-gray-900">Block @{person.username}?</p>
               <p className="mt-1 text-xs text-gray-500">
-                You&apos;ll unfollow each other and stop seeing each other&apos;s posts and comments. They can&apos;t
-                follow you, comment on your posts, or see your profile. They won&apos;t be told.
+                {BLOCK_EXPLAINED}
               </p>
               {error && (
                 <p role="alert" className="mt-2 text-xs text-red-600">
