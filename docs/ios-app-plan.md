@@ -8,7 +8,7 @@ Build a native iPhone app with Expo in this repo, sharing TypeScript logic with 
 
 - **Most of the backend is ready.** Supabase already serves the feed, profiles, rankings and notifications to any signed-in client, and blocking and reporting are live. A small API covers what only the web server can do: menus, logging a meal, saving a dish, sending reports and deleting an account.
 - **App Review sets the rest of the scope.** Still missing are Sign in with Apple, account deletion inside the app, a filter on captions and comments, and a terms page. These improve the website too, so they ship there first.
-- **The layout works.** On a copy of the repo, the web app still built with a shared package, and an Expo app bundled for iOS using the same ranking code. The text filter and push-token SQL passed its checks on Postgres.
+- **The layout works.** On a copy of the repo, the web app still built with a shared package, and an Expo app bundled for iOS using the same ranking code. The text filter, push-token and log-and-rank SQL passed its checks on Postgres.
 - **Staffing is the tightest limit.** The work comes to at least 8 to 11 full-time weeks, or about four or five people at ten hours a week.
 - **Running cost** is $99 a year for Apple, which may be waived. Expo's free plan should cover the beta.
 
@@ -82,7 +82,7 @@ Two details to know:
 
 ### Existing bug to fix first
 
-**Removed photos still show in two places.** `remove_meal_photo` sets `photo_deleted_at`, and the paged RPCs respect it. `getRankedToday` (Explore) and `getRankedPlates` (the comparison cards) in `features/ranking/queries.ts` read `photo_path` without checking it.
+**Removed photos still show in places.** `remove_meal_photo` sets `photo_deleted_at`, and the paged RPCs respect it. In `features/ranking/queries.ts`, `getRankedToday` (Explore), `getRankedPlates` (the comparison cards) and `MEAL_COLUMNS` (an old plate opened in `/rank`) read `photo_path` without checking it.
 
 ## Approach: Expo and React Native
 
@@ -173,6 +173,11 @@ Rules that keep this safe:
 
 - **Old paths stay as one-line re-exports,** so no web import changes and open branches still merge. Do the move in one quick pull request, because this code changes daily.
 - **Core never imports React, Next, Expo or `process.env`.** `avatarSrc` and `mealPhotoSrc` take the Supabase URL as an argument, and thin wrappers keep today's signatures.
+- **Three files need untangling first.**
+  - `lib/nutrition.ts` takes its types from `lib/menus.ts`, which is server-only. The types already live in `lib/menu-parse.ts`, so move them to core.
+  - `profile/shared.ts` also holds the cookie constants, which read `process.env`. Split those out.
+  - The activity queries import `getFavorites`, which loads menus. Leave that part on the server.
+- **Core depends on `obscenity`,** because `name-rules.ts` uses it. It is plain JavaScript.
 - **`sentimentScore` still mirrors the SQL `sentiment_score`.** One TypeScript copy serves both clients, so there are still only two copies to keep in step.
 
 ### Config changes at the root
@@ -200,7 +205,7 @@ Rules that keep this safe:
 
 ## Backend and API changes
 
-The app needs ten API routes and three migrations. All of them ship before the app does.
+The app needs ten API routes and four migrations. All of them ship before the app does.
 
 ### API routes
 
@@ -221,9 +226,13 @@ Conventions:
 
 - **Shared logic, two doors.** The bodies of the matching Server Actions move to plain server functions that take `{ supabase, userId }`. The Server Action and the route both call them.
 - **Login.** The app sends its Supabase access token as `Authorization: Bearer`. A new `lib/supabase/token.ts` checks it with `getClaims(token)` and builds a client that acts as that user, so RLS still applies.
+  - The routes read only that header. They ignore cookies and send no CORS headers, so another website can't use a visitor's login.
+  - Any failed check returns 401. `getClaims` throws on some malformed tokens, so catch that too.
+  - `getClaims` can't tell that an account was deleted or signed out until the token expires, up to an hour later. The delete route therefore uses `getUser`, which asks Supabase.
 - **Errors** are `{ "error": { "code", "message" } }` with a real HTTP status. The app switches on `code` and shows `message`.
-- **`proxy.ts`** excludes `api/` from its matcher, since these routes use no cookies.
-- **Menu responses** carry only public data. A 30-second shared cache matches how long the server already holds today's menu.
+- **Limits.** Reports are already capped at 20 a day per person, and raw meat at one per dish per day. New meals get a cap of 30 a day, so a script can't flood the feed.
+- **`proxy.ts`** excludes `api/v1/` from its matcher, since these routes use no cookies.
+- **Caching.** Menu responses carry only public data, so a 30-second shared cache is safe. Every route that needs a login answers with `Cache-Control: private, no-store`.
 
 ### Logging a meal from a phone
 
@@ -235,57 +244,90 @@ POST /api/v1/meals
   "menuTypeSlug": "hopkins-cafe-lunch",
   "serviceDate": "2027-04-12",
   "foodIds": [101, 202],
+  "dishSources": { "101": { "tab": "hopkins-cafe-lunch", "station": "Omelet Bar" } },
   "photoPath": "<user id>/1766500000000.jpg",
   "caption": "solid",
   "customTitle": null,
   "tagged": ["<profile id>"],
   "sentiment": "liked",
-  "position": 2,
-  "groupSize": 5
+  "above": 388,
+  "below": 401
 }
 → 201 { "mealId": 412, "list": [ … ] }
 ```
 
-Everything except `clientId` and `groupSize` matches today's `logAndRankMealAction`. Those two solve problems the web rarely hits:
+This is today's `logAndRankMealAction` input with two changes: `clientId` is new, and `above` and `below` replace `position`. The scanner's `scan` field is left out, since the scanner isn't in 1.0. The changes solve problems the web rarely hits:
 
 - **Lost replies.** If the connection drops after the save, the app retries and would post twice. `clientId` is made once per draft and reused on retry. A new `meals.client_id`, unique per user, makes the retry return the first meal.
-- **A stale list.** If the user ranked a plate on the web mid-flow, `position` points at the wrong place. The server compares `groupSize` with the real group and answers `409 list_changed`. The app reloads the list and repeats the comparisons.
+- **A stale list.** If the user ranks or moves a plate on the web mid-flow, a position number can point at the wrong place, even when the list is the same length. So the app sends the two plates the comparisons ended between, or `null` at either end. If they are no longer side by side, the server answers `409 list_changed`. The app reloads the list and repeats the comparisons.
+- **A retry after deleting the post.** The user may have deleted the first meal on the web. The save then hits the unique index and answers `409 already_saved`, and the app drops the draft.
 
-A new RPC, `log_and_rank_meal`, wraps `log_meal` and `rank_plate` in one transaction. It replaces the current save, then soft-delete on failure, for both clients. The plate-title sources are still written afterward with the secret key.
+A new RPC, `log_and_rank_meal`, does the retry check, the neighbor check, `log_meal` and `rank_plate` in one transaction. It replaces the current save, then soft-delete on failure, for both clients. Four rules for writing it:
+
+- **Lock per user.** It takes an advisory lock for the user first, and `rank_plate` takes the same one. Two saves at once would otherwise both read the old order.
+- **Run as the caller** (`security invoker`), like `log_meal`. As the table owner it would skip RLS, and could tag someone who has blocked the user.
+- **Titles stay a server step.** The plate-title sources are checked against the real menu and written with the secret key, so they can't be a parameter that users fill in. The route repeats that write on a retry, in case the first attempt died before it. `client_id` is publicly readable like the rest of `meals`, so every lookup and that write must also match the user's id.
+- **Put limits on the table, not in the RPC.** An insert trigger on `meals` checks the daily cap, the allowed days and that the photo is in the user's own folder. It then covers every way a meal can be written.
+
+`log_meal` runs as the caller, so users must keep their insert permission on `meals` and `meal_dishes`. Revoking it stops the website from logging meals.
 
 ### Migrations
 
 | Migration | Adds |
 | --- | --- |
-| `text_filter` | `blocked_terms`, one trigger function, triggers on captions, titles, comments and profiles |
-| `log_and_rank_meal` | The RPC and `meals.client_id` |
-| `push_notifications` | `push_tokens`, `push_settings`, `notification_outbox`, `register_push_token` |
+| `text_filter` | `blocked_terms`, one trigger function, triggers on `meals`, `meal_comments`, `plate_rankings` and `profiles` |
+| `log_and_rank_meal` | The RPC, `meals.client_id`, a client id parameter on `log_meal`, the lock in `rank_plate`, and the insert trigger with the limits |
+| `keep_reports` | `content_reports.reporter_id` becomes nullable, with `on delete set null` |
+| `push_notifications` | `push_tokens`, `push_settings`, `notification_outbox`, `register_push_token`, and a sweep job for unsent rows |
+
+### Keeping the website working
+
+The website already works well on phones, and most people will keep using it there. Migrations also go live before the matching web build, and open tabs keep running old code. So each change below has to work with the website as it is today.
+
+| Change | What could break | Rule |
+| --- | --- | --- |
+| Text filter | Old posts that contain a blocked word couldn't be deleted, and lists holding an old ranking note couldn't be re-ranked | Check a field only when its text changes |
+| Text filter on names | A new account whose name is refused would stay hidden for good | On `SK001`, `giveDefaultUsername` falls back to "diner" and a number |
+| New `log_meal` parameter | Two versions side by side make the website's call ambiguous, so logging stops | Drop the old version in the same migration, and give the new parameter a default |
+| `above` and `below` in place of `position` | The website, including open tabs, sends `position` | The Server Action keeps accepting `position` and looks up the two neighbors itself; the web rank screens don't change |
+| Push triggers | An error in one would undo the comment, like or follow that fired it | Catch every error inside the trigger; a push may be lost, the comment may not |
+| `packages/core` | One index file would pull the blocked-word library into every page | Import each file by its own path, and compare page sizes before and after |
+| Reports without a reporter | The team's report query joins on the reporter and would skip them | Change it to a left join, in the safety README |
+| Sign-out | The website signs the user out everywhere, which would include the phone | Both clients sign out with `scope: "local"` |
 
 ### Blocking and reports
 
-Both exist and need no database change ([safety README](../features/auth-social/safety/README.md)). The app adds native menus for them, plus a Blocked people list in Settings, which `user_blocks` already allows.
+Both exist ([safety README](../features/auth-social/safety/README.md)). The app adds native menus for them, plus a Blocked people list in Settings, which `user_blocks` already allows.
 
-Apple also expects a timely response. Aim to decide each report within 24 hours, and name two people who share the inbox.
+Apple also expects timely responses, without giving a deadline. Our own target: decide each report within 24 hours, and name two people who share the inbox.
 
 ### Text filter
 
-A trigger rejects captions, custom titles, comments, bios and names that contain a blocked word. It runs in the database, so every client and app version gets the same rule.
+A trigger rejects blocked words in every text field other people can see: captions, custom titles, comments, ranking notes (`plate_rankings.comment`), usernames, display names, majors and bios. It runs in the database, so every client and app version gets the same rule.
 
 - It matches whole words after dropping case and punctuation, so "cumin" and "class" pass.
+- It checks a field only when its text changes, so older posts can still be deleted, re-ranked and edited.
 - It raises error code `SK001`, which both clients turn into a friendly message.
-- `scripts/seed-blocked-terms.ts` fills the table from the `obscenity` package the web already uses. The words never appear in this public repo.
+- `scripts/seed-blocked-terms.ts` fills the table from the `obscenity` package the web already uses. The words never appear in this public repo, and users can't read the table.
 - `name-rules.ts` keeps its stricter lookalike checks. Its reserved names ("admin", "jhu") go in the same table, flagged to apply to usernames and display names only.
-- Spelling tricks such as "b.a.d" still get through, so reports remain the backstop.
+- Spelling tricks such as "b.a.d" still get through, and photos aren't checked at all. Reports are the backstop for both.
 
 ### What was checked
 
-The text filter and push-token SQL ran on Postgres 16 on top of all 58 migrations, with stand-ins for `pg_cron` and Supabase's `auth` and `storage` schemas:
+The text filter, push-token and `log_and_rank_meal` SQL ran on Postgres 16 on top of all 58 migrations, with stand-ins for `pg_cron` and Supabase's `auth` and `storage` schemas:
 
 - Blocked words were refused in a comment, a custom title, a bio and a display name. A reserved name was refused as a display name but allowed in a comment.
 - A push token moved to the new account when a second person signed in, and nobody could read the token table.
+- Six simultaneous retries with one `clientId` created one meal. Five simultaneous saves to the same empty group let one through and refused four.
+- After a plate was moved on "the web", a save between two plates that were still neighbors landed correctly, and one between plates that weren't was refused with nothing saved.
+- With an old post, comment, bio and ranking note that each held a blocked word, a filter that ran on every update blocked deleting, re-ranking and profile changes. Checking only changed text let all of them through and still refused a new bad comment.
+- Adding the new `log_meal` beside the old one broke the website's current call. Dropping the old one first kept it working.
+- Forty simultaneous meals stopped at the 30-meal cap. Backdated meals and photos from someone else's folder were refused.
+- A failing push trigger blocked a comment. With its errors caught, the comment went through.
+- After one account registered 50 push tokens, only the newest 10 remained.
 - The existing block hid posts, and deleting a user removed their meals, rankings and blocks.
 
-`log_and_rank_meal`, the outbox and the webhook are design only.
+These ran in plain Postgres, not through Supabase's API. The webhook, the sending of pushes and the photo purge are design only.
 
 ### Living with old app versions
 
@@ -317,7 +359,11 @@ Apple says an app that uses Google sign-in must also [offer an equivalent login]
 2. Open the URL in the iOS sign-in sheet with `expo-web-browser`.
 3. Exchange the returned code for a session.
 
-This reuses today's Google setup and adds no native Google SDK. PKCE must be on, so a code caught by another app is useless.
+This reuses today's Google setup and adds no native Google SDK. Three settings keep it safe:
+
+- **Turn PKCE on.** Create the client with `flowType: "pkce"`. The default is `implicit`, which puts the login tokens in the return link itself. With PKCE, a code caught by another app is useless.
+- **Check that it uses SHA-256.** Without WebCrypto, which React Native may lack, `auth-js` falls back to a weaker `plain` mode and only logs a warning.
+- **Accept a login only from the sign-in sheet.** The app ignores `slopkins://auth/callback` links that arrive any other way. Supabase's redirect list gets that exact address, with no wildcard.
 
 ### Giving a new account its username
 
@@ -338,26 +384,39 @@ An existing user who taps Apple on their phone and hides their email gets a new,
 
 The website also needs an Apple button. Without it, anyone who joins on the phone with Apple can't use the web. Web sign-in needs an Apple Services ID and a client secret that expires, so its renewal goes on the team calendar.
 
+### Invites
+
+The website credits an inviter through a cookie, which the app can't see. Two additions keep the credit:
+
+- An invite link opens the app if it's already installed, and the app holds the code until sign-in.
+- Someone who installs the app first can tap "Have an invite link?" on the sign-in screen and paste it.
+
+Either way, the app passes the code to `giveDefaultUsername`, which records it only while naming a new account.
+
 ### Session handling
 
 - Store the session in the Keychain. Split it across several entries, because it can be larger than the size one entry handles reliably.
 - Keychain items survive uninstalling. On first launch after an install, clear them so a new owner of the phone isn't signed in.
 - Start token refresh when the app comes to the foreground and stop it in the background.
-- On sign-out, delete the push token first, then the session and all cached data.
+- On sign-out, delete the push token first, then the session and all cached data. Use `scope: "local"`, so signing out on one device leaves the others signed in. The website's `logOut` needs the same change, because today it ends every session.
 
 ### Deleting an account
 
 Apple requires deletion inside the app, covering [the whole account and the content the user shared](https://developer.apple.com/support/offering-account-deletion-in-your-app/). Deactivation isn't enough. The same button goes on the website, replacing the email request in the privacy policy.
 
 1. The user opens Settings, taps Delete account, reads what will be lost, and types their username.
-2. Apple users see the Apple sheet once more. This gives the server a fresh code to exchange and revoke, so no long-lived Apple tokens are stored.
-3. The server removes every file under the user's folder in `avatars` and `meal-photos`, through the Storage API. This comes first because Supabase refuses to delete a user who still owns files.
-4. The server calls `auth.admin.deleteUser`. User tables cascade from `profiles`; feedback notes stay, with the user id cleared.
-5. The app clears the device and confirms.
+2. They sign in again with Apple or Google, whichever the account uses. If that turns out to be a different account, the app stops.
+3. The server checks the token with `getUser` and takes the user id only from it. It refuses if the last sign-in was over 10 minutes ago, so a borrowed phone or a stolen token isn't enough. It reads that time from the token's `amr` entry, because the issue time resets on every refresh.
+4. For Apple users, the server exchanges the fresh code from step 2 and revokes it, so no long-lived Apple tokens are stored. On the website, Supabase uses the code itself, so check what it hands back to revoke with.
+5. The server removes every file under the user's folder in `avatars` and `meal-photos`, through the Storage API. This comes first because Supabase refuses to delete a user who still owns files.
+6. The server calls `auth.admin.deleteUser`. User tables cascade from `profiles`; feedback notes stay, with the user id cleared. Invite email records hold a bare user id, and an hourly job already deletes them after a day.
+7. The client clears its data and confirms. The website must sign out and clear its cookies, or it would look signed in for up to an hour.
 
-If a step fails, the user can run it again: steps 2 to 4 are safe to repeat. Access tokens last up to an hour, but writes with one fail because the profile row is gone.
+If a step fails, the user can start again. The server steps are safe to repeat, and signing in again gives a new Apple code, because each works once. If Apple's revoke call fails, log it and carry on with the deletion. Access tokens last up to an hour, but writes with one fail because the profile row is gone. Photo uploads don't check for a profile, so the purge job below also clears folders with no owner.
 
-**Deleted posts keep their photos today.** Soft delete hides the row while the file stays at its public URL. A weekly job should purge photos of posts deleted more than 30 days ago, and the privacy policy should state that window.
+**Keep reports made by the person who leaves.** `content_reports.reporter_id` cascades today, so deleting an account would also erase its open reports about other people's posts. Change it to `on delete set null`. Reports about the deleted account can go, since the content goes with it. The privacy policy should say that the team's inbox keeps a copy.
+
+**Deleted posts keep their photos today.** Soft delete hides the row while the file stays at its public URL, and removing just the photo works the same way. A weekly job should purge both kinds after 30 days, and the privacy policy should state that window. The job deletes a file only if it sits in the post owner's own folder and no live post uses it. Otherwise one person's deleted post could remove another person's photo.
 
 ## Screens and native features
 
@@ -367,7 +426,7 @@ The app keeps the website's four phone tabs (Home, Explore, Menus, Profile) and 
 
 | Screen | Matches on the web | What changes on the phone |
 | --- | --- | --- |
-| Sign in | `/` | Apple and Google buttons, plus "Just browse the menus" |
+| Sign in | `/` | Apple and Google buttons, "Have an invite link?", and "Just browse the menus" |
 | Home | `/feed` | Pull to refresh, endless scroll |
 | Post | `/post/[id]` | Replies, mentions and tagged friends included |
 | Explore | `/explore` | Same search for people and dishes, ranked today, leaderboard, Slop of the Week |
@@ -376,7 +435,7 @@ The app keeps the website's four phone tabs (Home, Explore, Menus, Profile) and 
 | Rank | `/rank` | Full screen: camera one tap away on the first step, haptics on each choice |
 | Notifications | `/activity` | Same items; tapping one opens the post |
 | Profile and edit profile | `/profile`, `/u/[username]` | Same tabs, eatmap and badges included |
-| Settings | More menu | Theme, notifications, linked logins, blocked people, privacy, terms, contact, delete account |
+| Settings | More menu | Theme, notifications, linked logins, blocked people, privacy, terms, email the team, delete account |
 
 A new phone user gets one hint on the Menus tab in place of the tour.
 
@@ -414,15 +473,25 @@ Details that differ from the web:
 
 Database triggers add a row to `notification_outbox`. A Supabase webhook calls an internal route on the web server, which sends through Expo's push service and deletes tokens that have expired.
 
+- **Lock the webhook route.** Its URL is public, so it must require a shared secret in a header, compared in constant time. It uses only the row id from the request, then reads the outbox row itself. A forged call can't send made-up text.
+- **Keep the tables closed.** Users can't read `notification_outbox` or `push_tokens`. They can read and change only their own `push_settings`.
+- **Limit tokens.** `register_push_token` accepts only Expo's token format and keeps the newest 10 per person. One account can't make us send thousands of pushes.
+- **Send each row once, and don't lose any.** The route claims a row before sending, so a repeated call does nothing. A `pg_cron` job, which the project already uses, retries rows under an hour old that were never sent. Older ones are dropped.
+
 - Ask for permission after the first ranked plate, not on launch. Everything works if the answer is no.
-- Send nothing when the two people have blocked each other.
+- Just before sending, check again that the post or comment still exists and that neither person has blocked the other.
 - **Skip automatic follows.** Picking a username makes every new account follow the starter accounts, so each sign-up would otherwise buzz all of them. That trigger sets a flag for its transaction, and the push trigger checks it.
 - One comment that replies to you and mentions you sends one push, as the Notifications page already counts it.
 - "Your favorite is on the menu today" already exists on the web and is the best candidate for 1.1. It needs a morning job rather than a trigger.
 
 ### Links
 
-Links to `/u/*`, `/post/*` and `/dining/*` open in the app when it's installed and on the website when it isn't. Invite links (`/auth/invite/*`) stay on the web, because the referral is stored in a cookie. This needs an `apple-app-site-association` file served by the web app. The file is tied to the domain, so choose the permanent domain before launch.
+Links to `/u/*`, `/post/*` and `/dining/*` open in the app when it's installed and on the website when it isn't. Invite links (`/auth/invite/*`) do too, as described under Invites. This needs an `apple-app-site-association` file served by the web app. The file is tied to the domain, so choose the permanent domain before launch.
+
+- **List only those four paths.** `/auth/callback` and `/login` must stay in the browser, or signing in to the website on an iPhone would jump into the app and fail.
+- **Links open without a login,** as they do on the website. Someone signed in only in Safari still sees the post.
+- **Treat link contents as untrusted.** Check ids, usernames and invite codes with the shared helpers. Anything the app doesn't recognize opens in the browser.
+- **Check on a real iPhone** that browsing the website in Safari stays in Safari with the app installed. It should, but Apple's page couldn't be read to confirm it.
 
 ### Accessibility and look
 
@@ -472,7 +541,7 @@ Moving the app to another account later is possible but awkward. Each Sign in wi
 
 - **Availability:** United States only at first.
 - **Age rating:** answer yes to user content and social media. Apple's [definitions](https://developer.apple.com/help/app-store-connect/reference/app-information/age-ratings-values-and-definitions) put social media at 13+ by default, which matches the privacy policy.
-- **State age laws:** Apple has published steps for [Texas](https://developer.apple.com/news/?id=2ezb6jhj), and for [Utah and Louisiana](https://developer.apple.com/news/?id=f5zj08ey), built on its Declared Age Range API. Apple has posted further Texas updates since, so check the current state just before submitting.
+- **State age laws:** Apple has published steps for [Texas](https://developer.apple.com/news/?id=2ezb6jhj), and for [Utah and Louisiana](https://developer.apple.com/news/?id=f5zj08ey), built on its Declared Age Range API. Apple has posted further Texas updates since, so check the current state just before submitting. Apple's age-rating page also mentions calling that API before turning on social features for people under 13. Confirm whether that applies to an app rated 13+.
 - **Nutrition and allergens:** the menu shows tags such as "Contains Milk". Add a line saying the data comes from the dining halls and may be wrong, and to ask staff about allergies.
 - **Review notes:** say who the app is for, how to reach a menu without logging in, and where report, block and delete are. Submit while the halls are serving, since an empty menu looks like a broken app.
 
@@ -523,6 +592,8 @@ Before submitting, confirm that EAS offers an Xcode 27 build image. Uploads need
 
 **Over-the-air updates** ship JavaScript fixes without a review. Use them for bug fixes only: Apple's rule 2.5.2 bars downloading code that changes what the app does. Any native change needs a new store build.
 
+**Who can publish.** An over-the-air update reaches every phone with no review. Limit publishing to two people with two-factor login, and never run it from a pull request.
+
 **Forced updates.** On launch the app reads `/api/v1/config`. If its version is too old, it shows an "Update Slopkins" screen. This must be in 1.0, because it can't be added to phones that already have the app.
 
 ### Testing
@@ -532,7 +603,8 @@ Before submitting, confirm that EAS offers an Xcode 27 build image. Uploads need
 | Shared rules | `node --test` via `tsx`, like the existing test files | Insertion search, score bands, dates, name rules |
 | Score match | Same, against local Supabase | `sentimentScore` equals the SQL `sentiment_score` |
 | Database | pgTAP through `supabase test db` | Blocks, reports, text filter, deletion, one user reading another's data |
-| API | Tests against local Supabase | Missing or expired token, retry with the same `clientId`, `409 list_changed` |
+| API | Tests against local Supabase | Missing or expired token, retry with the same `clientId`, `409 list_changed`, a webhook call without the secret, a stale sign-in on the delete route |
+| Website on phones | By hand in iPhone Safari and Android Chrome, before merging items 2, 3, 6, 8, 10, 15 and 16 | Sign in, log and rank, comment, delete a post, edit profile, sign out; one tab left open across the deploy |
 | App flows | Maestro on a simulator | Sign in, browse, log and rank, report, block, delete account |
 
 Check two things on a real phone early. Dates must resolve to Baltimore time in React Native's JavaScript engine, and photo uploads must work on campus Wi-Fi and cellular.
@@ -548,18 +620,18 @@ Check two things on a real phone early. Dates must resolve to Baltimore time in 
 
 Aim to launch by mid-April 2027, while the halls are busy and classes are still on. The dates below work back from the end of classes. They are a proposal, since nobody has been assigned yet.
 
-| Phase | Dates (2027) |
-| --- | --- |
-| Permissions and accounts | Jan 4 – Jan 29 |
-| Safety and API, web first | Jan 25 – Feb 12 |
-| App shell and sign-in | Jan 25 – Feb 12 |
-| Menu, log and rank | Feb 15 – Mar 5 |
-| Social, push and links | Mar 1 – Mar 19 |
-| TestFlight beta | Mar 8 – Apr 2 |
-| **Go or no-go** | **Apr 2** |
-| Submit to Apple | Apr 5 |
-| **Launch** | **Apr 12** |
-| Last day of classes | Apr 30 |
+| Phase | Work items | Dates (2027) |
+| --- | --- | --- |
+| Permissions and accounts | — | Jan 4 – Jan 29 |
+| Safety and API, web first | 1–8 | Jan 25 – Feb 12 |
+| App shell and sign-in | 9, 10 | Jan 25 – Feb 12 |
+| Menu, log and rank | 11, 12 | Feb 15 – Mar 5 |
+| Social, profile, push and links | 13–17 | Mar 1 – Mar 19 |
+| TestFlight beta | Fixes | Mar 8 – Apr 2 |
+| **Go or no-go** | | **Apr 2** |
+| Submit to Apple | | Apr 5 |
+| **Launch** | | **Apr 12** |
+| Last day of classes | | Apr 30 |
 
 The last day of classes comes from third-party calendars, so check it with the registrar.
 
@@ -578,25 +650,25 @@ Sizes follow the UI/UX roadmap: S is under a day, M is 1–3 days, L is a week o
 
 | # | Work | Size | Needs |
 | --- | --- | --- | --- |
-| 1 | Fix removed photos showing on Explore and the comparison cards | S | — |
+| 1 | Fix removed photos showing on Explore, the comparison cards and `/rank` | S | — |
 | 2 | Workspaces, `packages/core` with re-exports, tests and lint in CI | M | — |
-| 3 | Text filter: migration, seed script, messages on the web | M | — |
+| 3 | Text filter: migration, seed script, messages on the web, name fallback | M | — |
 | 4 | `/terms` page and privacy policy update | S | — |
 | 5 | `/api/v1` base, config, halls, menus, dish and favorites routes | M | 2 |
-| 6 | `log_and_rank_meal`, then the meals and saved-dishes routes | M | 5 |
+| 6 | `log_and_rank_meal`, limits on new meals, then the meals and saved-dishes routes | M | 5 |
 | 7 | Reports and raw-meat routes | S | 5 |
-| 8 | Account deletion: route, web button, photo purge job | M | 5 |
+| 8 | Account deletion: route, fresh sign-in, web button, photo purge job, `reporter_id` change | M | 5 |
 | 9 | Expo app: tabs, theme, Supabase client, build profiles | M | 2 |
-| 10 | Apple and Google sign-in, default username, web Apple button | L | 9, Apple account |
+| 10 | Apple and Google sign-in, default username, invite codes, web Apple button, local sign-out on the web | L | 9, Apple account |
 | 11 | Halls, menus, nutrition sheet, Want to Try and Favorites | L | 5, 9 |
 | 12 | Plate, camera, rank flow, result | L | 6, 11 |
 | 13 | Home, post, comments, replies, tags, likes, saves, report and block | L | 7, 10 |
 | 14 | Profile, rankings, eatmap, follow lists, explore, settings | L | 8, 10 |
-| 15 | Push: migration, webhook, permission prompt, settings | L | 10, 13 |
+| 15 | Push: migration, webhook and its secret, sweep job, permission prompt, settings | L | 10, 13 |
 | 16 | Universal links and permanent domain | M | 9 |
 | 17 | Accessibility pass, app icon, store listing, demo account | M | 12–15 |
 
-Items 1 to 4 and 8 improve the website even if the app never ships, so start there. Together the items come to at least 8 to 11 weeks of full-time work. At ten hours a week each, the ten weeks before the April 2 gate need about four or five people. If time runs short, move push (15) to 1.1 first, then the eatmap.
+Items 1 to 4 improve the website even if the app never ships and depend on nothing, so start there. Item 8 does too, once item 5 is in. Together the items come to at least 8 to 11 weeks of full-time work. At ten hours a week each, the ten weeks of building from January 25 to April 2 need about four or five people. If time runs short, move push (15) to 1.1 first, then the eatmap.
 
 ### Definition of done for 1.0
 
@@ -621,6 +693,8 @@ The largest risks are outside approvals and people, not code.
 | A menu source changes its format | Low | Menus and logging stop on both clients | Only the server parses it, so one web deploy fixes both |
 | Reports go unanswered | Medium | Breaks rule 1.2 and harms users | Name two people for the inbox before the beta |
 | A database change breaks old app versions | Medium | Installed apps fail | Expand, then contract; minimum version check |
+| App work breaks the website on phones | Medium | Today's users can't log or delete posts | The rules in "Keeping the website working"; phone checks before merging |
+| Someone forges calls to the push webhook | Medium | Spam notifications sent from our app | Shared secret, and send only what the outbox row says |
 | Duplicate Apple and Google accounts | High | Users think their rankings are gone | Sign-in hint, account switch, login linking |
 | Web and app need different React versions | Medium | Two copies in one install | Core never imports React; upgrade both together |
 
@@ -642,4 +716,4 @@ Apple rules and requirements were read on December 23, 2026, unless marked.
 - Package versions: the npm registry, for `expo` 58.1.5 and 59.0.7 and the React and React Native versions each one pins
 - Slopkins code, migrations and docs at `ca94eb3`
 - **Seen only as search summaries:** Expo's pricing and SDK 59 notes, Supabase's docs on [linking logins](https://supabase.com/docs/guides/auth/auth-identity-linking) and [deleting users](https://supabase.com/docs/guides/auth/auth-user-management), JHU's brand pages, and Apple's note on app transfers
-- **From general knowledge, not checked:** Google blocking sign-in in web views, Keychain behavior, Apple sending a name only once, the expiry of Apple client secrets, and App Store icon rules
+- **From general knowledge, not checked:** Google blocking sign-in in web views, Keychain behavior, Apple sending a name only once, the expiry of Apple client secrets, App Store icon rules, links staying in Safari on the same site, and the sign-in time in a token surviving refreshes
