@@ -3,6 +3,7 @@
 // Writes for meals and rankings. Reads are in queries.ts.
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { removeWantToTry } from "@slopkins/core/ranking/dish-lists";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { SENTIMENT_ORDER } from "./insertion";
 import { logAndRankMeal, saveDish, unsaveDish, type SaveMealInput } from "./save-meal";
@@ -117,14 +118,9 @@ export async function setWantToTryAction(input: {
 export async function removeWantToTryAction(dishId: number): Promise<ActionResult & { total?: number }> {
   const { supabase, user } = await signedIn();
   if (!user) return { error: "Log in to change your list." };
-  if (!isId(dishId)) return { error: "Couldn't remove that." };
-
-  const { error } = await supabase.from("dish_alerts").delete().eq("user_id", user.id).eq("dish_id", dishId);
-  if (error) return { error: "Couldn't remove that. Please try again." };
-
-  const { count } = await supabase.from("dish_alerts").select("dish_id", { count: "exact", head: true }).eq("user_id", user.id);
-  refresh();
-  return count === null ? {} : { total: count };
+  const result = await removeWantToTry(supabase, user.id, dishId);
+  if (!result.error) refresh();
+  return result;
 }
 
 /**

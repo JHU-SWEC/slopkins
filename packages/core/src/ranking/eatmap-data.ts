@@ -44,3 +44,16 @@ export function platesByDay(plates: RankedPlate[], months: MonthBlock[], today: 
   }
   return byDay;
 }
+
+/** How many of the days shown had a plate, and the longest run of them. */
+export function eatmapStats(months: MonthBlock[], counts: Record<string, number>) {
+  let active = 0;
+  let longest = 0;
+  let run = 0;
+  for (const day of months.flatMap((block) => block.days)) {
+    run = (counts[day] ?? 0) > 0 ? run + 1 : 0;
+    if (run > 0) active++;
+    longest = Math.max(longest, run);
+  }
+  return { active, longest };
+}

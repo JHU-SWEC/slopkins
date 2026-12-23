@@ -192,15 +192,15 @@ test("saved dishes: added once, to the right list, only from a real menu", async
   for (let i = 0; i < 2; i++) assert.equal((await post({ ...base, list: "want-to-try" })).status, 201);
   const favorite = await post({ ...base, list: "favorites" });
   assert.equal(favorite.status, 201);
-  assert.deepEqual((await me.db.from("dish_alerts").select("dish_id")).data, [{ dish_id: favorite.body.dishId }]);
-  assert.deepEqual((await me.db.from("dish_favorites").select("dish_id")).data, [{ dish_id: favorite.body.dishId }]);
+  assert.deepEqual((await me.db.from("dish_alerts").select("dish_id").eq("user_id", me.id)).data, [{ dish_id: favorite.body.dishId }]);
+  assert.deepEqual((await me.db.from("dish_favorites").select("dish_id").eq("user_id", me.id)).data, [{ dish_id: favorite.body.dishId }]);
   assert.equal((await post({ ...base, list: "constructor" })).status, 400);
   assert.equal((await post({ ...base, list: "favorites", foodId: 5 })).body.error.code, "not_on_menu");
 
   // Eating it takes it off Want to try.
   await save(me, { foodIds: [dish(2).id] });
   await new Promise((resolve) => setTimeout(resolve, 500));
-  assert.deepEqual((await me.db.from("dish_alerts").select("dish_id")).data, []);
+  assert.deepEqual((await me.db.from("dish_alerts").select("dish_id").eq("user_id", me.id)).data, []);
 });
 
 test("sentimentScore matches the SQL sentiment_score", async () => {

@@ -9,7 +9,7 @@ import {
   profileSelection,
 } from "@/features/auth-social/profile/queries";
 import { getRelationships } from "@/features/auth-social/social/queries";
-import { didIBlock } from "@/features/auth-social/safety/queries";
+import { didIBlock } from "@slopkins/core/safety/blocks";
 import { ProfileView } from "@/features/auth-social/profile/profile-view";
 import { ProfileMessage, ProfileSkeleton } from "@/features/auth-social/profile/profile-shell";
 import { connection } from "next/server";

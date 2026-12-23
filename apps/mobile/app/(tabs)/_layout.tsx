@@ -2,7 +2,8 @@ import { router } from "expo-router";
 import { Tabs } from "expo-router/js-tabs";
 import { StyleSheet, View } from "react-native";
 import { Icon, type IconName } from "@/components/icon";
-import { IconButton } from "@/components/ui";
+import { IconButton, Txt } from "@/components/ui";
+import { useUnread } from "@/lib/activity";
 import { useColors } from "@/lib/theme";
 
 const TABS: { name: string; title: string; icon: IconName }[] = [
@@ -50,10 +51,16 @@ export default function TabsLayout() {
 
 function HeaderButtons() {
   const colors = useColors();
+  const unread = useUnread();
   return (
     <View style={styles.header}>
-      <IconButton label="Notifications" onPress={() => router.push("/activity")}>
+      <IconButton label={unread ? `Notifications, ${unread} new` : "Notifications"} onPress={() => router.push("/activity")}>
         <Icon name="bell" size={22} color={colors.gray700} strokeWidth={2} />
+        {unread > 0 && (
+          <View style={[styles.badge, { backgroundColor: colors.danger }]}>
+            <Txt size="tiny" weight="semibold" allowFontScaling={false} style={styles.count}>{unread > 99 ? "99+" : unread}</Txt>
+          </View>
+        )}
       </IconButton>
       <IconButton label="Settings" onPress={() => router.push("/settings")}>
         <Icon name="more" size={22} color={colors.gray700} strokeWidth={2} />
@@ -65,5 +72,7 @@ function HeaderButtons() {
 const styles = StyleSheet.create({
   icon: { alignItems: "center", gap: 3, paddingTop: 6 },
   dot: { width: 4, height: 4, borderRadius: 2 },
+  badge: { position: "absolute", top: 4, right: 2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: "center", justifyContent: "center" },
+  count: { color: "#fff", fontSize: 11, lineHeight: 14 },
   header: { flexDirection: "row", paddingRight: 8 },
 });

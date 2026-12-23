@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { PageControls, usePagedList } from "@/lib/use-paged-list";
 import { placeName } from "@/lib/halls";
 import { addDays, formatDay, todayISO } from "@/lib/dates";
-import { MONTHS, monthBlocks } from "../eatmap-data";
+import { eatmapStats, MONTHS, monthBlocks } from "../eatmap-data";
 import type { EatmapData, EatmapPlate, RankingPage } from "../pages";
 import { SerifScore } from "./serif-score";
 
@@ -65,17 +65,8 @@ export function Eatmap({ data, endpoint }: { data: EatmapData; endpoint: string 
     };
   }, [router, today]);
 
-  const activeDays = Object.values(counts).filter((count) => count > 0).length;
+  const { active: activeDays, longest } = eatmapStats(months, counts);
   if (activeDays === 0) return null;
-
-  let longest = 0;
-  let run = 0;
-  for (const block of months) {
-    for (const day of block.days) {
-      run = (counts[day] ?? 0) > 0 ? run + 1 : 0;
-      longest = Math.max(longest, run);
-    }
-  }
 
   function move(step: number) {
     const next = addDays(focused, step);

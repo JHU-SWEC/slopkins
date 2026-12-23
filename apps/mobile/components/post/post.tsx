@@ -16,11 +16,10 @@ import { useViewerId } from "@/lib/session";
 import { useColors } from "@/lib/theme";
 import { useQueryClient } from "@tanstack/react-query";
 import { Icon, type IconName } from "../icon";
+import { openProfile } from "../person-row";
 import { ReportSheet } from "../report-sheet";
 import { Avatar, IconButton, Score, Txt } from "../ui";
 import { EditPost } from "./edit-post";
-
-const openProfile = (username: string) => router.push(`/u/${username}`);
 
 /**
  * One logged meal: who, where, photo, dishes and score, then likes, comments

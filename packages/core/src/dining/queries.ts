@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { addDays, todayISO, weekStart } from "../dates";
-import { SCORE_RANGES } from "../ranking/score";
+import { addDays, formatDay, todayISO, weekStart } from "../dates";
+import { formatScore, SCORE_RANGES } from "../ranking/score";
 
 /** A dish or hall needs this many ranked plates to win anything. */
 const MIN_PLATES = 3;
@@ -137,6 +137,37 @@ function awardsFor(rows: Row[]): Omit<WeeklyAwards, "start" | "end" | "lastWeek"
   return Object.values(awards).some(Boolean) ? awards : null;
 }
 
+/** One line of Slop of the Week. */
+export type AwardRow = { label: string; emoji: string; award: Award; detail: string; /** Top hall opens its menu. */ hallSlug?: string };
+
+export function awardRows(awards: WeeklyAwards): AwardRow[] {
+  const { best, slop, divisive, topHall } = awards;
+  const dish = (award: Award) => [award.hall, plateCount(award.plates)].filter(Boolean).join(" · ");
+  return [
+    ...(best ? [{ label: "Best dish", emoji: "🏆", award: best, detail: dish(best) }] : []),
+    ...(slop ? [{ label: "Slop of the week", emoji: "🗑️", award: slop, detail: dish(slop) }] : []),
+    ...(divisive ? [{
+      label: "Most divisive", emoji: "🌶️", award: divisive,
+      detail: [`Rated ${formatScore(divisive.low)} to ${formatScore(divisive.high)}`, divisive.hall].filter(Boolean).join(" · "),
+    }] : []),
+    ...(topHall ? [{
+      label: "Top hall", emoji: "🏟️", award: topHall, detail: plateCount(topHall.plates), hallSlug: topHall.hallSlug ?? undefined,
+    }] : []),
+  ];
+}
+
+/** When the awards' week ends, and its dates: "Nov 29 – Dec 5", or "Dec 6 – 12" within one month. */
+export function awardsWeek({ start, end, lastWeek }: WeeklyAwards) {
+  const sameMonth = start.slice(5, 7) === end.slice(5, 7);
+  return {
+    ends: lastWeek ? "Last week" : end === todayISO() ? "Ends today" : "Ends Saturday",
+    range: `${formatDay(start, { weekday: undefined })} – ${formatDay(end, { weekday: undefined, month: sameMonth ? undefined : "short" })}`,
+  };
+}
+
+/** "1 plate", "3 plates". */
+export const plateCount = (n: number) => (n === 1 ? "1 plate" : `${n} plates`);
+
 /** A dish as Explore lists it: its community score and where it's eaten. */
 export type DishListing = {
   id: number;
@@ -153,17 +184,20 @@ export type DishListing = {
  * ones that contain it as a word; within each, ranked dishes before unranked,
  * more plates first.
  */
-export async function searchDishes(supabase: SupabaseClient, query: string, limit = 25): Promise<DishListing[]> {
+export async function searchDishes(
+  supabase: SupabaseClient, query: string, limit = 25, { orThrow = false } = {},
+): Promise<DishListing[]> {
   // Same cleanup as people search: no characters with meaning in the filter.
   const term = query.trim().replace(/[^\p{L}\p{N} _'-]/gu, "").slice(0, 50);
   if (!term) return [];
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("dishes")
     .select("id, name, dish_scores(avg_score, num_rankings)")
     .ilike("name", `%${term}%`)
     .order("name")
     .limit(100);
+  if (error && orThrow) throw error;
 
   const lower = term.toLowerCase();
   const tier = (name: string) => {

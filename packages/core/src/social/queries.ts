@@ -129,17 +129,20 @@ export async function searchProfiles(
   supabase: SupabaseClient,
   query: string,
   viewerId: string | null,
+  /** Throw when the search fails, instead of finding nobody. */
+  { orThrow = false } = {},
 ): Promise<Person[]> {
   // Drop "@" and any characters that have special meaning in the search filter.
   const term = query.trim().replace(/^@/, "").replace(/[^\p{L}\p{N} _'-]/gu, "").slice(0, 50);
   if (!term) return [];
 
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("profiles")
     .select(PERSON_COLUMNS)
     .or(`username.ilike.*${term}*,display_name.ilike.*${term}*`)
     .order("username")
     .limit(25);
+  if (error && orThrow) throw error;
 
   const lower = term.toLowerCase();
   const score = (p: PersonBasics) =>
@@ -163,16 +166,19 @@ export async function getActiveProfiles(
   const since = new Date(Date.now() - 7 * 86_400_000).toISOString();
   // Who you follow (to leave out) and who follows you (for "Follows you"), up
   // front and alongside the plates, instead of a getRelationships call at the end.
-  const noRows = Promise.resolve({ data: [] as { followee_id: string; follower_id: string }[] });
-  const [ranked, followed, followers] = await Promise.all([
+  // People you blocked are left out too.
+  const noRows = Promise.resolve({ data: [] as { followee_id: string; follower_id: string; blocked_id: string }[] });
+  const [ranked, followed, followers, blocked] = await Promise.all([
     // meals!inner drops plates on deleted meals (meals RLS).
     supabase.from("plate_rankings").select("user_id, meals!inner(id)").gte("created_at", since),
     viewerId ? supabase.from("follows").select("followee_id").eq("follower_id", viewerId) : noRows,
     viewerId ? supabase.from("follows").select("follower_id").eq("followee_id", viewerId) : noRows,
+    viewerId ? supabase.from("user_blocks").select("blocked_id").eq("blocker_id", viewerId) : noRows,
   ]);
   const followsMe = new Set<string>((followers.data ?? []).map((row) => row.follower_id));
 
   const skip = new Set<string>((followed.data ?? []).map((row) => row.followee_id));
+  for (const { blocked_id } of blocked.data ?? []) skip.add(blocked_id);
   if (viewerId) skip.add(viewerId);
 
   const plates = new Map<string, number>();

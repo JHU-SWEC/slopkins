@@ -2,13 +2,14 @@
 import { getCommentsPage, getPostDetail, getPostPage, type PostPage } from "@slopkins/core/feed/pages";
 import type { FeedComment, FeedPost } from "@slopkins/core/feed/queries";
 import * as writes from "@slopkins/core/feed/writes";
-import { PaginationError, type Page } from "@slopkins/core/pagination";
+import type { Page } from "@slopkins/core/pagination";
 import {
   useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient,
 } from "@tanstack/react-query";
 import { tell } from "./alerts";
 import { ApiError, messageOf } from "./api";
 import { tick } from "./haptics";
+import { usePages } from "./pages";
 import { useViewerId } from "./session";
 import { supabase } from "./supabase";
 
@@ -21,21 +22,10 @@ const commentsKey = (viewer: string | null, meal: number, parent?: number) => ["
 /** Your feed, or one person's posts, newest first, a page at a time. */
 export function usePosts(target: string | "feed", enabled = true) {
   const viewer = useViewerId();
-  return useInfiniteQuery({
-    queryKey: ["posts", viewer, target],
-    queryFn: ({ pageParam }) => getPostPage(supabase, viewer, target === "feed" ? null : target, pageParam),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
-    enabled: enabled && (target !== "feed" || viewer !== null),
+  return usePages(["posts", viewer, target],
+    (cursor) => getPostPage(supabase, viewer, target === "feed" ? null : target, cursor),
     // Pages already read are only fetched again by a pull or after five minutes.
-    staleTime: 5 * 60_000,
-  });
-}
-
-/** Loads the next page, or starts over if who you follow has changed since the first. */
-export function loadMore(list: ReturnType<typeof usePosts>) {
-  if (list.isFetching) return;
-  void (list.error instanceof PaginationError ? list.refetch() : list.fetchNextPage());
+    { enabled: enabled && (target !== "feed" || viewer !== null), staleTime: 5 * 60_000 });
 }
 
 export function usePost(id: string, focus?: string) {
@@ -63,13 +53,8 @@ export function useComments(post: FeedPost) {
 
 export function useReplies(meal: number, parent: number, enabled: boolean) {
   const viewer = useViewerId();
-  return useInfiniteQuery({
-    queryKey: commentsKey(viewer, meal, parent),
-    queryFn: ({ pageParam }): Promise<Comments> => getCommentsPage(supabase, String(meal), viewer!, pageParam, String(parent)),
-    initialPageParam: undefined as string | undefined,
-    getNextPageParam: (last) => last.nextCursor ?? undefined,
-    enabled,
-  });
+  return usePages(commentsKey(viewer, meal, parent),
+    (cursor): Promise<Comments> => getCommentsPage(supabase, String(meal), viewer!, cursor, String(parent)), { enabled });
 }
 
 /** Changes posts everywhere they're on screen. Return null to take one away. */

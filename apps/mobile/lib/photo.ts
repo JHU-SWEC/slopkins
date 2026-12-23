@@ -62,3 +62,11 @@ export async function uploadMealPhoto(photo: PickedPhoto, userId: string): Promi
 export const discardPhoto = (path: string) => void supabase.storage.from(MEAL_PHOTO_BUCKET).remove([path]).catch(() => {});
 
 export const photoUrl = (path: string) => mealPhotoSrc(SUPABASE_URL, path);
+
+/** Uploads a profile photo and returns its path, `<user id>/<timestamp>.jpg`. */
+export async function uploadAvatar(photo: PickedPhoto, userId: string): Promise<string> {
+  const path = `${userId}/${Date.now()}.jpg`;
+  const { error } = await supabase.storage.from("avatars").upload(path, await shrinkPhoto(photo, 512), { contentType: "image/jpeg" });
+  if (error) throw error;
+  return path;
+}

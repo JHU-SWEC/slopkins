@@ -1,8 +1,6 @@
+import { CONTACT_EMAIL } from "@slopkins/core/contact";
 import Link from "next/link";
 import { Logo } from "./(app)/logo";
-
-/** Where questions, privacy requests and complaints go. */
-export const CONTACT_EMAIL = "jhuswec@gmail.com";
 
 /** The shell of the privacy policy and the terms: logo, title, date, sections. */
 export function LegalPage({ title, updated, children }: { title: string; updated: string; children: React.ReactNode }) {
