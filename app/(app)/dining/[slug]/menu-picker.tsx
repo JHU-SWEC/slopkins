@@ -119,7 +119,7 @@ export function MenuPicker({
 }) {
   const router = useRouter();
   const [going, startGoing] = useTransition();
-  const { active: guideActive, setActive: setGuideActive, scanPulsePending, checkboxFlashPending } = useMealLogGuide();
+  const { active: guideActive, setActive: setGuideActive, scanPulsePendingRef, checkboxFlashPendingRef } = useMealLogGuide();
   const pulse = useEntryPulse();
   const dishGuideRef = useRef<HTMLDivElement>(null);
   const scanRevealRef = useRef<HTMLDivElement>(null);
@@ -471,15 +471,15 @@ export function MenuPicker({
 
   useEffect(() => {
     const menu = dishGuideRef.current;
-    if (!menu || !showDishGuide || !checkboxFlashPending.current ||
+    if (!menu || !showDishGuide || !checkboxFlashPendingRef.current ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     let frame: number | undefined;
     let visibility: IntersectionObserver | undefined;
     let rows: MutationObserver | undefined;
     const flash = () => {
-      if (!checkboxFlashPending.current) return;
-      checkboxFlashPending.current = false;
+      if (!checkboxFlashPendingRef.current) return;
+      checkboxFlashPendingRef.current = false;
       visibility?.disconnect();
       rows?.disconnect();
       const start = performance.now();
@@ -524,7 +524,7 @@ export function MenuPicker({
       if (frame !== undefined) cancelAnimationFrame(frame);
       menu.style.removeProperty("--meal-guide-checkbox-opacity");
     };
-  }, [checkboxFlashPending, showDishGuide]);
+  }, [checkboxFlashPendingRef, showDishGuide]);
   const sort = SORTS.find((s) => s.key === activeSort)!;
   const staples = useMemo(() => new Set(tab.staples), [tab.staples]);
   // The best-liked everyday main (7+), for the folded "Always here" line. Mains
@@ -743,7 +743,7 @@ export function MenuPicker({
           )}
           {guideActive && scannable && (
             <div ref={scanRevealRef} className="meal-guide-scan-expand">
-              <ScanGuideButton onScan={openScan} disabled={scanBusy} pulsePending={scanPulsePending} revealRef={scanRevealRef} />
+              <ScanGuideButton onScan={openScan} disabled={scanBusy} pulsePending={scanPulsePendingRef} revealRef={scanRevealRef} />
             </div>
           )}
         </div>

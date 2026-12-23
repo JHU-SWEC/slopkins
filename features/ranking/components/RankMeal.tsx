@@ -162,7 +162,6 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
     });
   }
 
-  const link = "py-2 text-[15px] text-foreground underline decoration-gray-300 underline-offset-4 transition hover:decoration-foreground";
   const extras = (
     <div className="mt-3">
       {/* Always there, one line that grows as you type; no autofocus, so the keyboard waits until you tap it. */}

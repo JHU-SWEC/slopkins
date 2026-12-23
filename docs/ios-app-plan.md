@@ -185,9 +185,7 @@ Rules that keep this safe:
 | `vercel.json` | `installCommand`: `npm ci --workspace=packages/core --include-workspace-root` | Skips Expo packages on web deploys |
 | `vercel.json` | `ignoreCommand` that skips commits touching only `apps/mobile` | No web deploy for app-only changes |
 | `.github/workflows/embed-dishes.yml`, `retrain-plate-scan.yml` | Same install flags as Vercel wherever they run `npm ci` | The menu sync runs many times a day and doesn't need Expo |
-| `.github/workflows/` | New: typecheck, lint and tests for both apps | No workflow checks pull requests today |
-
-`npm run lint` currently reports three errors in `app/(app)/meal-log-guide.tsx`. Fix those before CI requires lint to pass.
+| `.github/workflows/check.yml` | Add the app's lint and typecheck, and run the tests | It covers only the web app's lint and typecheck |
 
 ### Main libraries
 

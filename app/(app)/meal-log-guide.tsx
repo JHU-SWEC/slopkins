@@ -7,23 +7,23 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 const LogGuideContext = createContext<{
   active: boolean;
   setActive: (active: boolean) => void;
-  scanPulsePending: RefObject<boolean>;
-  checkboxFlashPending: RefObject<boolean>;
+  scanPulsePendingRef: RefObject<boolean>;
+  checkboxFlashPendingRef: RefObject<boolean>;
 } | null>(null);
 
 export function MealLogGuideProvider({ children }: { children: ReactNode }) {
   const [active, setGuideActive] = useState(false);
-  const scanPulsePending = useRef(false);
-  const checkboxFlashPending = useRef(false);
+  const scanPulsePendingRef = useRef(false);
+  const checkboxFlashPendingRef = useRef(false);
 
   function setActive(next: boolean) {
-    scanPulsePending.current = next;
-    checkboxFlashPending.current = next;
+    scanPulsePendingRef.current = next;
+    checkboxFlashPendingRef.current = next;
     setGuideActive(next);
   }
 
   return (
-    <LogGuideContext.Provider value={{ active, setActive, scanPulsePending, checkboxFlashPending }}>
+    <LogGuideContext.Provider value={{ active, setActive, scanPulsePendingRef, checkboxFlashPendingRef }}>
       {children}
     </LogGuideContext.Provider>
   );
@@ -82,7 +82,7 @@ export function CloseMealLogGuide({ stopPulse }: { stopPulse?: () => void }) {
 export function MealLogEntry() {
   const pathname = usePathname();
   const [openedOnHome] = useState(pathname === "/feed");
-  const { active, setActive, scanPulsePending, checkboxFlashPending } = useMealLogGuide();
+  const { active, setActive, scanPulsePendingRef, checkboxFlashPendingRef } = useMealLogGuide();
   const previousPathname = useRef(pathname);
   const { pulsing, stopPulse } = useEntryPulse();
 
@@ -92,11 +92,11 @@ export function MealLogEntry() {
   useLayoutEffect(() => {
     const previous = previousPathname.current;
     if (active && previous.startsWith("/dining/") && previous !== pathname) {
-      scanPulsePending.current = true;
-      checkboxFlashPending.current = true;
+      scanPulsePendingRef.current = true;
+      checkboxFlashPendingRef.current = true;
     }
     previousPathname.current = pathname;
-  }, [active, scanPulsePending, checkboxFlashPending, pathname]);
+  }, [active, scanPulsePendingRef, checkboxFlashPendingRef, pathname]);
 
   if (pathname === "/feed") {
     return (
