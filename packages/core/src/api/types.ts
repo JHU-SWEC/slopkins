@@ -4,6 +4,7 @@
 import type { FavoriteOnMenuItem } from "../activity/types";
 import type { HallSlug } from "../halls";
 import type { DishDetails, MenuTab } from "../menu-types";
+import type { RankedPlate, Sentiment } from "../ranking/types";
 
 /** Each code's HTTP status. The app switches on the code and shows the message. */
 export const API_ERRORS = {
@@ -61,3 +62,39 @@ export type ApiFavorites = {
   status: "complete" | "partial" | "unavailable";
   items: FavoriteOnMenuItem[];
 };
+
+/** POST /api/v1/meals */
+export type ApiSaveMeal = {
+  /** A UUID made once per draft. Send the same one when retrying. */
+  clientId: string;
+  hallSlug: HallSlug;
+  menuTypeSlug: string;
+  /** The menu's day, YYYY-MM-DD. */
+  serviceDate: string;
+  foodIds: number[];
+  /** The station each dish was picked from, by food id. */
+  dishSources?: Record<number, { tab: string; station: string } | null>;
+  /** Already uploaded to the meal-photos bucket. */
+  photoPath?: string | null;
+  caption?: string | null;
+  customTitle?: string | null;
+  /** Profile ids. */
+  tagged?: string[];
+  sentiment: Sentiment;
+  /** The plates (meal ids) the comparisons ended between; null at either end of the group. */
+  above: number | null;
+  below: number | null;
+};
+export type ApiSavedMeal = { mealId: number; list: RankedPlate[] };
+
+/** POST /api/v1/saved-dishes */
+export type ApiSaveDish = {
+  list: "want-to-try" | "favorites";
+  hallSlug: HallSlug;
+  menuTypeSlug: string;
+  /** The menu's day; anything outside the browsable weeks means today. */
+  date?: string;
+  foodId: number;
+};
+/** dishId is what to delete from dish_alerts or dish_favorites to undo it. */
+export type ApiSavedDish = { dishId: number };

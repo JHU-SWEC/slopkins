@@ -661,6 +661,7 @@ export type Database = {
       meals: {
         Row: {
           caption: string | null
+          client_id: string | null
           created_at: string
           custom_title: string | null
           deleted_at: string | null
@@ -676,6 +677,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           caption?: string | null
+          client_id?: string | null
           created_at?: string
           custom_title?: string | null
           deleted_at?: string | null
@@ -690,6 +692,7 @@ export type Database = {
         }
         Update: {
           caption?: string | null
+          client_id?: string | null
           created_at?: string
           custom_title?: string | null
           deleted_at?: string | null
@@ -1418,6 +1421,23 @@ export type Database = {
     }
     Functions: {
       block_user: { Args: { p_user: string }; Returns: undefined }
+      log_and_rank_meal: {
+        Args: {
+          p_above?: number
+          p_below?: number
+          p_caption?: string
+          p_client_id?: string
+          p_custom_title?: string
+          p_dining_hall_id: number
+          p_dish_ids: number[]
+          p_eaten_on?: string
+          p_meal: Database["public"]["Enums"]["meal_type"]
+          p_photo_path?: string
+          p_sentiment: Database["public"]["Enums"]["sentiment"]
+          p_tagged?: string[]
+        }
+        Returns: number
+      }
       record_friend_invite_email_sent: {
         Args: { p_reservation: string }
         Returns: boolean
@@ -1597,6 +1617,7 @@ export type Database = {
       log_meal: {
         Args: {
           p_caption?: string
+          p_client_id?: string
           p_custom_title?: string
           p_dining_hall_id: number
           p_dish_ids: number[]
