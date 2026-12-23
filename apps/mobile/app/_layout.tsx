@@ -8,6 +8,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo, useState } from "react";
 import { UpdateScreen } from "@/components/update-screen";
+import { NameAccount } from "@/lib/account-name";
 import { useForcedUpdate } from "@/lib/config";
 import { createQueryClient } from "@/lib/query";
 import { SessionProvider, useSession } from "@/lib/session";
@@ -69,7 +70,9 @@ function App() {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "Home" }} />
+        <Stack.Screen name="sign-in" options={{ animation: "fade" }} />
       </Stack>
+      <NameAccount />
     </NavigationTheme>
   );
 }

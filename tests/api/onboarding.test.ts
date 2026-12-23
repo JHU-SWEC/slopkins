@@ -32,3 +32,28 @@ test("an ordinary name is used as is", async () => {
     await deleteUser(user);
   }
 });
+
+test("an Apple relay address never becomes a username", async () => {
+  const user = await newUser();
+  try {
+    const email = "x7k2m9qwpz@privaterelay.appleid.com";
+    const result = await giveDefaultUsername(user.db, { id: user.id, email }, null);
+    assert.deepEqual(result, { named: true, justNamed: true });
+    const { data } = await user.db.from("profiles").select("username").eq("id", user.id).single();
+    assert.match(data!.username, /^diner\d*$/);
+  } finally {
+    await deleteUser(user);
+  }
+});
+
+test("the name Apple sent the app is used", async () => {
+  const user = await newUser();
+  try {
+    await giveDefaultUsername(user.db, { id: user.id, email: "a@privaterelay.appleid.com", user_metadata: { full_name: "Quentin Vale" } }, null);
+    const { data } = await user.db.from("profiles").select("username, display_name").eq("id", user.id).single();
+    assert.match(data!.username, /^quentinvale\d*$/);
+    assert.equal(data!.display_name, "Quentin Vale");
+  } finally {
+    await deleteUser(user);
+  }
+});

@@ -46,7 +46,7 @@ Built by JHU-SWEC (HopBuilds). Deadline: **Dec 11, 2026**. Full plan: [docs/proj
    | Variable | For |
    | --- | --- |
    | `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | Telling Apple when someone deletes their account. The key is the Sign in with Apple `.p8` file's text. |
-   | `APPLE_BUNDLE_ID`, `APPLE_SERVICES_ID` | What those logins were made for: the iPhone app and the website. |
+   | `APPLE_BUNDLE_ID`, `APPLE_SERVICES_ID` | What those logins were made for: the iPhone app's bundle id and the website's Services ID. With `APPLE_SERVICES_ID` set, the website shows its Apple button. |
 
 3. Run the dev server and open http://localhost:3000:
 

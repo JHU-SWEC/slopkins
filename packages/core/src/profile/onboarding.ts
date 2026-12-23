@@ -19,12 +19,16 @@ export function hasChosenUsername(profile: { username: string } | null) {
 type NewUser = {
   id: string;
   email?: string;
+  /** The app passes the name Apple sent here, because it isn't in the account. */
   user_metadata?: { full_name?: unknown; name?: unknown };
 };
 
+// "Hide My Email" gives random letters and numbers, not a name.
+const APPLE_RELAY = /@privaterelay\.appleid\.com$/i;
+
 /**
  * Signup creates a hidden profile with a placeholder "user_…" name. This gives
- * it a real one from the Google name ("Jane Doe" → @janedoe, then @janedoe2,
+ * it a real one from the Google or Apple name ("Jane Doe" → @janedoe, then @janedoe2,
  * …), which people can change later in Edit profile. Naming the account also
  * credits the referral and follows the starter accounts
  * (complete_profile_onboarding and its trigger).
@@ -40,7 +44,7 @@ export async function giveDefaultUsername(
   const googleName = user.user_metadata?.full_name ?? user.user_metadata?.name;
   const realName = typeof googleName === "string" ? googleName.trim().slice(0, DISPLAY_NAME_LIMIT) : "";
   const base = usableUsername(suggestUsername(realName)) ||
-    usableUsername(suggestUsername(null, user.email)) ||
+    usableUsername(suggestUsername(null, APPLE_RELAY.test(user.email ?? "") ? undefined : user.email)) ||
     "diner";
   const displayName = realName && !nameProblem(realName, "display name") ? realName : base;
 

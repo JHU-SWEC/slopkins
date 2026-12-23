@@ -40,6 +40,19 @@ Without a Mac you can still check your work with `npm run typecheck`, `npm run l
 
 First-time setup, once someone has an Apple developer account: `npx eas-cli init`, copy the project id into `EAS_PROJECT_ID`, then settle `NAME` and `BUNDLE_ID` in `app.config.ts`. The bundle id can't change after the first upload.
 
+## Sign-in setup
+
+Once per Supabase project, in its dashboard under Authentication:
+
+1. **URL Configuration → Redirect URLs:** add exactly `slopkins://auth/callback`. No wildcard: anything looser lets another app or page receive logins.
+2. **Providers → Apple:** turn it on. Client IDs: the app's bundle id (and the `.preview` and `.dev` ones on a test project), then the website's Services ID. Secret key: made from the Apple `.p8` key, for the website only.
+3. **Providers → Google** stays as it is. The app uses the same Google setup through the browser.
+4. **Sign In / Up → Allow manual linking:** turn it on, so people can add a second login in Settings.
+
+**Apple's secret key for the website expires within 6 months.** Put its renewal on the team calendar. The app's own sign-in doesn't use it.
+
+On the website's server, set the `APPLE_` variables from the root README. They show the website's Apple button and let the server tell Apple when an account is deleted.
+
 ## Rules
 
 - **Old versions stay on phones for months.** Database functions and `/api/v1` may only gain optional things (docs/ios-app-plan.md, "Living with old app versions"). To retire old versions, raise `minimumVersion` in `app/api/v1/config/route.ts`: they then show an "Update Slopkins" screen.

@@ -140,7 +140,7 @@ export function Score({ score, sentiment, size = 20 }: { score: number; sentimen
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: 48, paddingHorizontal: 20, paddingVertical: 12, borderRadius: 999, borderWidth: 1,
+    minHeight: 48, paddingHorizontal: 20, paddingVertical: 9, borderRadius: 999, borderWidth: 1,
     flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8,
   },
   buttonSmall: { minHeight: 40, paddingHorizontal: 16, paddingVertical: 8 },
