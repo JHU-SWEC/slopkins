@@ -1,0 +1,33 @@
+# Delete the photos of posts that were deleted over 30 days ago, as the privacy
+# policy promises, and any left behind by deleted accounts.
+name: Purge deleted photos
+
+on:
+  schedule:
+    - cron: "40 8 * * 1" # Mondays, 3:40 or 4:40 am in Baltimore.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: purge-photos
+  cancel-in-progress: false
+
+jobs:
+  purge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ONNXRUNTIME_NODE_INSTALL: skip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --workspace=packages/core --include-workspace-root
+      - run: npx tsx scripts/purge-photos.ts
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}

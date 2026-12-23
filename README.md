@@ -41,6 +41,13 @@ Built by JHU-SWEC (HopBuilds). Deadline: **Dec 11, 2026**. Full plan: [docs/proj
 
    `SUPABASE_SECRET_KEY` lets the server record dishes from Nutrislice when someone logs a meal (`lib/supabase/admin.ts`). Without it, logging a meal shows an error. Server-only secrets like this must never use the `NEXT_PUBLIC_` prefix. That prefix ships the value to the browser.
 
+   Only needed for some features, all server-only:
+
+   | Variable | For |
+   | --- | --- |
+   | `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | Telling Apple when someone deletes their account. The key is the Sign in with Apple `.p8` file's text. |
+   | `APPLE_BUNDLE_ID`, `APPLE_SERVICES_ID` | What those logins were made for: the iPhone app and the website. |
+
 3. Run the dev server and open http://localhost:3000:
 
    ```bash

@@ -12,6 +12,7 @@ Signed-out visitors aren't affected, since everything they see is public.
 - `supabase/migrations/20261208140000_blocks_and_reports.sql`: the `user_blocks` and `content_reports` tables, `block_user`, `unblock_user`, `report_content`, and the read policies.
 - The feed, comments, notifications and follow lists all read through security-invoker RPCs, so the **select policies** hide blocked and reported content everywhere at once. Each table's `anon` policy is unchanged; the `authenticated` one adds the block and report filters.
 - Triggers on `follows` and `meal_comments` stop following or commenting across a block, including through `add_comment`.
+- Deleting an account keeps the reports that person sent, with `reporter_id` cleared. Reports about their own posts and profile go with the content.
 - `report_content` allows 20 reports per person per day.
 
 ## Handling a report
@@ -29,9 +30,9 @@ Each new report is emailed to **jhuswec@gmail.com**. The email has a link and a 
 Open reports, newest first (SQL editor):
 
 ```sql
-select r.id, r.created_at, r.reason, r.details, r.meal_id, r.comment_id, r.profile_id, p.username as reporter
+select r.id, r.created_at, r.reason, r.details, r.meal_id, r.comment_id, r.profile_id, p.username as reporter -- empty if they deleted their account
 from content_reports r
-join profiles p on p.id = r.reporter_id
+left join profiles p on p.id = r.reporter_id
 where r.status = 'open'
 order by r.created_at desc;
 ```

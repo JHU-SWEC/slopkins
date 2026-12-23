@@ -1,5 +1,6 @@
 // Helpers for tests that need a local Supabase (npx supabase start) and, for
 // the routes, the website running against it. See tests/api/README.md.
+import { createHmac } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@slopkins/core/database.types";
 
@@ -52,4 +53,11 @@ export async function api(path: string, { user, ...init }: RequestInit & { user?
   });
   const body = response.status === 204 ? null : await response.json().catch(() => null);
   return { status: response.status, headers: response.headers, body };
+}
+
+/** A token like Supabase's, signed with the local project's well-known secret. */
+export function madeToken(claims: object, secret = "super-secret-jwt-token-with-at-least-32-characters-long") {
+  const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const body = `${part({ alg: "HS256", typ: "JWT" })}.${part(claims)}`;
+  return `${body}.${createHmac("sha256", secret).update(body).digest("base64url")}`;
 }

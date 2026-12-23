@@ -110,10 +110,15 @@ export default function PrivacyPolicy() {
           <li>Block someone, or report a post, comment or profile, from its ⋯ menu.</li>
           <li>Turn off &ldquo;Share scan data for model improvement&rdquo; in the settings menu. Doing so also deletes the scan data saved before.</li>
           <li>
-            To delete your account and everything in it, email us at{" "}
-            <ContactLink />{" "}
-            from the email address you sign in with. A deleted post disappears from Slopkins right away, but a copy
-            stays in our database until your account is deleted.
+            Delete your account and everything in it from{" "}
+            <Link href="/profile/delete" className="underline underline-offset-2">Edit profile → Delete account</Link>.
+            It happens right away and can&apos;t be undone. Feedback and reports you sent stay, without your name, and the
+            team&apos;s email inbox keeps copies of reports. If you can&apos;t sign in, email us at{" "}
+            <ContactLink />.
+          </li>
+          <li>
+            A post, comment or photo you delete disappears from Slopkins right away. We delete the photo file within
+            about 30 days. The rest of a deleted post stays in our database, hidden, until you delete your account.
           </li>
         </ul>
       </Section>

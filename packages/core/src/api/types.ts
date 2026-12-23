@@ -105,3 +105,9 @@ export type ApiReport = { target: ReportTarget; reason: ReportReason; details?: 
 
 /** POST /api/v1/raw-meat-reports, for a dish on today's menu. Answers { ok: true }. */
 export type ApiRawMeatReport = { hallSlug: HallSlug; menuTypeSlug: string; foodId: number };
+
+/** DELETE /api/v1/account, within 10 minutes of signing in. Answers { ok: true }. */
+export type ApiDeleteAccount = {
+  /** The authorization code from the Sign in with Apple that just happened. */
+  appleCode?: string;
+};

@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
 import { after, before, test } from "node:test";
 import { addDays, todayISO } from "@slopkins/core/dates";
-import { admin, api, deleteUser, newUser, site, uniqueName, type TestUser } from "./helpers";
+import { admin, api, deleteUser, madeToken, newUser, site, uniqueName, type TestUser } from "./helpers";
 import { seedMenus, testDish } from "./menus";
 
 const today = todayISO();
@@ -12,13 +11,6 @@ before(async () => {
   user = await newUser(uniqueName());
 });
 after(() => deleteUser(user));
-
-/** A token like Supabase's, signed with the local project's well-known secret. */
-function madeToken(claims: object, secret = "super-secret-jwt-token-with-at-least-32-characters-long") {
-  const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
-  const body = `${part({ alg: "HS256", typ: "JWT" })}.${part(claims)}`;
-  return `${body}.${createHmac("sha256", secret).update(body).digest("base64url")}`;
-}
 
 test("config and halls are public, cacheable, and set no cookies or CORS headers", async () => {
   for (const path of ["/config", "/halls"]) {

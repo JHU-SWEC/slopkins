@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
@@ -22,6 +23,12 @@ export default function EditProfilePage() {
       <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-gray-100" />}>
         <EditProfile />
       </Suspense>
+      <Link
+        href="/profile/delete"
+        className="mt-12 inline-block text-sm text-gray-500 transition hover:text-red-700 dark:hover:text-red-300"
+      >
+        Delete account
+      </Link>
     </>
   );
 }

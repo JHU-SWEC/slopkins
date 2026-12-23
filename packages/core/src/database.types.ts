@@ -184,7 +184,7 @@ export type Database = {
           meal_id: number | null
           profile_id: string | null
           reason: string
-          reporter_id: string
+          reporter_id: string | null
           status: string
         }
         ComputedFields: never
@@ -196,7 +196,7 @@ export type Database = {
           meal_id?: number | null
           profile_id?: string | null
           reason: string
-          reporter_id: string
+          reporter_id?: string | null
           status?: string
         }
         Update: {
@@ -207,7 +207,7 @@ export type Database = {
           meal_id?: number | null
           profile_id?: string | null
           reason?: string
-          reporter_id?: string
+          reporter_id?: string | null
           status?: string
         }
         Relationships: [
@@ -1437,6 +1437,13 @@ export type Database = {
           p_tagged?: string[]
         }
         Returns: number
+      }
+      photos_to_purge: {
+        Args: { p_limit?: number }
+        Returns: {
+          bucket_id: string
+          name: string
+        }[]
       }
       record_friend_invite_email_sent: {
         Args: { p_reservation: string }
