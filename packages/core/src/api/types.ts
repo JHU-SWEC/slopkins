@@ -5,6 +5,7 @@ import type { FavoriteOnMenuItem } from "../activity/types";
 import type { HallSlug } from "../halls";
 import type { DishDetails, MenuTab } from "../menu-types";
 import type { RankedPlate, Sentiment } from "../ranking/types";
+import type { ReportReason, ReportTarget } from "../safety/reasons";
 
 /** Each code's HTTP status. The app switches on the code and shows the message. */
 export const API_ERRORS = {
@@ -98,3 +99,9 @@ export type ApiSaveDish = {
 };
 /** dishId is what to delete from dish_alerts or dish_favorites to undo it. */
 export type ApiSavedDish = { dishId: number };
+
+/** POST /api/v1/reports. Answers { ok: true }. */
+export type ApiReport = { target: ReportTarget; reason: ReportReason; details?: string };
+
+/** POST /api/v1/raw-meat-reports, for a dish on today's menu. Answers { ok: true }. */
+export type ApiRawMeatReport = { hallSlug: HallSlug; menuTypeSlug: string; foodId: number };
