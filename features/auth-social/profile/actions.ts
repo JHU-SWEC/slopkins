@@ -11,6 +11,7 @@ import {
   isPlaceholderUsername,
 } from "./shared";
 import { nameProblem } from "./name-rules";
+import { blockedTextMessage, isBlockedText } from "@slopkins/core/safety/text-filter";
 
 export type EditProfileState = { error?: string };
 
@@ -52,6 +53,7 @@ export async function updateProfile(
     .update({ username, display_name: displayName, avatar_url: avatarPath || null })
     .eq("id", user.id);
 
+  if (isBlockedText(error)) return { error: blockedTextMessage("Your username or display name") };
   if (error) return { error: saveError(error.code, username, "your profile") };
 
   // The form only shows (and sends) the rest once the profile-page migration is applied.
@@ -61,6 +63,9 @@ export async function updateProfile(
     .from("profiles")
     .update({ grade: grade || null, major: major || null, bio: bio || null })
     .eq("id", user.id);
+  if (isBlockedText(details.error)) {
+    return { error: `Saved your name and photo. ${blockedTextMessage("Your major or bio")}` };
+  }
   if (details.error) return { error: "Saved your name and photo, but couldn't save the rest." };
 
   redirect("/profile");

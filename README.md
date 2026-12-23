@@ -91,4 +91,5 @@ proxy.ts                refreshes the Supabase session; gives new accounts a use
   - Migrations are pushed to the shared Supabase project only from `main`, after merge.
   - Never edit a migration that has already been applied. Write a new one.
   - Don't change the schema in the Supabase dashboard.
-- Before opening a PR, run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`.
+  - After the `text_filter` migration reaches a project, fill its word list once: `npx tsx --env-file=.env.local scripts/seed-blocked-terms.ts`. Until then the filter refuses nothing. Run it again when `obscenity` is updated.
+- Before opening a PR, run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`. If you touched the database or `/api/v1`, also run the tests in [tests/api](tests/api/README.md).

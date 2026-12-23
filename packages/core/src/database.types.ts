@@ -41,6 +41,25 @@ export type Database = {
           },
         ]
       }
+      blocked_terms: {
+        Row: {
+          created_at: string
+          names_only: boolean
+          term: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          names_only?: boolean
+          term: string
+        }
+        Update: {
+          created_at?: string
+          names_only?: boolean
+          term?: string
+        }
+        Relationships: []
+      }
       comment_likes: {
         Row: {
           comment_id: number

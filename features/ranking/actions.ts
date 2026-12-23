@@ -1,6 +1,7 @@
 "use server";
 
 // Writes for meals and rankings. Reads are in queries.ts.
+import { blockedTextMessage, isBlockedText } from "@slopkins/core/safety/text-filter";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
@@ -245,6 +246,7 @@ export async function logAndRankMealAction(input: {
     p_eaten_on: date,
     p_tagged: tagIds(input.tagged),
   });
+  if (isBlockedText(error)) return { error: blockedTextMessage("Your caption or title") };
   if (error || typeof mealId !== "number") {
     console.error("[ranking] log_meal failed", error);
     return { error: "Couldn't save your meal. Please try again." };

@@ -5,6 +5,7 @@
 // timestamp and the app hides the post, photo, or comment.
 import { refresh } from "next/cache";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
+import { blockedTextMessage, isBlockedText } from "@slopkins/core/safety/text-filter";
 import type { FeedComment, FeedPost } from "./queries";
 
 export type PostPatch = Partial<Pick<FeedPost, "caption" | "photoPath" | "tagged" | "likedByMe" | "likes" | "savedByMe" | "saves">>;
@@ -59,6 +60,7 @@ export async function editPostAction(
   const patch: PostPatch = {};
   if (notes !== undefined) {
     const { error } = await supabase.rpc("set_meal_caption", { p_meal_id: mealId, p_caption: notes });
+    if (isBlockedText(error)) return { error: blockedTextMessage("Your caption") };
     if (error) {
       console.error("[feed] set_meal_caption failed", error);
       return { error: "Couldn't save your notes. Please try again." };
@@ -163,6 +165,7 @@ export async function addComment(mealId: number, body: string, parentId?: number
     p_body: text,
     ...(parentId ? { p_parent_id: parentId } : {}),
   });
+  if (isBlockedText(error)) return { error: blockedTextMessage("Your comment") };
   if (error) {
     console.error("[feed] add_comment failed", error);
     // Raised by add_comment when the comment you're replying to was just deleted.

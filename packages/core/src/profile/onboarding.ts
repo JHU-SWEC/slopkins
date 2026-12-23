@@ -5,6 +5,7 @@ import {
   isPlaceholderUsername,
   suggestUsername,
 } from "./shared";
+import { isBlockedText } from "../safety/text-filter";
 import type { Database } from "../database.types";
 
 export function getOnboardingProfile(supabase: SupabaseClient<Database>, userId: string) {
@@ -43,6 +44,23 @@ export async function giveDefaultUsername(
     "diner";
   const displayName = realName && !nameProblem(realName, "display name") ? realName : base;
 
+  const result = await claimUsername(supabase, user.id, base, displayName, referralCode);
+  // The database refused a word that name-rules let through. Without a name the
+  // account would stay hidden for good, so use one that always passes.
+  if (result === "blocked") {
+    const plain = await claimUsername(supabase, user.id, "diner", "diner", referralCode);
+    return plain === "blocked" ? { named: false, justNamed: false } : plain;
+  }
+  return result;
+}
+
+async function claimUsername(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  base: string,
+  displayName: string,
+  referralCode: string | null,
+): Promise<{ named: boolean; justNamed: boolean } | "blocked"> {
   // Names already taken that start with the base, so the first try usually works.
   const escaped = base.replace(/_/g, "\\_");
   const { data: taken } = await supabase.from("profiles").select("username").like("username", `${escaped}%`);
@@ -55,10 +73,11 @@ export async function giveDefaultUsername(
       p_referral_code: referralCode,
     });
     if (error?.code === "23505") continue; // someone took it a moment ago
+    if (isBlockedText(error)) return "blocked";
     if (error) return { named: false, justNamed: false };
     if (completed) return { named: true, justNamed: true };
     // Already named, e.g. by another request at the same moment.
-    const { data: profile } = await getOnboardingProfile(supabase, user.id);
+    const { data: profile } = await getOnboardingProfile(supabase, userId);
     return { named: hasChosenUsername(profile), justNamed: false };
   }
   return { named: false, justNamed: false };

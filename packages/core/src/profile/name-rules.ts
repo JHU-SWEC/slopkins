@@ -40,7 +40,8 @@ const BLOCKED_ANYWHERE: string[] = (() => {
 })();
 
 // Names that could pass for staff or an official account.
-const RESERVED_EXACT = new Set([
+// Also in the database (scripts/seed-blocked-terms.ts), for whole names.
+export const RESERVED_EXACT: ReadonlySet<string> = new Set([
   "admin", "administrator", "mod", "moderator", "moderators", "slopkins", "support",
   "help", "official", "staff", "team", "security", "system", "root", "jhu",
   "hopkins", "johnshopkins", "jhuofficial", "null", "undefined", "anonymous",

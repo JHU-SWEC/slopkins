@@ -13,6 +13,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit && npm run typecheck --workspaces --if-present",
     "test": "node scripts/test.mjs",
+    "test:api": "tsx --env-file-if-exists=.env.local --test --test-concurrency=1 \"tests/api/**/*.test.ts\"",
     "postinstall": "node scripts/copy-ort.mjs"
   },
   "dependencies": {
