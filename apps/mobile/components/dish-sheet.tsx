@@ -24,9 +24,11 @@ type Props = {
 };
 
 /** Everything about one dish: its score, your lists, raw meat reports, nutrition and ingredients. */
-export function DishSheet({ dish, onClose, ...props }: Omit<Props, "dish"> & { dish: MenuDish | null; onClose: () => void }) {
+export function DishSheet({ dish, onClose, onClosed, ...props }: Omit<Props, "dish"> & {
+  dish: MenuDish | null; onClose: () => void; onClosed: () => void;
+}) {
   return (
-    <Sheet open={dish !== null} onClose={onClose} title={dish?.name ?? ""} subtitle={dish ? stationLabel(dish.station, props.tab.meal) : undefined}>
+    <Sheet open={dish !== null} onClose={onClose} onClosed={onClosed} title={dish?.name ?? ""} subtitle={dish ? stationLabel(dish.station, props.tab.meal) : undefined}>
       {dish && <Dish key={dish.id} dish={dish} onClose={onClose} {...props} />}
     </Sheet>
   );

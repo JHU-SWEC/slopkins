@@ -70,15 +70,21 @@ async function withPlaces(supabase: SupabaseClient, rows: DishRow[]): Promise<Ma
 /**
  * A user's ranked plates, best first (liked, then fine, then disliked), with
  * rank and what was on each plate. Deleted posts drop out (meals RLS hides them).
+ * `orThrow`: fail when the list can't be read, instead of looking empty.
  */
-export async function getRankedPlates(supabase: SupabaseClient, userId: string): Promise<RankedPlate[]> {
-  const { data } = await supabase
+export async function getRankedPlates(
+  supabase: SupabaseClient,
+  userId: string,
+  { orThrow = false }: { orThrow?: boolean } = {},
+): Promise<RankedPlate[]> {
+  const { data, error } = await supabase
     .from("plate_rankings")
     .select(
       "meal_id, sentiment, score, comment, meal:meals!inner(meal, eaten_on, created_at, photo_path, photo_deleted_at, plate_title_sources, hall:dining_halls(slug), meal_dishes(dish:dishes(name)))",
     )
     .eq("user_id", userId)
     .order("score", { ascending: false });
+  if (error && orThrow) throw error;
 
   type Row = { meal_id: number; sentiment: Sentiment; score: number | string; comment: string | null; meal: unknown };
   const rows = (data ?? []) as Row[];

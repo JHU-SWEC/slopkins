@@ -5,12 +5,15 @@ import { Icon } from "./icon";
 import { IconButton, Txt } from "./ui";
 
 /** An iOS sheet that slides up over the screen. Swipe down or tap × to close. */
-export function Sheet({ title, subtitle, open, onClose, children }: {
-  title: string; subtitle?: string; open: boolean; onClose: () => void; children: React.ReactNode;
+export function Sheet({ title, subtitle, open, onClose, onClosed, children }: {
+  title: string; subtitle?: string; open: boolean; onClose: () => void;
+  /** Once it's off the screen. iOS can't show another modal screen before then. */
+  onClosed?: () => void;
+  children: React.ReactNode;
 }) {
   const colors = useColors();
   return (
-    <Modal visible={open} onRequestClose={onClose} allowSwipeDismissal animationType="slide" presentationStyle="pageSheet">
+    <Modal visible={open} onRequestClose={onClose} onDismiss={onClosed} allowSwipeDismissal animationType="slide" presentationStyle="pageSheet">
       {/* A modal is its own window, so it needs its own safe area. */}
       <SafeAreaProvider>
         <SafeAreaView edges={["bottom", "left", "right"]} style={{ flex: 1, backgroundColor: colors.background }}>

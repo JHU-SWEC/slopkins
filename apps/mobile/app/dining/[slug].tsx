@@ -1,24 +1,26 @@
-import { formatDay, menuDays, pickMenuDate } from "@slopkins/core/dates";
+import { canLogOn, formatDay, menuDays, pickMenuDate } from "@slopkins/core/dates";
 import { friendsLine } from "@slopkins/core/dining/friends";
-import { buildSections, mealStatus, SORTS, type SortKey } from "@slopkins/core/dining/sections";
+import { buildSections, mealStatus, plateSentence, SORTS, type SortKey } from "@slopkins/core/dining/sections";
 import { getHall, stationLabel, type Hall } from "@slopkins/core/halls";
 import { servingNowIndex } from "@slopkins/core/hours";
 import type { MenuDish, MenuTab } from "@slopkins/core/menu-types";
 import { shownName } from "@slopkins/core/profile/shared";
 import type { DishScore } from "@slopkins/core/ranking/queries";
 import { bandOf } from "@slopkins/core/ranking/score";
-import { Stack, useLocalSearchParams } from "expo-router";
-import { useMemo, useState } from "react";
+import { router, Stack, useLocalSearchParams } from "expo-router";
+import { useMemo, useRef, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, SectionList, StyleSheet, TextInput, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { DayStrip } from "@/components/day-strip";
 import { DishSheet } from "@/components/dish-sheet";
 import { Icon } from "@/components/icon";
 import { RawMeatAlerts } from "@/components/raw-meat";
-import { Avatar, Divider, Empty, IconButton, LinkText, Loading, LoadError, Score, Txt } from "@/components/ui";
+import { Avatar, Button, Divider, Empty, IconButton, LinkText, Loading, LoadError, Score, Txt } from "@/components/ui";
 import { choose } from "@/lib/alerts";
 import { messageOf } from "@/lib/api";
 import { tick } from "@/lib/haptics";
 import { useDishList, useDishScores, useFriendsByHall, useMenus, useRawMeatAlerts } from "@/lib/menus";
+import { newPlate, plateKey, toPlateDish, usePlates } from "@/lib/plates";
 import { useViewerId } from "@/lib/session";
 import { FONTS, useColors } from "@/lib/theme";
 import { useToday } from "@/lib/today";
@@ -113,7 +115,23 @@ function Menu({ hall, tabs, date, today, scores, refreshControl, top }: {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<SortKey | null>(null);
   const [showAlways, setShowAlways] = useState(false);
-  const [open, setOpen] = useState<MenuDish | null>(null);
+  const [open, setOpen] = useState<{ dish: MenuDish; knownStation: boolean } | null>(null);
+
+  const { plates, change } = usePlates();
+  const canPick = plates !== undefined && canLogOn(date, today);
+  const key = plateKey(hall.slug, date, tabs, tab);
+  const picks = plates?.[key]?.dishes ?? [];
+  const isPicked = (dish: MenuDish) => picks.some((pick) => pick.id === dish.id);
+  function toggle(dish: MenuDish, knownStation: boolean) {
+    tick();
+    change(key, (current) => {
+      const plate = current ?? newPlate(hall.slug, date, tab);
+      const dishes = isPicked(dish) ? plate.dishes.filter((pick) => pick.id !== dish.id) : [...plate.dishes, toPlateDish(dish, tab, knownStation)];
+      return { ...plate, dishes };
+    });
+  }
+  const rateOnceClosed = useRef(false);
+  const rate = () => router.push({ pathname: "/rank", params: { plate: key } });
 
   const hasNutrition = viewer !== null && tab.dishes.some((dish) => dish.calories !== null);
   const sortKey = hasNutrition ? sort ?? "menu" : "menu";
@@ -225,7 +243,14 @@ function Menu({ hall, tabs, date, today, scores, refreshControl, top }: {
         }
         renderItem={({ item, section }) =>
           item.kind === "dish" ? (
-            <DishRow dish={item.dish} meta={metaFor(item.dish, section.station)} score={scores[item.dish.id]} onOpen={() => setOpen(item.dish)} />
+            <DishRow
+              dish={item.dish}
+              meta={metaFor(item.dish, section.station)}
+              score={scores[item.dish.id]}
+              picked={canPick ? isPicked(item.dish) : null}
+              onPick={() => toggle(item.dish, section.station)}
+              onOpen={() => setOpen({ dish: item.dish, knownStation: section.station })}
+            />
           ) : (
             <Pressable accessibilityRole="button" onPress={() => setShowAlways(true)} style={[styles.inset, { gap: 6, paddingVertical: 10 }]}>
               <Txt color="gray600">{item.names}</Txt>
@@ -244,26 +269,74 @@ function Menu({ hall, tabs, date, today, scores, refreshControl, top }: {
           </View>
         }
       />
-      <DishSheet dish={open} onClose={() => setOpen(null)} hallSlug={hall.slug} tab={tab} date={date} score={open ? scores[open.id] : undefined} />
+      {picks.length > 0 && (
+        <SafeAreaView edges={["bottom"]} style={{ backgroundColor: colors.background, borderTopColor: colors.gray200, borderTopWidth: StyleSheet.hairlineWidth }}>
+          <View style={styles.plate}>
+            <Txt weight="medium" style={{ flex: 1 }} numberOfLines={3} accessibilityLabel={`On your plate: ${plateSentence(picks.map((pick) => pick.name))}`}>
+              {plateSentence(picks.map((pick) => pick.name))}
+            </Txt>
+            <Button label="Rate" onPress={rate} accessibilityLabel="Rate this plate" />
+          </View>
+        </SafeAreaView>
+      )}
+      <DishSheet
+        dish={open?.dish ?? null}
+        onClose={() => setOpen(null)}
+        onClosed={() => {
+          if (!rateOnceClosed.current) return;
+          rateOnceClosed.current = false;
+          rate();
+        }}
+        hallSlug={hall.slug}
+        tab={tab}
+        date={date}
+        score={open ? scores[open.dish.id] : undefined}
+        actions={open && canPick && (picks.length === 0 ? (
+          <Button label="I had this · rank it" onPress={() => { toggle(open.dish, open.knownStation); rateOnceClosed.current = true; setOpen(null); }} />
+        ) : (
+          <Button
+            label={isPicked(open.dish) ? "Take off your plate" : "Add to your plate"}
+            variant={isPicked(open.dish) ? "secondary" : "primary"}
+            onPress={() => { toggle(open.dish, open.knownStation); setOpen(null); }}
+          />
+        ))}
+      />
     </>
   );
 }
 
-function DishRow({ dish, meta, score, onOpen }: { dish: MenuDish; meta: string; score: DishScore | undefined; onOpen: () => void }) {
+/** Tapping a row puts the dish on your plate, or opens it when there's nothing to log (`picked` is null). */
+function DishRow({ dish, meta, score, picked, onPick, onOpen }: {
+  dish: MenuDish; meta: string; score: DishScore | undefined; picked: boolean | null; onPick: () => void; onOpen: () => void;
+}) {
+  const colors = useColors();
+  const canPick = picked !== null;
   return (
     <View style={styles.inset}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={[dish.name, meta, score && `score ${score.score.toFixed(1)}`].filter(Boolean).join(", ")}
-        onPress={onOpen}
-        style={({ pressed }) => [styles.dish, pressed && { opacity: 0.6 }]}
-      >
-        <View style={{ flex: 1, gap: 2 }}>
-          <Txt>{dish.name}</Txt>
-          {!!meta && <Txt size="small" color="gray500">{meta}</Txt>}
-        </View>
-        {score && <Score score={score.score} sentiment={bandOf(score.score)} size={16} />}
-      </Pressable>
+      <View style={styles.row}>
+        <Pressable
+          accessibilityRole={canPick ? "checkbox" : "button"}
+          accessibilityState={canPick ? { checked: picked } : undefined}
+          accessibilityHint={canPick ? "Puts it on your plate" : "Shows more about it"}
+          accessibilityLabel={[dish.name, meta, score && `score ${score.score.toFixed(1)}`].filter(Boolean).join(", ")}
+          onPress={canPick ? onPick : onOpen}
+          style={({ pressed }) => [styles.dish, pressed && { opacity: 0.6 }]}
+        >
+          {canPick && (
+            <View style={[styles.mark, picked ? { backgroundColor: colors.accent, borderColor: colors.accent } : { borderColor: colors.gray400 }]}>
+              {picked && <Icon name="check" size={13} color={colors.onAccent} strokeWidth={3} />}
+            </View>
+          )}
+          <View style={{ flex: 1, gap: 2 }}>
+            <Txt color={picked ? "accent" : "foreground"}>{dish.name}</Txt>
+            {!!meta && <Txt size="small" color="gray500">{meta}</Txt>}
+          </View>
+          {score && <Score score={score.score} sentiment={bandOf(score.score)} size={16} />}
+        </Pressable>
+        {canPick && (
+          <IconButton label={`More about ${dish.name}`} onPress={onOpen}><Icon name="dots" size={18} color={colors.gray500} /></IconButton>
+        )}
+      </View>
       <Divider />
     </View>
   );
@@ -309,7 +382,10 @@ const styles = StyleSheet.create({
   search: { flexDirection: "row", alignItems: "center", marginHorizontal: 20, borderWidth: 1, borderRadius: 999, minHeight: 44 },
   input: { flex: 1, fontFamily: FONTS.regular, fontSize: 16, paddingHorizontal: 16, paddingVertical: 10 },
   header: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 6 },
-  dish: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, minHeight: 48 },
+  row: { flexDirection: "row", alignItems: "center", marginRight: -10 },
+  mark: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, alignItems: "center", justifyContent: "center" },
+  plate: { flexDirection: "row", alignItems: "center", gap: 16, paddingHorizontal: 20, paddingVertical: 12 },
+  dish: { flex: 1, paddingRight: 10, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, minHeight: 48 },
   tabs: { gap: 20, paddingHorizontal: 20 },
   tab: { minHeight: 40, justifyContent: "center", borderBottomWidth: 2 },
   friends: { flexDirection: "row", alignItems: "center", gap: 8, paddingBottom: 8 },

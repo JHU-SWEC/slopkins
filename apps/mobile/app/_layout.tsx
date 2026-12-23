@@ -71,6 +71,7 @@ function App() {
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false, title: "Home" }} />
         <Stack.Screen name="sign-in" options={{ animation: "fade" }} />
+        <Stack.Screen name="rank" options={{ presentation: "fullScreenModal", headerShown: false }} />
       </Stack>
       <NameAccount />
     </NavigationTheme>

@@ -239,3 +239,19 @@ export async function getLeaderboard(
   }
   return (data ?? []) as LeaderboardEntry[];
 }
+
+/**
+ * People to suggest while typing a name after @, or when tagging friends:
+ * people you follow first, then anyone else who matches. With nothing typed,
+ * just people you follow.
+ */
+export async function suggestPeople(supabase: SupabaseClient, viewerId: string, typed: string, limit = 6): Promise<PersonBasics[]> {
+  const q = typed.trim().replace(/^@/, "").slice(0, 20);
+  const people = q
+    ? (await searchProfiles(supabase, q, viewerId)).sort((a, b) => Number(b.iFollow) - Number(a.iFollow))
+    : await getFollowList(supabase, viewerId, "following", viewerId);
+  return people
+    .filter((person) => person.id !== viewerId)
+    .slice(0, limit)
+    .map(({ id, username, display_name, avatar_url }) => ({ id, username, display_name, avatar_url }));
+}

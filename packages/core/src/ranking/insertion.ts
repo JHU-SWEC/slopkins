@@ -48,6 +48,11 @@ export function applyAnswer(range: SearchRange, newWon: boolean | null): SearchR
   return newWon ? { low: range.low, high: middle } : { low: middle + 1, high: range.high };
 }
 
+/** The plates (meal ids) on either side of a position in a group, best first; null at either end. */
+export function getNeighbors(group: { meal_id: number }[], position: number): { above: number | null; below: number | null } {
+  return { above: group[position - 1]?.meal_id ?? null, below: group[position]?.meal_id ?? null };
+}
+
 /** The most questions a group of this size can take. */
 export function getMaxComparisons(group: Ranked[]): number {
   return Math.ceil(Math.log2(group.length + 1));
