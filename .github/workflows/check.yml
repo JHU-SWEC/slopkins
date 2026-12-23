@@ -1,0 +1,35 @@
+# Lint and typecheck every pull request, and main after each merge.
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Skips onnxruntime-node's 236 MB CUDA download; nothing here runs the model.
+      ONNXRUNTIME_NODE_INSTALL: skip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      # tsc needs the route types that Next generates.
+      - run: npx next typegen
+        if: ${{ !cancelled() }}
+      - run: npx tsc --noEmit
+        if: ${{ !cancelled() }}
