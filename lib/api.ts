@@ -1,0 +1,58 @@
+import "server-only";
+import { API_ERRORS, type ApiErrorBody, type ApiErrorCode } from "@slopkins/core/api/types";
+import { getTokenUser, type TokenUser } from "@/lib/supabase/token";
+
+// Shared by the /api/v1 routes. No CORS headers on purpose: only the app calls them.
+
+/** What a shared server function returns when it can't do its job. */
+export type Failure = { error: string; code: ApiErrorCode };
+
+export function fail(code: ApiErrorCode, error: string): Failure {
+  return { error, code };
+}
+
+const PRIVATE = { "Cache-Control": "private, no-store" };
+/** The same for everyone, so Vercel can answer repeat requests for 30 seconds. */
+const PUBLIC = { "Cache-Control": "public, max-age=0, s-maxage=30, stale-while-revalidate=30", Vary: "Authorization" };
+
+export function apiError({ code, error }: Failure) {
+  return Response.json({ error: { code, message: error } } satisfies ApiErrorBody, {
+    status: API_ERRORS[code],
+    headers: PRIVATE,
+  });
+}
+
+export function privateJson(body: unknown, status = 200) {
+  return Response.json(body, { status, headers: PRIVATE });
+}
+
+export function publicJson(body: unknown) {
+  return Response.json(body, { headers: PUBLIC });
+}
+
+/** Runs a route for a signed-in user: 401 without a valid token, 500 (with no details) if it throws. */
+export async function asUser(request: Request, handler: (user: TokenUser) => Promise<Response>) {
+  const user = await getTokenUser(request);
+  if (!user) return apiError(fail("unauthorized", "Log in to do that."));
+  return guarded(request, () => handler(user));
+}
+
+/** 500 with the usual shape instead of Next's error page. The log has no user id or post text. */
+export async function guarded(request: Request, handler: () => Promise<Response>) {
+  try {
+    return await handler();
+  } catch (error) {
+    console.error("[api]", request.method, new URL(request.url).pathname, error instanceof Error ? error.message : "unknown error");
+    return apiError(fail("failed", "Something went wrong. Please try again."));
+  }
+}
+
+/** The request's JSON object, or null if it isn't one. */
+export async function readJson(request: Request): Promise<Record<string, unknown> | null> {
+  try {
+    const body: unknown = await request.json();
+    return body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}

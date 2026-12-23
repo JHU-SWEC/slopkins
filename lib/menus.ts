@@ -170,6 +170,20 @@ export function listMenus(tabs: MenuTab<FullDish>[]): MenuTab[] {
   }));
 }
 
+/** The menu for signed-out visitors: names, stations and tags only; the macros never reach them. */
+export function withoutMacros(tabs: MenuTab[]): MenuTab[] {
+  return tabs.map((tab) => ({
+    ...tab,
+    dishes: tab.dishes.map((dish) => ({
+      ...dish,
+      calories: null,
+      nutrition: Object.fromEntries(Object.keys(dish.nutrition).map((key) => [key, null])) as MenuTab["dishes"][number]["nutrition"],
+      servingSize: null,
+      servingGrams: null,
+    })),
+  }));
+}
+
 /** One dish's label details for a day at a hall, or null if it isn't on that day's menu. */
 export async function getDishDetails(hall: Hall, date: string, foodId: number): Promise<DishDetails | null> {
   for (const tab of await getMenus(hall, date)) {

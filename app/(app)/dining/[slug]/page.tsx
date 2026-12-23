@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { getHall, halls, type Hall } from "@/lib/halls";
 import { addDays, canLogOn, formatDay, menuDays, pickMenuDate, todayISO } from "@/lib/dates";
 import { servingNowIndex } from "@/lib/hours";
-import { freshLeveringMenu, getMenus, listMenus, type MenuTab } from "@/lib/menus";
+import { freshLeveringMenu, getMenus, listMenus, withoutMacros } from "@/lib/menus";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { PendingMealsList } from "@/features/ranking/components/PendingMeals";
 import {
@@ -173,21 +173,6 @@ async function FriendsHere({ hall }: { hall: Hall }) {
   await connection();
   const byHall = await getFriendsByHall().catch(() => null);
   return <HallFriends friends={byHall?.get(hall.slug) ?? []} />;
-}
-
-// Signed-out visitors get names, stations and tags only; the macros never
-// reach their browser.
-function withoutMacros(tabs: MenuTab[]): MenuTab[] {
-  return tabs.map((tab) => ({
-    ...tab,
-    dishes: tab.dishes.map((dish) => ({
-      ...dish,
-      calories: null,
-      nutrition: Object.fromEntries(Object.keys(dish.nutrition).map((key) => [key, null])) as MenuTab["dishes"][number]["nutrition"],
-      servingSize: null,
-      servingGrams: null,
-    })),
-  }));
 }
 
 // Last week, this week and next week. Every day up to today can be logged;

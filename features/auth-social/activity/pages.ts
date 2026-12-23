@@ -74,6 +74,12 @@ async function readFavorites(supabase: SupabaseClient, viewer: string, asOf: str
   };
 }
 
+/** Just the favorites, for the app (/api/v1/activity/favorites). */
+export async function getFavoritesOnMenu(supabase: SupabaseClient, viewer: string) {
+  const { asOf } = await readState(supabase);
+  return { asOf, serviceDate: todayISO(new Date(asOf)), ...await readFavorites(supabase, viewer, asOf) };
+}
+
 export async function getActivityVisit(supabase: SupabaseClient, viewer: string, legacy = false) {
   const state = await readState(supabase);
   const [social, favorites] = await Promise.all([
