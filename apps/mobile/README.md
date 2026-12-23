@@ -53,6 +53,16 @@ Once per Supabase project, in its dashboard under Authentication:
 
 On the website's server, set the `APPLE_` variables from the root README. They show the website's Apple button and let the server tell Apple when an account is deleted.
 
+## Links into the app
+
+`/u/*`, `/post/*`, `/dining/*` and `/auth/invite/*` links open in the app when it's installed. Three places have to agree:
+
+- The website serves `/.well-known/apple-app-site-association` once `APPLE_TEAM_ID` and `APPLE_BUNDLE_ID` are set on its server. It must answer directly on the real domain: Apple doesn't follow redirects.
+- The build claims the domain in `EXPO_PUBLIC_SITE_URL` (`associatedDomains` in `app.config.ts`), so **a new domain needs a new App Store build**.
+- `packages/core/src/links.ts` decides which screen a link opens. `lib/incoming-link.ts` drops links from anywhere else and sends the ones without a screen to the browser.
+
+Apple's servers fetch the file when the app is installed or updated and can take a day to notice a change. Never add `/login` or `/auth/callback` to it: signing in to the website on an iPhone would jump into the app and fail.
+
 ## Push setup
 
 A follow, comment, tag, like or save adds a row to `notification_outbox` (migration `push_notifications`). The database calls the website, which sends it through Expo (`features/push`). Nothing is sent until all of this is done, once per Supabase project:

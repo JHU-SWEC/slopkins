@@ -20,6 +20,11 @@ const suffix: Record<Variant, { name: string; id: string }> = {
 // The EAS project, made by `npx eas-cli init`. Needed for push and over-the-air updates.
 const projectId = process.env.EAS_PROJECT_ID;
 
+// The website's links open in the app (app/+native-intent.ts). The site has to
+// name this app back: app/.well-known/apple-app-site-association.
+const site = process.env.EXPO_PUBLIC_SITE_URL ?? "";
+const associatedDomains = site.startsWith("https://") ? [`applinks:${new URL(site).host}`] : [];
+
 const config: ExpoConfig = {
   name: NAME + suffix[variant].name,
   slug: "slopkins",
@@ -34,6 +39,7 @@ const config: ExpoConfig = {
     bundleIdentifier: BUNDLE_ID + suffix[variant].id,
     supportsTablet: false,
     usesAppleSignIn: true,
+    associatedDomains,
     config: { usesNonExemptEncryption: false },
   },
   // A new native build gets its own update channel, so an over-the-air update

@@ -8,7 +8,8 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     // Skip static files, images, the plate scanner's ONNX Runtime files and
-    // the API routes, which read a token from a header and never a cookie.
-    "/((?!_next/static|_next/image|ort/|api/v1/|api/internal/|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    // the API routes, which read a token from a header and never a cookie, and
+    // the file Apple reads to open links in the app.
+    "/((?!_next/static|_next/image|ort/|api/v1/|api/internal/|\\.well-known/|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };
