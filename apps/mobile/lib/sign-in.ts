@@ -6,6 +6,7 @@ import * as Apple from "expo-apple-authentication";
 import * as Crypto from "expo-crypto";
 import * as WebBrowser from "expo-web-browser";
 import { codeFromCallback, usesSha256 } from "./oauth-url";
+import { unregisterPhone } from "./push";
 import { forgetEverything } from "./saved";
 import { supabase } from "./supabase";
 
@@ -123,6 +124,8 @@ export async function linkLogin(provider: Provider): Promise<boolean> {
 
 /** Signs out of this phone only. Other devices and the website stay signed in. */
 export async function signOut() {
+  // First, while this account can still speak for the phone.
+  await unregisterPhone().catch(() => {});
   // Works offline too: the saved session goes even if Supabase can't be told.
   await supabase.auth.signOut({ scope: "local" });
   await forgetEverything();

@@ -53,6 +53,23 @@ Once per Supabase project, in its dashboard under Authentication:
 
 On the website's server, set the `APPLE_` variables from the root README. They show the website's Apple button and let the server tell Apple when an account is deleted.
 
+## Push setup
+
+A follow, comment, tag, like or save adds a row to `notification_outbox` (migration `push_notifications`). The database calls the website, which sends it through Expo (`features/push`). Nothing is sent until all of this is done, once per Supabase project:
+
+1. `npx eas-cli credentials` → iOS → Push Notifications: let EAS make the Apple push key. Builds need `EAS_PROJECT_ID`.
+2. Make a long random secret (`openssl rand -hex 32`) and set it as `PUSH_WEBHOOK_SECRET` on the website's server.
+3. In the Supabase SQL editor, with the same secret:
+
+   ```sql
+   select vault.create_secret('https://<the website>/api/internal/push', 'push_webhook_url');
+   select vault.create_secret('<the secret>', 'push_webhook_secret');
+   ```
+
+To change either one later: `select vault.update_secret((select id from vault.secrets where name = 'push_webhook_url'), '<new value>');`. To stop all pushes at once, delete both.
+
+If pushes don't arrive, look at `net._http_response` (what the website answered) and `cron.job_run_details` (the job that retries every five minutes).
+
 ## Rules
 
 - **Old versions stay on phones for months.** Database functions and `/api/v1` may only gain optional things (docs/ios-app-plan.md, "Living with old app versions"). To retire old versions, raise `minimumVersion` in `app/api/v1/config/route.ts`: they then show an "Update Slopkins" screen.

@@ -41,7 +41,7 @@ supabase gen types typescript --local > packages/core/src/database.types.ts
 
 ## Architecture
 
-**Layout.** `app/` holds routes only; logic lives in `features/<area>/` (`ranking`, `feed`, `auth-social`, `tour`, `dining`) with a consistent split: `queries.ts` (server reads), `actions.ts` (`"use server"` writes, return `{ error? }`), plus components. Shared code is in `lib/`.
+**Layout.** `app/` holds routes only; logic lives in `features/<area>/` (`ranking`, `feed`, `auth-social`, `tour`, `dining`, `push`) with a consistent split: `queries.ts` (server reads), `actions.ts` (`"use server"` writes, return `{ error? }`), plus components. Shared code is in `lib/`.
 
 **`packages/core`** is plain TypeScript the website shares with the iPhone app: halls, hours, dates, ranking rules, name rules, Supabase queries and the generated database types. The old paths (`lib/halls.ts`, `features/ranking/queries.ts`, …) are one-line re-exports, so edit the file in `packages/core/src`. It never imports React, Next or Expo and never reads `process.env` (ESLint checks this); import each file by its own path (`@slopkins/core/dates`), never through an index file.
 
@@ -59,6 +59,8 @@ In the website, `app/(app)/` is the shell with bottom nav/sidebar; it does **no*
 - The login is a Supabase token in `Authorization: Bearer` (`lib/supabase/token.ts`), never a cookie, and there are no CORS headers. `proxy.ts` skips these routes.
 - Logic is shared: a plain function takes `{ supabase, userId }`, and both the Server Action and the route call it. `lib/api.ts` has the error shape and cache headers; `packages/core/src/api/types.ts` has the request and response types and error codes.
 - **Phones keep old versions for months.** Only add optional fields to responses, RPC parameters with defaults, and never rename or remove something a released app uses (docs/ios-app-plan.md, "Living with old app versions").
+
+**Pushes.** Triggers fill `notification_outbox`; the row's insert calls `/api/internal/push` (secret in the Vault and `PUSH_WEBHOOK_SECRET`), and `features/push/deliver.ts` claims it with `claim_notification` and sends it through Expo. A new notification kind needs a trigger, `wants_push`, `claim_notification` and `features/push/message.ts`. `packages/core/src/links.ts` decides which paths the app opens.
 
 **Data writes go through Postgres RPCs** where they span tables or need permission logic (`log_and_rank_meal`, `rank_plate`, `get_feed`, `get_posts`, `profile_rank`, `soft_delete_meal`, `set_meal_caption`, …), defined in `supabase/migrations/`. Meals and comments are soft-deleted.
 

@@ -2,13 +2,14 @@ import { CONTACT_EMAIL } from "@slopkins/core/contact";
 import { router, Stack } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
-import { ActivityIndicator, Linking, ScrollView } from "react-native";
+import { ActivityIndicator, Linking, ScrollView, Switch } from "react-native";
 import { SettingGroup, SettingRow } from "@/components/setting-row";
 import { LinkText, Txt } from "@/components/ui";
 import { tell } from "@/lib/alerts";
 import { APP_NAME, APP_VERSION } from "@/lib/config";
 import { SITE_URL } from "@/lib/env";
 import { useLogins, useReloadLogins } from "@/lib/logins";
+import { useAskForPush, useChangePushSettings, usePushPermission, usePushSettings, type PushSettings } from "@/lib/push";
 import { useViewerId } from "@/lib/session";
 import { linkLogin, PROVIDER_NAMES, SignInError, signOut, type Provider } from "@/lib/sign-in";
 import { useColors, useTheme } from "@/lib/theme";
@@ -48,6 +49,7 @@ export default function Settings() {
             <SettingRow key={value} label={label} selected={choice === value} onPress={() => setChoice(value)} />
           ))}
         </SettingGroup>
+        {viewer && <Push />}
         {viewer && <Logins />}
         {viewer && (
           <SettingGroup title="Privacy">
@@ -70,6 +72,37 @@ export default function Settings() {
         </SettingGroup>
       </ScrollView>
     </>
+  );
+}
+
+const PUSHES: [keyof PushSettings, string][] = [
+  ["comments", "Comments, replies and mentions"], ["tags", "Tags"], ["follows", "New followers"], ["likes", "Likes and bookmarks"],
+];
+
+function Push() {
+  const colors = useColors();
+  const { data: permission } = usePushPermission();
+  const ask = useAskForPush();
+  const settings = usePushSettings();
+  const change = useChangePushSettings();
+  if (!permission) return null;
+  if (permission !== "on") {
+    return (
+      <SettingGroup title="Notifications" note={permission === "off" ? "Notifications for Slopkins are off in your iPhone's settings." : undefined}>
+        <SettingRow label="Turn on notifications" onPress={() => (permission === "ask" ? ask.mutate() : void Linking.openSettings())} />
+      </SettingGroup>
+    );
+  }
+  return (
+    <SettingGroup title="Notifications" note="On every phone where you're logged in.">
+      {settings.isError
+        ? <SettingRow label="Couldn't load these. Try again" onPress={() => void settings.refetch()} />
+        : PUSHES.map(([key, label]) => (
+            <SettingRow key={key} label={label} right={
+              <Switch accessibilityLabel={label} disabled={!settings.data} value={settings.data?.[key] ?? false}
+                onValueChange={(on) => change.mutate({ [key]: on })} trackColor={{ true: colors.accent }} />} />
+          ))}
+    </SettingGroup>
   );
 }
 

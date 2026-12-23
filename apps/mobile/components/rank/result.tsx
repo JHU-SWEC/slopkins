@@ -8,6 +8,7 @@ import type { Plate } from "@/lib/plates";
 import { useReduceMotion } from "@/lib/reduce-motion";
 import { Confetti } from "../confetti";
 import { Button, Txt } from "../ui";
+import { AskForPush } from "./ask-for-push";
 
 /** Big moments only: the first plate, and the top three of the ones you liked. */
 function milestone(ranking: RankedPlate, total: number) {
@@ -44,6 +45,7 @@ export function Result({ plate, mealId, list }: { plate: Plate; mealId: number; 
           )}
           <Txt size="heading" color="gray500" style={styles.name}>{plate.title.trim() || plateName(plate.dishes.map((dish) => dish.name))}</Txt>
         </View>
+        <AskForPush />
         <Button label="Done" onPress={() => router.dismissTo("/feed")} />
         <Button label="See your list" variant="ghost" onPress={() => router.dismissTo("/profile")} />
       </ScrollView>

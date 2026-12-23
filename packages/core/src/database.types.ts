@@ -835,6 +835,75 @@ export type Database = {
           },
         ]
       }
+      notification_outbox: {
+        Row: {
+          actor_id: string
+          claimed_at: string | null
+          comment_id: number | null
+          created_at: string
+          id: number
+          kind: string
+          meal_id: number | null
+          sent_at: string | null
+          tickets: Json | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id: string
+          claimed_at?: string | null
+          comment_id?: number | null
+          created_at?: string
+          id?: never
+          kind: string
+          meal_id?: number | null
+          sent_at?: string | null
+          tickets?: Json | null
+          user_id: string
+        }
+        Update: {
+          actor_id?: string
+          claimed_at?: string | null
+          comment_id?: number | null
+          created_at?: string
+          id?: never
+          kind?: string
+          meal_id?: number | null
+          sent_at?: string | null
+          tickets?: Json | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_outbox_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notification_outbox_comment_id_fkey"
+            columns: ["comment_id"]
+            isOneToOne: false
+            referencedRelation: "meal_comments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notification_outbox_meal_id_fkey"
+            columns: ["meal_id"]
+            isOneToOne: false
+            referencedRelation: "meals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notification_outbox_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       nutrislice_menus: {
         Row: {
           dining_hall_id: number
@@ -1162,6 +1231,66 @@ export type Database = {
         }
         Relationships: []
       }
+      push_settings: {
+        Row: {
+          comments: boolean
+          follows: boolean
+          likes: boolean
+          tags: boolean
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          comments?: boolean
+          follows?: boolean
+          likes?: boolean
+          tags?: boolean
+          user_id: string
+        }
+        Update: {
+          comments?: boolean
+          follows?: boolean
+          likes?: boolean
+          tags?: boolean
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_settings_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      push_tokens: {
+        Row: {
+          last_seen_at: string
+          token: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          last_seen_at?: string
+          token: string
+          user_id: string
+        }
+        Update: {
+          last_seen_at?: string
+          token?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_tokens_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       raw_meat_reports: {
         Row: {
           created_at: string
@@ -1421,6 +1550,7 @@ export type Database = {
     }
     Functions: {
       block_user: { Args: { p_user: string }; Returns: undefined }
+      claim_notification: { Args: { p_id: number }; Returns: Json }
       log_and_rank_meal: {
         Args: {
           p_above?: number
@@ -1449,6 +1579,7 @@ export type Database = {
         Args: { p_reservation: string }
         Returns: boolean
       }
+      register_push_token: { Args: { p_token: string }; Returns: undefined }
       report_content: {
         Args: {
           p_comment_id?: number
@@ -1741,6 +1872,7 @@ export type Database = {
       }
       soft_delete_meal: { Args: { p_meal_id: number }; Returns: undefined }
       unblock_user: { Args: { p_user: string }; Returns: undefined }
+      unregister_push_token: { Args: { p_token: string }; Returns: undefined }
       write_menu_embeddings: {
         Args: { p_lookups: Json; p_vectors: Json }
         Returns: number

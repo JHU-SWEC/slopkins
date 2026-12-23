@@ -7,6 +7,7 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationTheme } from
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo, useState } from "react";
+import { PushListener } from "@/components/push-listener";
 import { UpdateScreen } from "@/components/update-screen";
 import { NameAccount } from "@/lib/account-name";
 import { useForcedUpdate } from "@/lib/config";
@@ -74,6 +75,7 @@ function App() {
         <Stack.Screen name="rank" options={{ presentation: "fullScreenModal", headerShown: false }} />
       </Stack>
       <NameAccount />
+      <PushListener />
     </NavigationTheme>
   );
 }

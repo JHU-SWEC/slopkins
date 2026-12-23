@@ -46,6 +46,7 @@ const config: ExpoConfig = {
     "expo-apple-authentication",
     ["expo-secure-store", { faceIDPermission: false }],
     "expo-web-browser",
+    ["expo-notifications", { mode: variant === "development" ? "development" : "production" }],
     ["expo-splash-screen", {
       image: "./assets/logo.png",
       imageWidth: 180,

@@ -47,6 +47,8 @@ Built by JHU-SWEC (HopBuilds). Deadline: **Dec 11, 2026**. Full plan: [docs/proj
    | --- | --- |
    | `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` | Telling Apple when someone deletes their account. The key is the Sign in with Apple `.p8` file's text. |
    | `APPLE_BUNDLE_ID`, `APPLE_SERVICES_ID` | What those logins were made for: the iPhone app's bundle id and the website's Services ID. With `APPLE_SERVICES_ID` set, the website shows its Apple button. |
+   | `PUSH_WEBHOOK_SECRET` | Sending the iPhone app's notifications: the database signs its calls to `/api/internal/push` with it ([setup](apps/mobile/README.md#push-setup)). |
+   | `EXPO_ACCESS_TOKEN` | Optional. Set it if the Expo project requires a token to send pushes. |
 
 3. Run the dev server and open http://localhost:3000:
 
@@ -69,6 +71,7 @@ features/
   ranking/              log + rank flow: binary insertion, band scores, queries, actions
   feed/                 feed posts, likes, comments, saves, edit/delete
   auth-social/          sign-in, profiles, follows, search, notifications
+  push/                 sends the iPhone app's notifications
   tour/                 optional guided tour
   dining/               feature notes
 lib/
