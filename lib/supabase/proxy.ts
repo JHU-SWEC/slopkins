@@ -82,8 +82,8 @@ export async function updateSession(request: NextRequest) {
 }
 
 // Pages that don't need the username: sign-in, the Google return trip (its
-// session cookie isn't set yet), and the privacy policy.
-const OPEN_WITHOUT_USERNAME = /^\/(?:$|login(?:\/|$)|auth\/|privacy(?:\/|$))/;
+// session cookie isn't set yet), the privacy policy and the terms.
+const OPEN_WITHOUT_USERNAME = /^\/(?:$|login(?:\/|$)|auth\/|privacy(?:\/|$)|terms(?:\/|$))/;
 
 function needsUsernameCheck(request: NextRequest, userId: string) {
   if (OPEN_WITHOUT_USERNAME.test(request.nextUrl.pathname)) return false;
