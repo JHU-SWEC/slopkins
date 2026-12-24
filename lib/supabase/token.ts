@@ -18,7 +18,7 @@ export function createPublicClient(): SupabaseClient<Database> {
 }
 
 /** The token in "Authorization: Bearer …", or null. */
-export function bearerToken(request: Request) {
+function bearerToken(request: Request) {
   return /^Bearer ([\w-]+\.[\w-]+\.[\w-]+)$/i.exec(request.headers.get("authorization") ?? "")?.[1] ?? null;
 }
 

@@ -80,13 +80,13 @@ export async function getRankedPlates(
   const { data, error } = await supabase
     .from("plate_rankings")
     .select(
-      "meal_id, sentiment, score, comment, meal:meals!inner(meal, eaten_on, created_at, photo_path, photo_deleted_at, plate_title_sources, hall:dining_halls(slug), meal_dishes(dish:dishes(name)))",
+      "meal_id, sentiment, score, meal:meals!inner(meal, eaten_on, created_at, photo_path, photo_deleted_at, plate_title_sources, hall:dining_halls(slug), meal_dishes(dish:dishes(name)))",
     )
     .eq("user_id", userId)
     .order("score", { ascending: false });
   if (error && orThrow) throw error;
 
-  type Row = { meal_id: number; sentiment: Sentiment; score: number | string; comment: string | null; meal: unknown };
+  type Row = { meal_id: number; sentiment: Sentiment; score: number | string; meal: unknown };
   const rows = (data ?? []) as Row[];
 
   // Scores are in non-overlapping bands, so score order is list order; sort by
@@ -110,7 +110,6 @@ export async function getRankedPlates(
         meal_id: row.meal_id,
         sentiment: row.sentiment,
         score: Number(row.score),
-        comment: row.comment,
         rank: index + 1,
         hall_slug: hallSlug(one<{ slug: string }>(meal.hall)?.slug),
         meal: meal.meal,

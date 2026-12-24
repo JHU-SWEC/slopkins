@@ -77,7 +77,7 @@ const NO_NUTRITION: Nutrition = {
  * food ids (dishes.nutrislice_food_id), which are positive, so cafe products
  * get a stable negative number from a hash of their Square id.
  */
-export function squareFoodId(productId: string): number {
+function squareFoodId(productId: string): number {
   const hex = createHash("sha256").update(`square:${productId}`).digest("hex").slice(0, 12); // 48 bits
   return -(parseInt(hex, 16) + 1);
 }

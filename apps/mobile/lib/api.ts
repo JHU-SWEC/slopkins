@@ -15,7 +15,7 @@ export class ApiError extends Error {
 }
 
 const TIMEOUT_MS = 20_000;
-export const OFFLINE_MESSAGE = "Can't reach Slopkins. Check your connection and try again.";
+const OFFLINE_MESSAGE = "Can't reach Slopkins. Check your connection and try again.";
 
 type Options = { method?: "GET" | "POST" | "DELETE"; body?: object };
 

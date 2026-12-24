@@ -23,8 +23,7 @@ export type StationCandidate = {
   isMain: true;
 };
 
-export type Candidate = DishCandidate | StationCandidate;
-export type Member = (DishCandidate | (StationCandidate & { itemVectors?: Float32Array[] })) & { vector: Float32Array };
+type Member = (DishCandidate | (StationCandidate & { itemVectors?: Float32Array[] })) & { vector: Float32Array };
 /** Lookalike candidates; a station is always a group of one. */
 export type Group = Member[];
 
@@ -110,7 +109,7 @@ export function stationItems(dishes: Pick<MenuDish, "id" | "name" | "station">[]
 }
 
 export type BuildOptions = { groupCos: number };
-export const DEFAULT_GROUP_COS = 0.9;
+const DEFAULT_GROUP_COS = 0.9;
 
 /**
  * Candidates with vectors, grouped. Dishes without a stored embedding (added

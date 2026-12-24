@@ -9,7 +9,7 @@ import { clearDraft, draftAsMeal, parseDraft, readDraftRaw, type MealDraft } fro
 import { mealTitle } from "../format";
 import type { MealWithDishes, RankedPlate } from "../types";
 import { Confetti } from "./Confetti";
-import { useMealPhoto, type MealPhoto } from "./meal-photo-picker";
+import { useMealPhoto, type MealPhoto } from "./use-meal-photo";
 import { MyPlateName, RankPlate, type RankResult } from "./RankPlate";
 import { RARITIES, rarityOf } from "../rarity";
 import { formatScore } from "../score";

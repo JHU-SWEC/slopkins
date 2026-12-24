@@ -3,7 +3,6 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { ACTIVITY_SEEN_COOKIE } from "./activity/shared";
 import { DELETE_ACCOUNT_COOKIE, DELETE_ACCOUNT_PATH } from "./delete-account/shared";
 import { REFERRAL_COOKIE } from "./invites/shared";
 import { oauthUrl } from "./oauth";
@@ -30,7 +29,6 @@ export async function logOut() {
   // Only this browser: other devices, and the iPhone app, stay signed in.
   await supabase.auth.signOut({ scope: "local" });
   const cookieStore = await cookies();
-  cookieStore.delete(ACTIVITY_SEEN_COOKIE);
   cookieStore.delete(REFERRAL_COOKIE);
   cookieStore.delete({ name: DELETE_ACCOUNT_COOKIE, path: DELETE_ACCOUNT_PATH });
   redirect("/");

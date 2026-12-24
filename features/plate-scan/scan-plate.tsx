@@ -20,6 +20,7 @@ import { PROMPT_VERSION } from "./prompts";
 import type { Meal } from "./names";
 import { DEFAULT_PRIOR_MAIN, type Chip } from "./score";
 import stationsFile from "./stations.json";
+import { CheckIcon, ChevronDownIcon, CloseIcon } from "@/lib/icons";
 
 const STATIONS = stationsFile.model === MODEL && stationsFile.promptVersion === PROMPT_VERSION &&
   stationsFile.textDtype === TEXT_DTYPE && stationsFile.vectorCodec === TEXT_VECTOR_CODEC
@@ -457,16 +458,7 @@ export default function ScanPlate({
                     <span aria-hidden="true" className="hidden shrink-0 text-sm font-medium md:inline">
                       {openStation === chip.station ? "Hide items" : "Show items"}
                     </span>
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 16 16"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.75"
-                      className={`size-4 shrink-0 motion-safe:transition-transform ${openStation === chip.station ? "rotate-180" : ""}`}
-                    >
-                      <path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
+                    <ChevronDownIcon className={`size-4 shrink-0 motion-safe:transition-transform ${openStation === chip.station ? "rotate-180" : ""}`} strokeWidth={1.75} />
                   </button>
                   {openStation && openStation === chip.station && (
                     <section ref={stationPanel} id={stationPanelId} aria-labelledby={`${stationPanelId}-heading`} className="mt-3 rounded-xl border border-brand/25 bg-brand/5 p-3">
@@ -590,9 +582,7 @@ function Panel({
         aria-label={closeLabel}
         className="absolute -right-2 -top-2 grid size-10 place-items-center rounded-full text-gray-500 hover:bg-gray-100 hover:text-foreground"
       >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
-          <path d="M6 6l12 12M18 6 6 18" />
-        </svg>
+        <CloseIcon />
       </button>
       {children}
     </div>
@@ -625,9 +615,7 @@ function OptionsRow({ chip, isPicked, onToggle }: { chip: Chip; isPicked: (ids: 
           </span>
           <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-slopkins-blue">
             {options.length} {chip.family ? `${chip.family} ` : ""}options
-            <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" className="size-4 group-open:rotate-180">
-              <path d="m4 6 4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+            <ChevronDownIcon className="size-4 group-open:rotate-180" strokeWidth={1.75} />
           </span>
           <PickMark on={picked.length > 0} />
         </summary>
@@ -660,9 +648,7 @@ function PickMark({ on }: { on: boolean }) {
       className={`grid size-5 shrink-0 place-items-center rounded-full ${on ? "bg-foreground text-background" : "border border-gray-300"}`}
     >
       {on && (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" className="size-3">
-          <path d="M5 12.5l4.5 4.5L19 7.5" />
-        </svg>
+        <CheckIcon />
       )}
     </span>
   );

@@ -6,7 +6,7 @@ import { avatarSrc, shownName } from "@/features/auth-social/profile/shared";
 import type { TaggedPerson } from "./queries";
 
 /** Same cap as log_meal and set_meal_tags. */
-export const MAX_TAGS = 10;
+const MAX_TAGS = 10;
 const DEBOUNCE_MS = 120;
 
 /**

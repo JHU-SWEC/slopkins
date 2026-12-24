@@ -14,7 +14,6 @@ export async function readSaved<T>(key: string): Promise<T | null> {
 }
 
 export const save = (key: string, value: unknown) => AsyncStorage.setItem(PERSONAL + key, JSON.stringify(value)).catch(() => {});
-export const forget = (key: string) => AsyncStorage.removeItem(PERSONAL + key).catch(() => {});
 
 export async function forgetEverything() {
   const keys = (await AsyncStorage.getAllKeys().catch(() => [])).filter((key) => key.startsWith(PERSONAL));

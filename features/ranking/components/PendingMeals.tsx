@@ -1,24 +1,9 @@
 import Link from "next/link";
-import { connection } from "next/server";
-import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { mealTitle } from "../format";
-import { getMealsWithPendingDishes } from "../queries";
 import type { MealWithDishes } from "../types";
 import { listBox } from "./styles";
 
-/** Reminds the user about logged plates they haven't ranked or skipped yet. Render in Suspense. */
-export default async function PendingMeals() {
-  // The sign-in check reads the clock, which needs a real request.
-  await connection();
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await getSignedInUser(supabase);
-  if (!user) return null;
-  return <PendingMealsList meals={await getMealsWithPendingDishes(supabase, user.id)} />;
-}
-
-/** The reminder rows, for a page that already fetched the meals alongside its other reads. */
+/** Reminds you about plates you logged before ranking came first and haven't ranked yet. */
 export function PendingMealsList({ meals }: { meals: MealWithDishes[] }) {
   if (meals.length === 0) return null;
   return (

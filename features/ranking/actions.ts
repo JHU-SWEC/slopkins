@@ -3,10 +3,10 @@
 // Writes for meals and rankings. Reads are in queries.ts.
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { removeWantToTry } from "@slopkins/core/ranking/dish-lists";
+import { removeWantToTry, type DishList } from "@slopkins/core/ranking/dish-lists";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { SENTIMENT_ORDER } from "./insertion";
-import { logAndRankMeal, saveDish, unsaveDish, type SaveMealInput } from "./save-meal";
+import { logAndRankMeal, saveDish, unsaveDish, type SaveDishInput, type SaveMealInput } from "./save-meal";
 import type { RankPlateInput, RankedPlate } from "./types";
 
 export type ActionResult = { error?: string };
@@ -51,12 +51,10 @@ export async function rankPlateAction(input: RankPlateInput): Promise<ActionResu
     input.position >= 0;
   if (!valid) return { error: "Couldn't save that ranking." };
 
-  const comment = input.comment?.trim().slice(0, 500) || null;
   const { error } = await supabase.rpc("rank_plate", {
     p_meal_id: input.mealId,
     p_sentiment: input.sentiment,
     p_position: input.position,
-    p_comment: comment,
   });
   if (error) {
     console.error("[ranking] rank_plate failed", error);
@@ -89,28 +87,20 @@ export async function rerankPlateAction(mealId: number): Promise<ActionResult> {
   return {};
 }
 
-// ------------------------------------------------------------
-// Want to try: dishes you've saved, stored in dish_alerts.
-// dish_alerts RLS lets only you read or change your own rows.
-// ------------------------------------------------------------
-
 /**
- * Bookmark (save = true) or un-bookmark a dish on a hall's menu. Works on
- * future days too, so you can save something you see coming up.
+ * Puts a dish on a hall's menu on one of your lists, or takes it off: Want to
+ * Try (the bookmark) or favorites (the heart, which tells you on days it's
+ * served). Works on future days too, so you can save something coming up.
  */
-export async function setWantToTryAction(input: {
-  hallSlug: string;
-  menuTypeSlug: string;
-  /** The menu's day, YYYY-MM-DD; anything outside the browsable week means today. */
-  date: string;
-  foodId: number;
-  save: boolean;
-}): Promise<ActionResult> {
+export async function setSavedAction(
+  list: DishList,
+  input: SaveDishInput & { save: boolean },
+): Promise<ActionResult> {
   const { supabase, user } = await signedIn();
   if (!user) return { error: "Log in to save dishes." };
 
   const caller = { supabase, userId: user.id };
-  const result = input.save ? await saveDish(caller, "want-to-try", input) : await unsaveDish(caller, "want-to-try", input.foodId);
+  const result = input.save ? await saveDish(caller, list, input) : await unsaveDish(caller, list, input.foodId);
   return result && "error" in result ? { error: result.error } : {};
 }
 
@@ -121,37 +111,4 @@ export async function removeWantToTryAction(dishId: number): Promise<ActionResul
   const result = await removeWantToTry(supabase, user.id, dishId);
   if (!result.error) refresh();
   return result;
-}
-
-/**
- * Heart (or un-heart) a dish on a menu. You get a notification on days a
- * favorite is on the menu.
- */
-export async function setFavoriteAction(input: {
-  hallSlug: string;
-  menuTypeSlug: string;
-  /** The menu's day, YYYY-MM-DD; anything outside the browsable week means today. */
-  date: string;
-  foodId: number;
-  favorite: boolean;
-}): Promise<ActionResult> {
-  const { supabase, user } = await signedIn();
-  if (!user) return { error: "Log in to favorite dishes." };
-
-  const caller = { supabase, userId: user.id };
-  const result = input.favorite ? await saveDish(caller, "favorites", input) : await unsaveDish(caller, "favorites", input.foodId);
-  return result && "error" in result ? { error: result.error } : {};
-}
-
-/** Take a dish off your favorites (from the profile). */
-export async function removeFavoriteAction(dishId: number): Promise<ActionResult> {
-  const { supabase, user } = await signedIn();
-  if (!user) return { error: "Log in to change your favorites." };
-  if (!isId(dishId)) return { error: "Couldn't remove that." };
-
-  const { error } = await supabase.from("dish_favorites").delete().eq("user_id", user.id).eq("dish_id", dishId);
-  if (error) return { error: "Couldn't remove that. Please try again." };
-
-  refresh();
-  return {};
 }

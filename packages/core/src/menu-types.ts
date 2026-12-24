@@ -61,3 +61,8 @@ export type MenuTab<Dish extends MenuDish = MenuDish> = {
   ambiguityScope?: "hall-date";
   fetchedAt?: number;
 };
+
+/** Nutrislice food ids are positive; the BLC cafe's and the student center's are negative. */
+export function isFoodId(value: unknown): value is number {
+  return Number.isSafeInteger(value) && value !== 0;
+}

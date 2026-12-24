@@ -13,6 +13,7 @@ import {
   type ProteinGoal,
 } from "./build";
 import { loadHiddenList, unhideDish, type HiddenDish } from "./hidden";
+import { CloseIcon } from "@/lib/icons";
 
 const STORAGE_KEY = "slopkins:plate-builder";
 
@@ -158,9 +159,7 @@ export function PlateBuilderSheet({
               aria-label="Close"
               className="-mr-2 -mt-1 grid size-10 place-items-center text-gray-400 hover:text-foreground"
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" aria-hidden="true" className="size-4">
-                <path d="M6 6l12 12M18 6 6 18" />
-              </svg>
+              <CloseIcon />
             </button>
           </div>
 

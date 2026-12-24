@@ -1,7 +1,7 @@
 // One person's profile and what's on it. Every key starts with "profile", so
 // one invalidate reloads whatever changed.
 import { getBadges } from "@slopkins/core/badges/queries";
-import { getPlateCount, getProfileData, type ProfileTab } from "@slopkins/core/profile/queries";
+import { getPlateCount, getProfileData } from "@slopkins/core/profile/queries";
 import { saveProfile, type ProfileEdit } from "@slopkins/core/profile/writes";
 import { removeSavedPlate } from "@slopkins/core/feed/writes";
 import { removeWantToTry } from "@slopkins/core/ranking/dish-lists";
@@ -17,7 +17,6 @@ import { usePages } from "./pages";
 import { useViewerId } from "./session";
 import { supabase } from "./supabase";
 
-export type { ProfileTab };
 
 /** Who they are and how you stand with them. Null if there's no such profile. */
 export function useProfile(by: { id: string } | { username: string }) {

@@ -4,6 +4,7 @@ import "server-only";
 // the same on each. Callers check who's signed in.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { after } from "next/server";
+import { isFoodId } from "@slopkins/core/menu-types";
 import { DISH_LISTS, removeFromList, type DishList } from "@slopkins/core/ranking/dish-lists";
 import { blockedTextMessage, isBlockedText } from "@slopkins/core/safety/text-filter";
 import { fail, type Failure } from "@/lib/api";
@@ -25,11 +26,6 @@ export type Caller = { supabase: SupabaseClient; userId: string };
 const MAX_DISHES = 50;
 const MAX_CAPTION = 500;
 const MAX_TITLE = 80;
-
-/** Nutrislice food ids are positive; the BLC cafe's and the student center's are negative (lib/square-menu.ts, lib/stuce-menu.ts). */
-export function isFoodId(value: unknown): value is number {
-  return Number.isSafeInteger(value) && value !== 0;
-}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -170,7 +166,7 @@ async function recordDishes(
  * Where a plate goes in its group: a 0-based index (the website), or the two
  * plates it goes between, null at either end (the app).
  */
-export type PlatePlace = { position: number } | { above: number | null; below: number | null };
+type PlatePlace = { position: number } | { above: number | null; below: number | null };
 
 export type SaveMealInput = {
   hallSlug: string;

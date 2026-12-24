@@ -1,7 +1,6 @@
 // The website's colors and font (app/globals.css), as plain values. The app
 // follows the phone's light or dark setting unless Settings says otherwise.
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import type { Sentiment } from "@slopkins/core/ranking/types";
 import { createContext, use, useEffect, useMemo, useState } from "react";
 import { Appearance, useColorScheme } from "react-native";
 
@@ -67,8 +66,6 @@ export const FONTS = {
   semibold: "Geist_600SemiBold",
 } as const;
 
-export const SPACE = 16;
-
 export type ThemeChoice = "system" | "light" | "dark";
 const CHOICE_KEY = "theme";
 
@@ -109,6 +106,3 @@ export function useTheme(): Theme {
 }
 
 export const useColors = () => useTheme().colors;
-
-/** The color a score or verdict shows in. */
-export const verdictColor = (colors: Colors, sentiment: Sentiment) => colors[sentiment];

@@ -15,10 +15,10 @@ export async function readState(supabase: SupabaseClient): Promise<ActivityState
   return data as ActivityState;
 }
 
-export async function readSocial(supabase: SupabaseClient, viewer: string, asOf: string, parts: string[], legacy = false): Promise<SocialPage> {
+export async function readSocial(supabase: SupabaseClient, viewer: string, asOf: string, parts: string[]): Promise<SocialPage> {
   const [at, kind, key] = parts;
   const { data, error } = await supabase.rpc("get_activity_page", {
-    p_as_of: asOf, p_before_at: at, p_before_kind: kind, p_before_key: key, p_legacy: legacy,
+    p_as_of: asOf, p_before_at: at, p_before_kind: kind, p_before_key: key,
   });
   if (error) throw error;
   const result = data as { valid: boolean; items: ActivityItem[]; hasMore: boolean; after: { at: string; kind: string; key: string } | null };

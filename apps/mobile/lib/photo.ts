@@ -32,7 +32,7 @@ export async function takePhoto(options: ImagePicker.ImagePickerOptions = {}): P
 }
 
 /** Shrinks a photo to `longest` px, turns HEIC into JPEG and takes out where it was taken. */
-export async function shrinkPhoto(photo: PickedPhoto, longest = LONGEST_SIDE): Promise<Uint8Array> {
+async function shrinkPhoto(photo: PickedPhoto, longest = LONGEST_SIDE): Promise<Uint8Array> {
   const context = ImageManipulator.manipulate(photo.uri);
   if (Math.max(photo.width, photo.height) > longest) {
     context.resize(photo.width >= photo.height ? { width: longest } : { height: longest });

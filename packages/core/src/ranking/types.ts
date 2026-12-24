@@ -29,7 +29,6 @@ export type RankedPlate = {
   sentiment: Sentiment;
   /** Higher is better; sentiment bands never overlap. */
   score: number;
-  comment: string | null;
   /** 1-based position on the whole list. */
   rank: number;
   hall_slug: HallSlug | null;
@@ -76,7 +75,6 @@ export type RankPlateInput = {
   sentiment: Sentiment;
   /** 0-based index in the sentiment group, not counting this plate. */
   position: number;
-  comment: string | null;
 };
 
 /** A dish on your Want to try list (a dish_alerts row). */

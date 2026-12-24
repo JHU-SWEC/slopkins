@@ -13,7 +13,7 @@ import { TagFriends } from "../tag-friends";
 import { Button, Divider, IconButton, LoadError, Txt } from "../ui";
 import { TopBar } from "./top-bar";
 
-export const VERDICTS: Record<Sentiment, string> = { liked: "Loved it", fine: "It was fine", disliked: "Not for me" };
+const VERDICTS: Record<Sentiment, string> = { liked: "Loved it", fine: "It was fine", disliked: "Not for me" };
 
 /** The first step: what goes on the post, all optional, and how the plate was. */
 export function Details({ plate, context, photo, ready, error, onRetry, onEdit, onBack, onVerdict }: {

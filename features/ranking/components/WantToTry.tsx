@@ -9,7 +9,7 @@ import type { SavedPlate, WantToTryItem } from "../types";
 import type { BookmarkPage } from "../pages";
 import { EmptyState } from "@/lib/ui";
 import { LIST_BOX, ListCount, ListRow, PlateThumb, RowText, plateNameFrom } from "./list-row";
-import { RemoveSavedPlate, RemoveWantToTry } from "./want-to-try-buttons";
+import { RemoveSavedPlate, RemoveWantToTry } from "./remove-buttons";
 
 /**
  * Someone's saved plates and dishes, newest first, in the same rows as the
@@ -18,9 +18,9 @@ import { RemoveSavedPlate, RemoveWantToTry } from "./want-to-try-buttons";
  * (bookmarked on a menu). Public on every profile;
  * `isOwner` adds the remove buttons and changes the empty state.
  */
-export default function WantToTry({
+function WantToTry({
   items,
-  plates = [],
+  plates,
   isOwner,
   totals,
   plateFooter,
@@ -28,7 +28,7 @@ export default function WantToTry({
   onRemove,
 }: {
   items: WantToTryItem[];
-  plates?: SavedPlate[];
+  plates: SavedPlate[];
   isOwner: boolean;
   totals: { dishes: number; plates: number };
   plateFooter: ReactNode;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ArrowUpIcon } from "@/lib/icons";
 
 /** Where the pill goes: the hall tabs at the top of the page (HallHeading). */
 const TARGET = "menu-top";
@@ -46,9 +47,7 @@ export function BackToMenuTop() {
           shown ? "pointer-events-auto translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
         }`}
       >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-3.5">
-          <path d="M12 19V5M6 11l6-6 6 6" />
-        </svg>
+        <ArrowUpIcon />
         Top of menu
       </button>
     </div>

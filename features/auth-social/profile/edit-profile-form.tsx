@@ -16,6 +16,7 @@ import {
   type Profile,
 } from "./shared";
 import { button } from "@/lib/ui";
+import { ChevronDownIcon } from "@/lib/icons";
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB, same limit as the storage bucket
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
@@ -204,18 +205,7 @@ export function EditProfileForm({
                       </option>
                     ))}
                   </select>
-                  <svg
-                    viewBox="0 0 16 16"
-                    aria-hidden="true"
-                    className="pointer-events-none absolute top-1/2 right-3 mt-0.75 size-4 -translate-y-1/2 text-gray-400"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={1.75}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="m4 6 4 4 4-4" />
-                  </svg>
+                  <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-3 mt-0.75 size-4 -translate-y-1/2 text-gray-400" strokeWidth={1.75} />
                 </div>
               </Field>
               <Field label="Major" htmlFor="major">

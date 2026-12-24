@@ -115,7 +115,7 @@ export function fits(dish: MenuDish, diet: Diet) {
   }
 }
 
-export function matchesCraving(dish: MenuDish, craving: Craving) {
+function matchesCraving(dish: MenuDish, craving: Craving) {
   switch (craving) {
     case "any":
       return true;
@@ -252,21 +252,6 @@ function canBeSide(dish: MenuDish, meal: Meal | null) {
     (dish.station === "Nature Bar" ? FRUIT.test(dish.name) : !isComposite(dish.station, meal)) &&
     // A real side, not a garnish, when the menu says how much it is.
     (dish.calories === null || dish.calories >= 40);
-}
-
-/**
- * Every dish the builder could ever put on a plate from this menu, before
- * anyone's answers: for checking what it considers food (see
- * scripts/plate-builder-candidates.ts).
- */
-export function plateCandidates(dishes: MenuDish[], meal: Meal | null) {
-  const unique = [...new Map(dishes.filter(isFood).map((dish) => [dish.id, dish])).values()];
-  return {
-    mains: unique.filter((dish) => dish.isMain),
-    // Used when a menu has no entrées, or none matches the craving.
-    fallbackMains: unique.filter((dish) => !dish.isMain && canBeMain(dish)),
-    sides: unique.filter((dish) => canBeSide(dish, meal)),
-  };
 }
 
 export function buildPlates(

@@ -11,12 +11,11 @@ import { hideDish, loadHiddenDishes, unhideDish } from "@/features/plate-builder
 import { dishMacros, PlateMacros } from "@/features/plate-builder/plate-macros";
 import { sauceSuggestions } from "@/features/plate-builder/sauces";
 import { buildSections, mealStatus, plateSentence, SORTS, type SortKey } from "@slopkins/core/dining/sections";
-import { useMealPhoto } from "@/features/ranking/components/meal-photo-picker";
+import { useMealPhoto } from "@/features/ranking/components/use-meal-photo";
 import { parseDraft, readDraftRaw, saveDraft, type MealDishSource } from "@/features/ranking/draft";
 import { SENTIMENT_STYLES } from "@/features/ranking/components/styles";
-import { FavoriteToggle } from "@/features/ranking/components/favorite-toggle";
+import { SaveDishToggle } from "@/features/ranking/components/save-dish-toggle";
 import { RawMeatReport } from "@/features/dining/raw-meat/report-button";
-import { WantToTryToggle } from "@/features/ranking/components/want-to-try-buttons";
 import { SideColumn } from "@/lib/ui";
 import type { DishScore } from "@/features/ranking/queries";
 import { RARITIES, rarityOf } from "@/features/ranking/rarity";
@@ -32,6 +31,7 @@ import { NutritionFacts } from "./nutrition-facts";
 import { ROW_FADE, useCurrentInView } from "./scroll-row";
 import { setShowMacros, useShowMacros } from "../use-macros";
 import { CloseMealLogGuide, StartMealLogButton, useEntryPulse, useMealLogGuide } from "../../meal-log-guide";
+import { ArrowRightIcon, CheckIcon, CloseIcon } from "@/lib/icons";
 
 // The plate scanner's UI, loaded only once the camera button is tapped.
 const ScanPlate = dynamic(() => import("@/features/plate-scan/scan-plate"), { ssr: false });
@@ -832,9 +832,7 @@ export function MenuPicker({
               className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-foreground text-[15px] text-background transition hover:opacity-85 disabled:opacity-40"
             >
               Rate it
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
-                <path d="M5 12h14M13 6l6 6-6 6" />
-              </svg>
+              <ArrowRightIcon />
             </button>
           </div>
         </section>
@@ -1042,9 +1040,7 @@ export function MenuPicker({
             className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground text-[15px] text-background transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-30"
           >
             I had this · rank it
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
-              <path d="M5 12h14M13 6l6 6-6 6" />
-            </svg>
+            <ArrowRightIcon />
           </button>
         )}
         {sheetDish && canSelectDishes && plate.size > 0 && (
@@ -1070,13 +1066,14 @@ export function MenuPicker({
                 Favorite
                 <span className="block text-[13px] text-gray-500">Get a notification when it&apos;s on a menu</span>
               </span>
-              <FavoriteToggle
+              <SaveDishToggle
+                list="favorites"
                 hallSlug={hallSlug}
                 menuTypeSlug={tab.menuTypeSlug}
                 date={date}
                 foodId={sheetDish.id}
                 name={sheetDish.name}
-                favorite={favorites.has(sheetDish.id)}
+                on={favorites.has(sheetDish.id)}
                 onChange={(on) => setFavorites(withId(favorites, sheetDish.id, on))}
               />
             </label>
@@ -1085,13 +1082,14 @@ export function MenuPicker({
                 Want to try
                 <span className="block text-[13px] text-gray-500">Saved to your profile</span>
               </span>
-              <WantToTryToggle
+              <SaveDishToggle
+                list="want-to-try"
                 hallSlug={hallSlug}
                 menuTypeSlug={tab.menuTypeSlug}
                 date={date}
                 foodId={sheetDish.id}
                 name={sheetDish.name}
-                saved={saved.has(sheetDish.id)}
+                on={saved.has(sheetDish.id)}
                 onChange={(on) => setSaved(withId(saved, sheetDish.id, on))}
               />
             </label>
@@ -1200,9 +1198,7 @@ function PickMark({ on }: { on: boolean }) {
         style={{ opacity: "var(--meal-guide-checkbox-opacity, 0)" }}
       />
       {on && (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" className="relative size-3">
-          <path d="M5 12.5l4.5 4.5L19 7.5" />
-        </svg>
+        <CheckIcon className="relative size-3" />
       )}
     </span>
   );
@@ -1486,9 +1482,7 @@ function PlateBar({
               className="mt-6 flex h-12 items-center justify-center gap-2 rounded-full bg-slopkins-blue text-[15px] text-on-slopkins-blue transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-30"
             >
               Rate
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
-                <path d="M5 12h14M13 6l6 6-6 6" />
-              </svg>
+              <ArrowRightIcon />
             </button>
               </>
             )}
@@ -1513,9 +1507,7 @@ function NextButton({ onNext, busy }: { onNext: () => void; busy: boolean }) {
       className="flex h-[52px] shrink-0 items-center gap-2 rounded-full bg-slopkins-blue pl-5 pr-4 text-[15px] text-on-slopkins-blue transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-30"
     >
       Rate
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-[18px]">
-        <path d="M5 12h14M13 6l6 6-6 6" />
-      </svg>
+      <ArrowRightIcon className="size-[18px]" />
     </button>
   );
 }
@@ -1578,9 +1570,7 @@ function DishSheet({
               aria-label="Close"
               className="-mr-2 -mt-1 grid size-10 place-items-center text-gray-400 hover:text-foreground"
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" aria-hidden="true" className="size-4">
-                <path d="M6 6l12 12M18 6 6 18" />
-              </svg>
+              <CloseIcon />
             </button>
           </div>
           <p className="mt-4 text-[15px] text-gray-600">

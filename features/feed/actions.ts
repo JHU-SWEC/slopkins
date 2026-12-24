@@ -9,7 +9,6 @@ import * as writes from "@slopkins/core/feed/writes";
 import type { FeedComment } from "./queries";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 
-export type PostPatch = writes.PostPatch;
 export type ActionResult = writes.PostResult;
 
 /** Runs a write as whoever is signed in, then refreshes if it changed anything. */

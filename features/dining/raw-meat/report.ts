@@ -1,4 +1,5 @@
 import "server-only";
+import { isFoodId } from "@slopkins/core/menu-types";
 import { fail, type Failure } from "@/lib/api";
 import { todayISO } from "@/lib/dates";
 import { getHall } from "@/lib/halls";
@@ -12,10 +13,6 @@ export type RawMeatInput = {
   /** Nutrislice food id (negative at the BLC cafe and the student center). */
   foodId: number;
 };
-
-export function isFoodId(value: unknown): value is number {
-  return Number.isSafeInteger(value) && value !== 0;
-}
 
 /**
  * Reports a dish on today's menu as raw or undercooked. The website's Server

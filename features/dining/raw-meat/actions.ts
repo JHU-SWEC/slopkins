@@ -5,10 +5,11 @@
 // who reported. Reads are in queries.ts; the table is in
 // supabase/migrations/20261208120000_raw_meat_reports.sql.
 import { refresh } from "next/cache";
+import { isFoodId } from "@slopkins/core/menu-types";
 import { getHall } from "@/lib/halls";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { undoRawMeatReport } from "./queries";
-import { isFoodId, reportRawMeat, type RawMeatInput } from "./report";
+import { reportRawMeat, type RawMeatInput } from "./report";
 
 export type RawMeatResult = { error?: string };
 

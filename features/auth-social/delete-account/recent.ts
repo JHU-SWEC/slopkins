@@ -1,5 +1,5 @@
 /** Deleting needs a sign-in this recent, so a borrowed phone or a stolen token isn't enough. */
-export const RECENT_SIGN_IN_MS = 10 * 60_000;
+const RECENT_SIGN_IN_MS = 10 * 60_000;
 
 /**
  * Whether a token's sign-in is recent. Reads `amr`, which keeps the time of the

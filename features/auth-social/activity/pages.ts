@@ -80,10 +80,10 @@ export async function getFavoritesOnMenu(supabase: SupabaseClient, viewer: strin
   return { asOf, serviceDate: todayISO(new Date(asOf)), ...await readFavorites(supabase, viewer, asOf) };
 }
 
-export async function getActivityVisit(supabase: SupabaseClient, viewer: string, legacy = false) {
+export async function getActivityVisit(supabase: SupabaseClient, viewer: string) {
   const state = await readState(supabase);
   const [social, favorites] = await Promise.all([
-    readSocial(supabase, viewer, state.asOf, [], legacy).catch((error) => {
+    readSocial(supabase, viewer, state.asOf, []).catch((error) => {
       console.warn("[activity] social history", error);
       return null;
     }),

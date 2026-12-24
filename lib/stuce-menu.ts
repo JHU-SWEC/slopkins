@@ -19,7 +19,7 @@ type Section = { station: string; main: boolean; items: Item[] };
 const HALAL = " We serve halal chicken.";
 
 /** Keyed by the tab's menuTypeSlug in lib/halls.ts. */
-export const STUCE_MENUS: Record<string, { transactId: number; sections: Section[] }> = {
+const STUCE_MENUS: Record<string, { transactId: number; sections: Section[] }> = {
   "bsc-connies": {
     transactId: 854,
     sections: [
@@ -503,7 +503,7 @@ const NO_NUTRITION: Nutrition = {
  * hashed from the stall and the item's name, so renaming an item here makes it
  * a new dish (keep names as they are once people have ranked them).
  */
-export function stuceFoodId(menuTypeSlug: string, name: string): number {
+function stuceFoodId(menuTypeSlug: string, name: string): number {
   const hex = createHash("sha256").update(`stuce:${menuTypeSlug}:${name}`).digest("hex").slice(0, 12); // 48 bits
   return -(parseInt(hex, 16) + 1);
 }

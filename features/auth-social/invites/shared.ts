@@ -1,7 +1,7 @@
 export const INVITE_PROMPT_COOKIE = "slopkins_invite_prompt";
 export const REFERRAL_COOKIE = "slopkins_referral";
 // Mirrored by the profile_skin_requires_invites check on profiles. Change both together.
-export const REFERRAL_GOAL = 3;
+const REFERRAL_GOAL = 3;
 export const PROFILE_SKIN_ELIGIBILITY =
   `is_developer.eq.true,invite_emails_sent_count.gte.${REFERRAL_GOAL},referral_count.gte.${REFERRAL_GOAL}`;
 

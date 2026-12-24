@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import type { ActivityItem } from "@slopkins/core/activity/types";
 import { PageControls, usePagedList } from "@/lib/use-paged-list";
 import { EmptyState } from "@/lib/ui";
 import { ActivityList } from "./activity-list";
 import { MarkActivitySeen } from "./mark-seen";
 import type { ActivityVisit } from "./pages";
-import type { ActivityItem } from "./queries";
 
 export type ActivityDisplay = Omit<ActivityVisit, "eligible"> & { receipt: string | null };
 const itemKey = (item: ActivityItem) => item.key;

@@ -35,7 +35,7 @@ export async function oauthUrl(
 }
 
 /** Whether a sign-in method is on in Supabase. True if the check itself fails, so sign-in can try anyway. */
-export async function isEnabled(provider: OAuthProvider) {
+async function isEnabled(provider: OAuthProvider) {
   try {
     const response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/settings`, {
       headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY! },

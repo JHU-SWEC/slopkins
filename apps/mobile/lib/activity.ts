@@ -58,7 +58,7 @@ export function useUnread(): number {
   return (social.data ?? 0) + onMenu;
 }
 
-export const reloadUnread = (queries: QueryClient) => void queries.invalidateQueries({ queryKey: ["unread"] });
+const reloadUnread = (queries: QueryClient) => void queries.invalidateQueries({ queryKey: ["unread"] });
 
 /**
  * Remembers that you've seen everything up to what's on screen, on every
