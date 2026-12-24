@@ -5,10 +5,8 @@ import { Avatar } from "@/features/auth-social/profile/avatar";
 import { avatarSrc } from "@/features/auth-social/profile/shared";
 import { shownName } from "@slopkins/core/profile/shared";
 import type { TaggedPerson } from "@slopkins/core/feed/queries";
+import { MAX_TAGS } from "@slopkins/core/feed/writes";
 import { PeopleList, usePeopleSearch } from "./people-search";
-
-/** Same cap as log_meal and set_meal_tags. */
-const MAX_TAGS = 10;
 
 /**
  * Who you ate with: the people picked so far, each with ×, then a search box.

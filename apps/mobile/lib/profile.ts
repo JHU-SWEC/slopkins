@@ -12,11 +12,10 @@ import { didIBlock } from "@slopkins/core/safety/blocks";
 import { getRelationships } from "@slopkins/core/social/queries";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tell } from "./alerts";
-import { ApiError, messageOf } from "./api";
+import { messageOf, orThrow } from "./api";
 import { usePages } from "./pages";
 import { useViewerId } from "./session";
 import { supabase } from "./supabase";
-
 
 /** Who they are and how you stand with them. Null if there's no such profile. */
 export function useProfile(by: { id: string } | { username: string }) {
@@ -70,10 +69,8 @@ export function useRemoveBookmark() {
   const viewer = useViewerId();
   const queries = useQueryClient();
   return useMutation({
-    mutationFn: async ({ kind, id }: { kind: BookmarkKind; id: number }) => {
-      const { error } = await (kind === "dishes" ? removeWantToTry(supabase, viewer!, id) : removeSavedPlate({ supabase, userId: viewer! }, id));
-      if (error) throw new ApiError("failed", error);
-    },
+    mutationFn: ({ kind, id }: { kind: BookmarkKind; id: number }): Promise<{ error?: string }> =>
+      orThrow(kind === "dishes" ? removeWantToTry(supabase, viewer!, id) : removeSavedPlate({ supabase, userId: viewer! }, id)),
     // Resolves once the list has reloaded, so the row stays dimmed until it goes.
     onSuccess: async () => {
       void queries.invalidateQueries({ queryKey: ["dish-list"] });
@@ -88,10 +85,7 @@ export function useSaveProfile() {
   const viewer = useViewerId();
   const queries = useQueryClient();
   return useMutation({
-    mutationFn: async (edit: ProfileEdit) => {
-      const { error } = await saveProfile({ supabase, userId: viewer! }, edit);
-      if (error) throw new ApiError("failed", error);
-    },
+    mutationFn: (edit: ProfileEdit) => orThrow(saveProfile({ supabase, userId: viewer! }, edit)),
     // Your name and photo are on posts and comments too. Runs after an error as
     // well: the name can save when the bio doesn't.
     onSettled: () => queries.invalidateQueries(),

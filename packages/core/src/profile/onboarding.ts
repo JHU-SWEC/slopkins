@@ -66,7 +66,7 @@ async function claimUsername(
   referralCode: string | null,
 ): Promise<{ named: boolean; justNamed: boolean } | "blocked"> {
   // Names already taken that start with the base, so the first try usually works.
-  const escaped = base.replace(/_/g, "\\_");
+  const escaped = base.replace(/[\\%_]/g, "\\$&");
   const { data: taken } = await supabase.from("profiles").select("username").like("username", `${escaped}%`);
   const takenNames = new Set((taken ?? []).map((p) => p.username));
 

@@ -1,12 +1,12 @@
 import type { ApiDish, ApiHalls, ApiMenus, ApiSaveDish } from "@slopkins/core/api/types";
 import { getFriendsByHall } from "@slopkins/core/dining/friends";
-import { getMyRawMeatReports, getRawMeatAlerts, undoRawMeatReport, type RawMeatAlert } from "@slopkins/core/dining/raw-meat";
+import { getMyRawMeatReports, getRawMeatAlerts, undoRawMeatReport } from "@slopkins/core/dining/raw-meat";
 import type { HallSlug } from "@slopkins/core/halls";
 import { removeFromList, type DishList } from "@slopkins/core/ranking/dish-lists";
-import { getDishScoresByFoodId, getFavoriteFoodIds, getWantToTryFoodIds } from "@slopkins/core/ranking/queries";
+import { getDishScoresByFoodId, getListFoodIds } from "@slopkins/core/ranking/queries";
 import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { tell } from "./alerts";
-import { api, ApiError, messageOf } from "./api";
+import { api, ApiError, messageOf, orThrow } from "./api";
 import { tap } from "./haptics";
 import { useViewerId } from "./session";
 import { supabase } from "./supabase";
@@ -77,7 +77,7 @@ export function useDishList(list: DishList) {
   const viewer = useViewerId();
   return useQuery({
     queryKey: listKey(list),
-    queryFn: () => (list === "favorites" ? getFavoriteFoodIds : getWantToTryFoodIds)(supabase, viewer!),
+    queryFn: () => getListFoodIds(supabase, viewer!, list),
     enabled: viewer !== null,
   });
 }
@@ -133,17 +133,9 @@ export function useToggleRawMeat(menu: { hallSlug: HallSlug; menuTypeSlug: strin
   return useFoodIdToggle(
     () => myReportsKey(menu.hallSlug, today),
     async ({ foodId, on }: { foodId: number; on: boolean }) => {
-      if (on) return api("/raw-meat-reports", { method: "POST", body: { ...menu, foodId } });
-      const { error } = await undoRawMeatReport(supabase, viewer!, menu.hallSlug, foodId);
-      if (error) throw new ApiError("failed", error);
+      if (on) await api("/raw-meat-reports", { method: "POST", body: { ...menu, foodId } });
+      else await orThrow(undoRawMeatReport(supabase, viewer!, menu.hallSlug, foodId));
     },
     () => [alertsKey(today)],
   );
-}
-
-/** Reports per food id at one hall. */
-export function rawMeatCounts(alerts: RawMeatAlert[]) {
-  const counts = new Map<number, number>();
-  for (const alert of alerts) counts.set(alert.foodId, (counts.get(alert.foodId) ?? 0) + alert.reportCount);
-  return counts;
 }

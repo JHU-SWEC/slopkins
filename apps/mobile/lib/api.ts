@@ -52,3 +52,10 @@ export async function api<T>(path: string, { method = "GET", body }: Options = {
 export function messageOf(error: unknown, fallback = "Something went wrong. Please try again."): string {
   return error instanceof ApiError ? error.message : fallback;
 }
+
+/** Turns a shared write's `{ error }` into a throw, so a mutation can undo itself. */
+export async function orThrow<Result extends { error?: string }>(write: Promise<Result>): Promise<Result> {
+  const result = await write;
+  if (result.error) throw new ApiError("failed", result.error);
+  return result;
+}

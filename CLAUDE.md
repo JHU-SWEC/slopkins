@@ -41,7 +41,9 @@ supabase gen types typescript --local > packages/core/src/database.types.ts
 
 ## Architecture
 
-**Layout.** `app/` holds routes only; logic lives in `features/<area>/` (`ranking`, `feed`, `auth-social`, `tour`, `dining`, `push`) as components plus `actions.ts` (`"use server"` writes, return `{ error? }`). Reads the iPhone app needs too are in `packages/core/src/<area>/`. Shared website code is in `lib/`.
+**Layout.** `app/` holds routes only; logic lives in `features/<area>/` (`ranking`, `feed`, `auth-social`, `tour`, `dining`, `push`) as components plus `actions.ts` (`"use server"` writes, return `{ error? }`). Reads the iPhone app needs too are in `packages/core/src/<area>/`. Shared website code is in `lib/`: use its pieces instead of writing new ones, e.g. `dialog.tsx` (`Dialog`, `useModal`), `more-menu.tsx` (a ⋯ menu with its confirm step), `use-dismiss.ts`, `icons.tsx`, `ui.tsx` (`button()`), `listRoute` in `pagination.ts` for a "load more" route, and `email.ts`.
+
+The menu page is `app/(app)/dining/[slug]/menu-picker.tsx`: it holds the state (tabs, plates, scans, built plates) and the list. What it shows around the list is beside it: `plate-bar.tsx`, `dish-sheet.tsx`, `built-plate.tsx`, `scan-guide.tsx` (the scan button and its animations), `dish-marks.tsx`.
 
 **`packages/core`** is plain TypeScript the website shares with the iPhone app: halls, hours, dates, ranking rules, name rules, Supabase queries and the generated database types. It never imports React, Next or Expo and never reads `process.env` (ESLint checks this). Import each file by its own path (`@slopkins/core/dates`), never through an index file or a re-export.
 

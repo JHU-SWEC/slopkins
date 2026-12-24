@@ -4,6 +4,8 @@ import { shownName } from "../profile/shared";
 import { plateTitle } from "../feed/plate-title";
 import { startOfDay, todayISO } from "../dates";
 import { getHall, sourceTabs, type HallSlug } from "../halls";
+import { one } from "../joined";
+import { DISH_LISTS, type DishList } from "./dish-lists";
 import { mealTitle } from "./format";
 import { SENTIMENT_ORDER } from "./insertion";
 import type {
@@ -21,12 +23,6 @@ const DISH_COLUMNS = "id, name, calories, rankable";
 const MEAL_COLUMNS = `id, user_id, meal, created_at, eaten_on, photo_path, photo_deleted_at, plate_title_sources, hall:dining_halls(slug), meal_dishes(dish_id, rank_status, dish:dishes(${DISH_COLUMNS}))`;
 
 type DishRow = { id: number; name: string; calories: number | string | null; rankable: boolean };
-
-// Supabase can return a joined row as an object or a one-item list. Normalize it.
-function one<T>(value: unknown): T | null {
-  if (Array.isArray(value)) return (value[0] as T) ?? null;
-  return (value as T) ?? null;
-}
 
 function hallSlug(slug: unknown): HallSlug | null {
   return typeof slug === "string" ? (getHall(slug)?.slug ?? null) : null;
@@ -190,24 +186,9 @@ export async function getMealsWithPendingDishes(
   return toMeals(supabase, (data ?? []) as MealRow[]);
 }
 
-/** Nutrislice food ids of the user's Want to try dishes, for the bookmarks on a menu. */
-export async function getWantToTryFoodIds(supabase: SupabaseClient, userId: string): Promise<number[]> {
-  const { data } = await supabase
-    .from("dish_alerts")
-    .select("dish:dishes(nutrislice_food_id)")
-    .eq("user_id", userId);
-  return ((data ?? []) as { dish: unknown }[]).flatMap((row) => {
-    const id = one<{ nutrislice_food_id: number }>(row.dish)?.nutrislice_food_id;
-    return typeof id === "number" ? [id] : [];
-  });
-}
-
-/** Your favorite dishes as Nutrislice food ids, for filling in the hearts on a menu. */
-export async function getFavoriteFoodIds(supabase: SupabaseClient, userId: string): Promise<number[]> {
-  const { data } = await supabase
-    .from("dish_favorites")
-    .select("dish:dishes(nutrislice_food_id)")
-    .eq("user_id", userId);
+/** The dishes on one of your lists as Nutrislice food ids, for the bookmarks and hearts on a menu. */
+export async function getListFoodIds(supabase: SupabaseClient, userId: string, list: DishList): Promise<number[]> {
+  const { data } = await supabase.from(DISH_LISTS[list]).select("dish:dishes(nutrislice_food_id)").eq("user_id", userId);
   return ((data ?? []) as { dish: unknown }[]).flatMap((row) => {
     const id = one<{ nutrislice_food_id: number }>(row.dish)?.nutrislice_food_id;
     return typeof id === "number" ? [id] : [];

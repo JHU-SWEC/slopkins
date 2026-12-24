@@ -95,3 +95,7 @@ export function formatDay(date: string, options: Intl.DateTimeFormatOptions = {}
   }).format(new Date(`${date}T00:00:00Z`));
 }
 
+/** "12:40 PM", Baltimore time. */
+export function clockTime(iso: string) {
+  return new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }).format(new Date(iso));
+}

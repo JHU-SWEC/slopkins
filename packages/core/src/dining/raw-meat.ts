@@ -30,6 +30,13 @@ export async function getRawMeatAlerts(supabase: SupabaseClient, date: string): 
   }));
 }
 
+/** How many people reported each dish, by food id: a dish can be on several of a hall's menus. */
+export function countByDish(alerts: RawMeatAlert[]): Record<number, number> {
+  const counts: Record<number, number> = {};
+  for (const alert of alerts) counts[alert.foodId] = (counts[alert.foodId] ?? 0) + alert.reportCount;
+  return counts;
+}
+
 /** The food ids you reported at one hall on a day, so the sheet can say "You reported this". */
 export async function getMyRawMeatReports(
   supabase: SupabaseClient,

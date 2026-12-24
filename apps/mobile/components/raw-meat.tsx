@@ -1,3 +1,4 @@
+import { clockTime } from "@slopkins/core/dates";
 import type { RawMeatAlert } from "@slopkins/core/dining/raw-meat";
 import { getHall } from "@slopkins/core/halls";
 import { router } from "expo-router";
@@ -37,11 +38,6 @@ export function RawMeatAlerts({ alerts, title, showHall = false }: { alerts: Raw
       </Txt>
     </View>
   );
-}
-
-/** "12:40 PM", Baltimore time. */
-function clockTime(iso: string) {
-  return new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }).format(new Date(iso));
 }
 
 const styles = StyleSheet.create({

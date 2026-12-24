@@ -1,4 +1,5 @@
 import type { TaggedPerson } from "@slopkins/core/feed/queries";
+import { MAX_TAGS } from "@slopkins/core/feed/writes";
 import { shownName } from "@slopkins/core/profile/shared";
 import { suggestPeople } from "@slopkins/core/social/queries";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -11,9 +12,6 @@ import { FONTS, useColors } from "@/lib/theme";
 import { Icon } from "./icon";
 import { Sheet } from "./sheet";
 import { Avatar, Button, Txt } from "./ui";
-
-/** Same cap as log_meal and set_meal_tags. */
-const MAX_TAGS = 10;
 
 /** Suggestions for a typed name: people you follow first. With nothing typed, just them. */
 export function usePeople(typed: string, enabled = true) {

@@ -1,10 +1,11 @@
+import { countByDish } from "@slopkins/core/dining/raw-meat";
 import { stationLabel, type HallSlug } from "@slopkins/core/halls";
 import type { MenuDish, MenuTab } from "@slopkins/core/menu-types";
 import type { DishScore } from "@slopkins/core/ranking/queries";
 import { bandOf } from "@slopkins/core/ranking/score";
 import { router } from "expo-router";
 import { StyleSheet, Switch, View } from "react-native";
-import { rawMeatCounts, useDishDetails, useDishList, useMyRawMeatReports, useRawMeatAlerts, useToggleDishList, useToggleRawMeat } from "@/lib/menus";
+import { useDishDetails, useDishList, useMyRawMeatReports, useRawMeatAlerts, useToggleDishList, useToggleRawMeat } from "@/lib/menus";
 import { useViewerId } from "@/lib/session";
 import { useColors } from "@/lib/theme";
 import { useToday } from "@/lib/today";
@@ -114,7 +115,7 @@ function RawMeat({ dish, menu, today }: { dish: MenuDish; menu: { hallSlug: Hall
   const mine = useMyRawMeatReports(menu.hallSlug, today);
   const toggle = useToggleRawMeat(menu, today);
   const reported = mine.data?.includes(dish.id) ?? false;
-  const count = rawMeatCounts((alerts.data ?? []).filter((alert) => alert.hallSlug === menu.hallSlug)).get(dish.id) ?? 0;
+  const count = countByDish((alerts.data ?? []).filter((alert) => alert.hallSlug === menu.hallSlug))[dish.id] ?? 0;
   return (
     <View style={{ gap: 8 }}>
       {count > 0 && (

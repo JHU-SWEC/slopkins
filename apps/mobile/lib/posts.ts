@@ -7,7 +7,7 @@ import {
   useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient,
 } from "@tanstack/react-query";
 import { tell } from "./alerts";
-import { ApiError, messageOf } from "./api";
+import { messageOf, orThrow } from "./api";
 import { tick } from "./haptics";
 import { usePages } from "./pages";
 import { useViewerId } from "./session";
@@ -72,13 +72,6 @@ export const patchPost = (queries: QueryClient, id: number, change: (post: FeedP
 function patchComments(queries: QueryClient, meal: number, change: (comments: FeedComment[]) => FeedComment[]) {
   queries.setQueriesData<Pages<Comments>>({ predicate: ({ queryKey }) => queryKey[0] === "comments" && queryKey[2] === meal },
     (data) => data && { ...data, pages: data.pages.map((page) => ({ ...page, items: change(page.items) })) });
-}
-
-/** Turns a shared write's `{ error }` into a throw, so a mutation can undo itself. */
-async function orThrow<Result extends { error?: string }>(write: Promise<Result>): Promise<Result> {
-  const result = await write;
-  if (result.error) throw new ApiError("failed", result.error);
-  return result;
 }
 
 function useCaller() {

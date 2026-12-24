@@ -282,14 +282,6 @@ body {
   }
 }
 
-/* The scan sheet rising from the plate bar (motion-safe only, see ScanSheet). */
-@keyframes sheet-up {
-  from {
-    transform: translateY(24px);
-    opacity: 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(*),
   ::view-transition-new(*),

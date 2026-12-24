@@ -5,7 +5,7 @@ import { getFollowPage } from "@slopkins/core/social/queries";
 import { BLOCK_EXPLAINED, setBlocked, setFollowing } from "@slopkins/core/social/writes";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { confirm, tell } from "./alerts";
-import { api, ApiError, messageOf } from "./api";
+import { api, messageOf, orThrow } from "./api";
 import { tick } from "./haptics";
 import { usePages } from "./pages";
 import { patchPosts } from "./posts";
@@ -35,10 +35,7 @@ export function useFollow(id: string) {
   return useMutation({
     mutationKey,
     scope: { id: mutationKey.join() },
-    mutationFn: async (on: boolean) => {
-      const { error } = await setFollowing({ supabase, userId: viewer! }, id, on);
-      if (error) throw new ApiError("failed", error);
-    },
+    mutationFn: (on: boolean) => orThrow(setFollowing({ supabase, userId: viewer! }, id, on)),
     onMutate: (on) => {
       tick();
       patchFollow(queries, id, on);
@@ -71,10 +68,8 @@ export function useBlock() {
   const viewer = useViewerId();
   const queries = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, block }: { id: string; block: boolean }) => {
-      const { error } = await setBlocked({ supabase, userId: viewer! }, id, block);
-      if (error) throw new ApiError("failed", error);
-    },
+    mutationFn: ({ id, block }: { id: string; block: boolean }) =>
+      orThrow(setBlocked({ supabase, userId: viewer! }, id, block)),
     onSuccess: (_result, { id, block }) => {
       if (block) patchPosts(queries, (post) => (post.person.id === id ? null : post));
       void queries.invalidateQueries();

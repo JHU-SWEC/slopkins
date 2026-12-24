@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { one } from "../joined";
 import { decodeCursor, encodeCursor, isTimestamp, isUuid } from "../page-cursor";
 import type { Page } from "../pagination";
 import { isPlaceholderUsername, type Profile } from "../profile/shared";
@@ -33,12 +34,6 @@ export async function getFollowPage(
     items: await withRelationships(supabase, viewer, result.items, true),
     nextCursor: result.hasMore && result.after ? encodeCursor(scope, [result.after.at, result.after.id]) : null,
   };
-}
-
-// Supabase can return a joined row as an object or a one-item list. Normalize it.
-function one<T>(value: unknown): T | null {
-  if (Array.isArray(value)) return (value[0] as T) ?? null;
-  return (value as T) ?? null;
 }
 
 /**
