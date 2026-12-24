@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { DishDetails, MenuDish, Nutrition } from "@slopkins/core/menu-types";
 import {
   dailyPercent,
@@ -11,6 +11,7 @@ import {
   type LabelRow,
 } from "@slopkins/core/nutrition";
 import { BasisToggle } from "./basis-toggle";
+import { CloseButton, useModal } from "@/lib/dialog";
 
 // Modal with a dish's full nutrition label. Pass null to close it.
 export function NutritionFacts({
@@ -29,7 +30,7 @@ export function NutritionFacts({
   onBasisChange: (basis: Basis) => void;
   onClose: () => void;
 }) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialogRef = useModal(dish !== null);
   // Ingredients aren't in the menu (they'd make every day's page much
   // bigger), so each label fetches its own the first time it opens.
   const [details, setDetails] = useState<Record<number, DishDetails | "error">>({});
@@ -49,19 +50,6 @@ export function NutritionFacts({
       cancelled = true;
     };
   }, [dishId, details, hallSlug, date]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (dish && !dialog.open) dialog.showModal();
-    if (!dish && dialog.open) dialog.close();
-  }, [dish]);
-  // A page Next hides stays mounted: never leave a modal open behind it.
-  // Closing fires onClose, so the label's dish is cleared too.
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    return () => dialog?.close();
-  }, []);
 
   const hasNutrition = dish && Object.values(dish.nutrition).some((value) => value !== null);
   // Per 100 g needs the serving weight; fall back to per serving without it.
@@ -84,14 +72,7 @@ export function NutritionFacts({
               <h2 className="font-serif text-[1.31rem] leading-[1.05]">{dish.name}</h2>
               <p className="mt-0.5 text-sm text-gray-500">{dish.station}</p>
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="-mr-1 rounded-full px-2 text-2xl leading-none text-gray-400 hover:text-gray-700"
-            >
-              ×
-            </button>
+            <CloseButton onClick={onClose} />
           </div>
 
           {dish.tags.length > 0 && (

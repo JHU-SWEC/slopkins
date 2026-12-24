@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
   CALORIE_TARGETS,
   CRAVINGS,
@@ -12,8 +12,9 @@ import {
   type Preferences,
   type ProteinGoal,
 } from "./build";
-import { loadHiddenList, unhideDish, type HiddenDish } from "./hidden";
+import { loadHiddenList, unhideDish } from "./hidden";
 import { CloseIcon } from "@/lib/icons";
+import { useModal } from "@/lib/dialog";
 
 const STORAGE_KEY = "slopkins:plate-builder";
 
@@ -57,43 +58,35 @@ function loadAnswers(): Answers {
  * mood for, dietary needs, whether macros matter (only when the menu posts
  * nutrition), and if so a protein goal and calorie range.
  */
-export function PlateBuilderSheet({
-  open,
-  hasNutrition,
-  onClose,
-  onBuild,
-}: {
-  open: boolean;
+export function PlateBuilderSheet({ open, onClose, ...questions }: QuestionsProps & { open: boolean }) {
+  const ref = useModal(open);
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      onClick={(event) => event.target === ref.current && onClose()}
+      aria-labelledby="plate-builder-title"
+      className="mx-auto mb-0 mt-auto w-full max-w-md rounded-t-[26px] bg-background p-0 text-foreground backdrop:bg-black/30 md:m-auto md:rounded-[26px]"
+    >
+      {open && <Questions onClose={onClose} {...questions} />}
+    </dialog>
+  );
+}
+
+type QuestionsProps = {
   /** The menu posts nutrition; without it the macros questions are skipped. */
   hasNutrition: boolean;
   onClose: () => void;
   onBuild: (prefs: Preferences) => void;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const [answers, setAnswers] = useState<Answers>(EMPTY);
+};
+
+/** Mounted fresh each time it opens: back at the first question, with last time's answers picked. */
+function Questions({ hasNutrition, onClose, onBuild }: QuestionsProps) {
+  const [answers, setAnswers] = useState(loadAnswers);
   const [step, setStep] = useState<Step>("craving");
   // Dishes you've hidden from built plates, listed on demand so they can come back.
-  const [hidden, setHidden] = useState<HiddenDish[]>([]);
+  const [hidden, setHidden] = useState(loadHiddenList);
   const [showHidden, setShowHidden] = useState(false);
-
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (open && !dialog.open) {
-      // Each opening starts over at the first question, with last time's answers picked.
-      setAnswers(loadAnswers());
-      setStep("craving");
-      setHidden(loadHiddenList());
-      setShowHidden(false);
-      dialog.showModal();
-    }
-    if (!open && dialog.open) dialog.close();
-  }, [open]);
-  // A page Next hides stays mounted: never leave a modal open behind it.
-  useEffect(() => {
-    const dialog = ref.current;
-    return () => dialog?.close();
-  }, []);
 
   const steps = stepsFor(answers, hasNutrition);
   const index = steps.indexOf(step);
@@ -131,129 +124,119 @@ export function PlateBuilderSheet({
   }
 
   return (
-    <dialog
-      ref={ref}
-      onClose={onClose}
-      onClick={(event) => event.target === ref.current && onClose()}
-      aria-labelledby="plate-builder-title"
-      className="mx-auto mb-0 mt-auto w-full max-w-md rounded-t-[26px] bg-background p-0 text-foreground backdrop:bg-black/30 md:m-auto md:rounded-[26px]"
-    >
-      {open && (
-        <div className="p-6 pb-8">
-          <div className="flex items-start gap-4">
-            <div className="min-w-0 flex-1">
-              <p className="text-[13px] text-gray-500">
-                Build me a plate · {index + 1} of {steps.length}
-              </p>
-              <h2 id="plate-builder-title" className="mt-1 font-serif text-[1.5rem] leading-[1.1]">
-                {step === "craving" && "What are you in the mood for?"}
-                {step === "diets" && "Any dietary needs?"}
-                {step === "macros" && "Do the macros of your meal matter to you?"}
-                {step === "protein" && "How much protein?"}
-                {step === "calories" && "About how many calories?"}
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="-mr-2 -mt-1 grid size-10 place-items-center text-gray-400 hover:text-foreground"
-            >
-              <CloseIcon />
-            </button>
-          </div>
+    <div className="p-6 pb-8">
+      <div className="flex items-start gap-4">
+        <div className="min-w-0 flex-1">
+          <p className="text-[13px] text-gray-500">
+            Build me a plate · {index + 1} of {steps.length}
+          </p>
+          <h2 id="plate-builder-title" className="mt-1 font-serif text-[1.5rem] leading-[1.1]">
+            {step === "craving" && "What are you in the mood for?"}
+            {step === "diets" && "Any dietary needs?"}
+            {step === "macros" && "Do the macros of your meal matter to you?"}
+            {step === "protein" && "How much protein?"}
+            {step === "calories" && "About how many calories?"}
+          </h2>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="-mr-2 -mt-1 grid size-10 place-items-center text-gray-400 hover:text-foreground"
+        >
+          <CloseIcon />
+        </button>
+      </div>
 
-          <div className="mt-5">
-            {step === "craving" && (
-              <Choices options={CRAVINGS} value={answers.craving} onPick={(craving) => answer({ craving })} />
-            )}
-            {step === "diets" && (
-              <>
-                <p className="-mt-2 mb-3 text-[13px] text-gray-500">
-                  Pick any that apply. Based on the menu&apos;s labels, so check a dish&apos;s label if an allergy matters.
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {DIETS.map((diet) => {
-                    const on = answers.diets.includes(diet.value);
-                    return (
-                      <button
-                        key={diet.value}
-                        type="button"
-                        aria-pressed={on}
-                        onClick={() => toggleDiet(diet.value)}
-                        className={`rounded-full border px-4 py-2 text-[15px] transition ${
-                          on ? "border-foreground bg-foreground text-background" : "border-gray-300 hover:bg-gray-100"
-                        }`}
-                      >
-                        {diet.label}
-                      </button>
-                    );
-                  })}
-                </div>
-                <PrimaryButton onClick={() => answer({})}>
-                  {answers.diets.length ? "Next" : "None, next"}
-                </PrimaryButton>
-              </>
-            )}
-            {step === "macros" && (
-              <Choices
-                options={[{ value: "yes", label: "Yes" }, { value: "no", label: "No, just good food" }]}
-                value={answers.macrosMatter === null ? null : answers.macrosMatter ? "yes" : "no"}
-                onPick={(value) => answer({ macrosMatter: value === "yes" })}
-              />
-            )}
-            {step === "protein" && (
-              <Choices options={PROTEIN_GOALS} value={answers.protein} onPick={(protein) => answer({ protein })} />
-            )}
-            {step === "calories" && (
-              <Choices
-                options={CALORIE_TARGETS.map((t) => ({ value: t.value, label: `${t.label} cal` }))}
-                value={answers.calories}
-                onPick={(calories) => answer({ calories })}
-              />
-            )}
-          </div>
-
-          {index > 0 && (
-            <button
-              type="button"
-              onClick={() => setStep(steps[index - 1])}
-              className="mt-4 text-sm text-gray-500 hover:text-foreground"
-            >
-              ← Back
-            </button>
-          )}
-          {step === "craving" && hidden.length > 0 && (
-            <div className="mt-4 text-[13px] text-gray-400">
-              <button
-                type="button"
-                aria-expanded={showHidden}
-                onClick={() => setShowHidden(!showHidden)}
-                className="underline underline-offset-4 hover:text-foreground"
-              >
-                {hidden.length} {hidden.length === 1 ? "dish" : "dishes"} hidden from built plates
-              </button>
-              {showHidden && (
-                <ul className="mt-2 max-h-48 overflow-y-auto">
-                  {hidden.map((dish) => (
-                    <li key={dish.id} className="flex items-center gap-3 border-b border-gray-200 py-1.5 last:border-b-0">
-                      <span className="min-w-0 flex-1 truncate text-gray-600">{dish.name}</span>
-                      <button
-                        type="button"
-                        onClick={() => setHidden(unhideDish(dish.id))}
-                        className="shrink-0 text-foreground hover:underline"
-                      >
-                        Unhide
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+      <div className="mt-5">
+        {step === "craving" && (
+          <Choices options={CRAVINGS} value={answers.craving} onPick={(craving) => answer({ craving })} />
+        )}
+        {step === "diets" && (
+          <>
+            <p className="-mt-2 mb-3 text-[13px] text-gray-500">
+              Pick any that apply. Based on the menu&apos;s labels, so check a dish&apos;s label if an allergy matters.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {DIETS.map((diet) => {
+                const on = answers.diets.includes(diet.value);
+                return (
+                  <button
+                    key={diet.value}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => toggleDiet(diet.value)}
+                    className={`rounded-full border px-4 py-2 text-[15px] transition ${
+                      on ? "border-foreground bg-foreground text-background" : "border-gray-300 hover:bg-gray-100"
+                    }`}
+                  >
+                    {diet.label}
+                  </button>
+                );
+              })}
             </div>
+            <PrimaryButton onClick={() => answer({})}>
+              {answers.diets.length ? "Next" : "None, next"}
+            </PrimaryButton>
+          </>
+        )}
+        {step === "macros" && (
+          <Choices
+            options={[{ value: "yes", label: "Yes" }, { value: "no", label: "No, just good food" }]}
+            value={answers.macrosMatter === null ? null : answers.macrosMatter ? "yes" : "no"}
+            onPick={(value) => answer({ macrosMatter: value === "yes" })}
+          />
+        )}
+        {step === "protein" && (
+          <Choices options={PROTEIN_GOALS} value={answers.protein} onPick={(protein) => answer({ protein })} />
+        )}
+        {step === "calories" && (
+          <Choices
+            options={CALORIE_TARGETS.map((t) => ({ value: t.value, label: `${t.label} cal` }))}
+            value={answers.calories}
+            onPick={(calories) => answer({ calories })}
+          />
+        )}
+      </div>
+
+      {index > 0 && (
+        <button
+          type="button"
+          onClick={() => setStep(steps[index - 1])}
+          className="mt-4 text-sm text-gray-500 hover:text-foreground"
+        >
+          ← Back
+        </button>
+      )}
+      {step === "craving" && hidden.length > 0 && (
+        <div className="mt-4 text-[13px] text-gray-400">
+          <button
+            type="button"
+            aria-expanded={showHidden}
+            onClick={() => setShowHidden(!showHidden)}
+            className="underline underline-offset-4 hover:text-foreground"
+          >
+            {hidden.length} {hidden.length === 1 ? "dish" : "dishes"} hidden from built plates
+          </button>
+          {showHidden && (
+            <ul className="mt-2 max-h-48 overflow-y-auto">
+              {hidden.map((dish) => (
+                <li key={dish.id} className="flex items-center gap-3 border-b border-gray-200 py-1.5 last:border-b-0">
+                  <span className="min-w-0 flex-1 truncate text-gray-600">{dish.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => setHidden(unhideDish(dish.id))}
+                    className="shrink-0 text-foreground hover:underline"
+                  >
+                    Unhide
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
       )}
-    </dialog>
+    </div>
   );
 }
 

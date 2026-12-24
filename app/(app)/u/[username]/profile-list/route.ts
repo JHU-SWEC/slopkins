@@ -1,43 +1,34 @@
-import { connection } from "next/server";
-import { getBasicProfile } from "@slopkins/core/profile/queries";
-import { getFollowPage } from "@slopkins/core/social/queries";
-import { getBookmarkPage, getRankingPage } from "@slopkins/core/ranking/pages";
 import { isCalendarDate } from "@slopkins/core/page-cursor";
-import { paginationErrorResponse, paginationResponse } from "@/lib/pagination";
-import { createClient, getSignedInUser } from "@/lib/supabase/server";
+import { PaginationError } from "@slopkins/core/pagination";
+import { getBasicProfile } from "@slopkins/core/profile/queries";
+import { getBookmarkPage, getRankingPage } from "@slopkins/core/ranking/pages";
+import { getFollowPage } from "@slopkins/core/social/queries";
+import { listRoute } from "@/lib/pagination";
 
-export async function GET(request: Request, { params }: { params: Promise<{ username: string }> }) {
-  await connection();
-  try {
-    const supabase = await createClient();
-    const { username } = await params;
-    const [{ data: { user } }, profile] = await Promise.all([
-      getSignedInUser(supabase), getBasicProfile(supabase, { username }),
-    ]);
-    if (!profile) return paginationResponse({ error: "Profile not found." }, 404);
-    const query = new URL(request.url).searchParams;
-    const date = query.get("day");
-    const windowEnd = query.get("window");
-    const order = query.get("order");
-    const cursor = query.get("cursor") ?? undefined;
+export function GET(request: Request, { params }: RouteContext<"/u/[username]/profile-list">) {
+  return listRoute(request, async ({ supabase, userId, query }) => {
+    const profile = await getBasicProfile(supabase, { username: (await params).username });
+    if (!profile) throw new PaginationError(404, "Profile not found.");
+    const cursor = query.get("cursor");
+
     const edges = query.get("edges");
     if (edges === "followers" || edges === "following") {
-      return paginationResponse(await getFollowPage(supabase, profile.id, edges, user?.id ?? null, cursor ?? ""));
+      return getFollowPage(supabase, profile.id, edges, userId, cursor ?? "");
     }
     const bookmarks = query.get("bookmarks");
     if (bookmarks === "dishes" || bookmarks === "plates") {
-      return paginationResponse(await getBookmarkPage(supabase, profile.id, user?.id ?? null, bookmarks, cursor ?? ""));
+      return getBookmarkPage(supabase, profile.id, userId, bookmarks, cursor ?? "");
     }
+    const date = query.get("day");
     if (date !== null) {
+      const windowEnd = query.get("window");
       if (!windowEnd || !isCalendarDate(date) || !isCalendarDate(windowEnd)) {
-        return paginationResponse({ error: "Invalid dining date." }, 400);
+        throw new PaginationError(400, "Invalid dining date.");
       }
-      return paginationResponse(await getRankingPage(supabase, profile.id, user?.id ?? null, "best", cursor,
-        { date, windowEnd }));
+      return getRankingPage(supabase, profile.id, userId, "best", cursor ?? undefined, { date, windowEnd });
     }
-    if (order !== "best" && order !== "worst") return paginationResponse({ error: "Invalid ranking order." }, 400);
-    return paginationResponse(await getRankingPage(supabase, profile.id, user?.id ?? null, order, cursor ?? ""));
-  } catch (error) {
-    return paginationErrorResponse(error);
-  }
+    const order = query.get("order");
+    if (order !== "best" && order !== "worst") throw new PaginationError(400, "Invalid ranking order.");
+    return getRankingPage(supabase, profile.id, userId, order, cursor ?? "");
+  });
 }

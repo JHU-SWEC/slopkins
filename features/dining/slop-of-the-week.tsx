@@ -1,10 +1,10 @@
-import Link from "next/link";
 import { connection } from "next/server";
 import { SerifScore } from "@/features/ranking/components/serif-score";
 import { listBox } from "@/features/ranking/components/styles";
 import { bandOf } from "@slopkins/core/ranking/score";
 import { createClient } from "@/lib/supabase/server";
 import { awardRows, awardsWeek, getWeeklyAwards } from "@slopkins/core/dining/queries";
+import { Row } from "./dish-list";
 
 /**
  * This week's best dish, worst dish ("slop of the week"), most divisive dish
@@ -55,17 +55,5 @@ export default async function SlopOfTheWeek() {
         ))}
       </ul>
     </section>
-  );
-}
-
-/** A row's layout; a link when it has somewhere to go. */
-function Row({ href, children }: { href?: string; children: React.ReactNode }) {
-  const className = "flex items-center gap-3 px-4 py-3.5";
-  return href ? (
-    <Link href={href} className={`${className} transition hover:bg-gray-50`}>
-      {children}
-    </Link>
-  ) : (
-    <div className={className}>{children}</div>
   );
 }

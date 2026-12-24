@@ -38,8 +38,8 @@ function plates(n: number) {
   return n === 0 ? "Not ranked yet" : n === 1 ? "1 plate" : `${n} plates`;
 }
 
-/** A row's layout; a link when it has somewhere to go. */
-function Row({ href, children }: { href?: string; children: React.ReactNode }) {
+/** A row's layout (here and in Slop of the Week); a link when it has somewhere to go. */
+export function Row({ href, children }: { href?: string; children: React.ReactNode }) {
   const className = "flex items-center gap-3 px-4 py-3.5";
   return href ? (
     <Link href={href} className={`${className} transition hover:bg-gray-50`}>

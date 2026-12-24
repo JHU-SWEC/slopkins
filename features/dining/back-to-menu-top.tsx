@@ -1,16 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowUpIcon } from "@/lib/icons";
+import { scrollBehavior } from "@/lib/scroll";
+import { TopPill } from "@/lib/top-pill";
 
 /** Where the pill goes: the hall tabs at the top of the page (HallHeading). */
 const TARGET = "menu-top";
 
 /**
- * A quiet pill at the top of the menu column, there only once you're
- * partway down a menu: back up to the hall's name, meal tabs and search. Sticky inside
- * the dining layout, so it centers over the column (not the window) and
- * stays clear of the plate bar at the bottom.
+ * A pill at the top of the menu column, there only once you're partway down a
+ * menu: back up to the hall's name, meal tabs and search.
  */
 export function BackToMenuTop() {
   const [shown, setShown] = useState(false);
@@ -31,25 +30,12 @@ export function BackToMenuTop() {
     };
   }, []);
 
-  function toMenuTop() {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.getElementById(TARGET)?.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
-  }
-
   return (
-    <div className="pointer-events-none sticky top-4 z-30 flex h-0 justify-center">
-      <button
-        type="button"
-        onClick={toMenuTop}
-        tabIndex={shown ? 0 : -1}
-        aria-hidden={!shown}
-        className={`flex h-8 items-center gap-1 rounded-full border border-gray-200 bg-background/90 pl-2.5 pr-3 text-[13px] text-gray-600 shadow-[0_2px_8px_rgb(0_0_0/0.08)] backdrop-blur transition duration-300 hover:text-foreground motion-reduce:transition-none ${
-          shown ? "pointer-events-auto translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
-        }`}
-      >
-        <ArrowUpIcon />
-        Top of menu
-      </button>
-    </div>
+    <TopPill
+      shown={shown}
+      onClick={() => document.getElementById(TARGET)?.scrollIntoView({ block: "start", behavior: scrollBehavior() })}
+    >
+      Top of menu
+    </TopPill>
   );
 }

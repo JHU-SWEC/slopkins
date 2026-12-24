@@ -8,7 +8,8 @@ import { Post } from "./post";
 import { POST_MUTATION_EVENT, type PostMutation } from "./post-mutation";
 import { BLOCKED_EVENT } from "@/features/auth-social/safety/shared";
 import type { FeedPost } from "@slopkins/core/feed/queries";
-import { ArrowUpIcon } from "@/lib/icons";
+import { scrollBehavior } from "@/lib/scroll";
+import { TopPill } from "@/lib/top-pill";
 
 const postKey = (post: FeedPost) => post.id;
 
@@ -73,7 +74,14 @@ function PostTraversal({ initial, latest, endpoint, signedIn, viewerId, automati
   const hasNew = latest.items.some((post) => !loaded.has(post.id));
   return (
     <>
-      <NewPostsPill shown={hasNew} onShow={reload} />
+      {/* Newer posts aren't pushed in on their own, which would shift what you're
+          reading: this goes back to the top and loads them. */}
+      <TopPill shown={hasNew} onClick={() => {
+        window.scrollTo({ top: 0, behavior: scrollBehavior() });
+        reload();
+      }}>
+        New posts
+      </TopPill>
       <ul className={className}>
         {list.items.map((item) => {
           if (mutations[item.id]?.deleted || blocked.has(item.person.id)) return null;
@@ -84,35 +92,5 @@ function PostTraversal({ initial, latest, endpoint, signedIn, viewerId, automati
       </ul>
       <PageControls list={list} reload={reload} />
     </>
-  );
-}
-
-/**
- * "New posts ↑": newer posts than the ones loaded are waiting. They aren't
- * pushed in on their own, which would shift what you're reading; tapping goes
- * back to the top and loads them. Styled and placed like the menu's "Top of
- * menu" pill: sticky over the column, clear of the bottom nav.
- */
-function NewPostsPill({ shown, onShow }: { shown: boolean; onShow: () => void }) {
-  function show() {
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
-    onShow();
-  }
-  return (
-    <div className="pointer-events-none sticky top-4 z-30 flex h-0 justify-center">
-      <button
-        type="button"
-        onClick={show}
-        tabIndex={shown ? 0 : -1}
-        aria-hidden={!shown}
-        className={`flex h-8 items-center gap-1 rounded-full border border-gray-200 bg-background/90 pl-2.5 pr-3 text-[13px] text-gray-600 shadow-[0_2px_8px_rgb(0_0_0/0.08)] backdrop-blur transition duration-300 hover:text-foreground motion-reduce:transition-none ${
-          shown ? "pointer-events-auto translate-y-0 opacity-100" : "-translate-y-2 opacity-0"
-        }`}
-      >
-        <ArrowUpIcon />
-        New posts
-      </button>
-    </div>
   );
 }
