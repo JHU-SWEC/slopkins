@@ -3,7 +3,7 @@
 // rules over the menu's own data, no AI: Nutrislice's diet and allergen tags,
 // nutrition, the main-dish guess (MenuDish.isMain) and community scores.
 import { isComposite, isCondiment, SKIP_STATIONS, type Meal } from "@/features/plate-scan/names";
-import type { MenuDish } from "@/lib/menu-parse";
+import type { MenuDish } from "@slopkins/core/menu-types";
 import { isSauce } from "./sauces";
 
 export type Craving = "chicken" | "beef" | "pork" | "fish" | "vegetarian" | "any";

@@ -1,7 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getInviteAppUrl } from "../invites/shared";
-import { reasonLabel, type ReportTarget } from "./shared";
+import { reasonLabel, type ReportTarget } from "@slopkins/core/safety/reasons";
 
 // Emails each new report to the team so nobody has to keep checking the
 // table. Uses the same Resend account and sender as friend invites. Without

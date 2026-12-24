@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { useDismiss } from "@/lib/use-dismiss";
-import { addDays, formatDay, weekStart } from "@/lib/dates";
+import { addDays, formatDay, weekStart } from "@slopkins/core/dates";
 import { ChevronDownIcon } from "@/lib/icons";
 
 export type MenuDay = {

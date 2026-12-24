@@ -1,13 +1,13 @@
 "use client";
 
-import { placeName } from "@/lib/halls";
+import { placeName } from "@slopkins/core/halls";
 import Image from "next/image";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { timeAgo } from "@/features/auth-social/activity/shared";
+import { timeAgo } from "@slopkins/core/activity/time";
 import { mealPhotoSrc } from "@/features/ranking/photo";
 import { editPostAction } from "./actions";
 import { publishPostMutation } from "./post-mutation";
-import type { FeedPost } from "./queries";
+import type { FeedPost } from "@slopkins/core/feed/queries";
 import { TagFriends } from "./tag-friends";
 import { button } from "@/lib/ui";
 

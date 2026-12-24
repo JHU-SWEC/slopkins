@@ -3,12 +3,12 @@ import { Suspense } from "react";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import {
   getBasicProfile,
-  getProfileData,
   getPlateCount,
+  getProfileData,
   getProfileTab,
   profileSelection,
-} from "@/features/auth-social/profile/queries";
-import { getRelationships } from "@/features/auth-social/social/queries";
+} from "@slopkins/core/profile/queries";
+import { getRelationships } from "@slopkins/core/social/queries";
 import { didIBlock } from "@slopkins/core/safety/blocks";
 import { ProfileView } from "@/features/auth-social/profile/profile-view";
 import { ProfileMessage, ProfileSkeleton } from "@/features/auth-social/profile/profile-shell";

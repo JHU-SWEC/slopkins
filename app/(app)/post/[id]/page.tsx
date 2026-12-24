@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Post } from "@/features/feed/post";
-import { getPostDetail } from "@/features/feed/pages";
-import { isBigintId } from "@/lib/page-cursor";
+import { getPostDetail } from "@slopkins/core/feed/pages";
+import { isBigintId } from "@slopkins/core/page-cursor";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { EmptyState, PAGE_TITLE } from "@/lib/ui";
 

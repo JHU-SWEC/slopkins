@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Avatar } from "@/features/auth-social/profile/avatar";
-import { avatarSrc, shownName } from "@/features/auth-social/profile/shared";
-import type { FeedComment } from "./queries";
+import { avatarSrc } from "@/features/auth-social/profile/shared";
+import { shownName } from "@slopkins/core/profile/shared";
+import type { FeedComment } from "@slopkins/core/feed/queries";
 
 type Suggestion = FeedComment["person"];
 

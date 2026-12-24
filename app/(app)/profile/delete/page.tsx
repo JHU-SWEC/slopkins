@@ -8,7 +8,7 @@ import { stopDeletingAccount } from "@/features/auth-social/delete-account/actio
 import { ConfirmUsername, DeleteButton } from "@/features/auth-social/delete-account/delete-form";
 import { signedInRecently } from "@/features/auth-social/delete-account/recent";
 import { DELETE_ACCOUNT_COOKIE } from "@/features/auth-social/delete-account/shared";
-import { getBasicProfile } from "@/features/auth-social/profile/queries";
+import { getBasicProfile } from "@slopkins/core/profile/queries";
 import { createClient } from "@/lib/supabase/server";
 import { PAGE_TITLE } from "@/lib/ui";
 

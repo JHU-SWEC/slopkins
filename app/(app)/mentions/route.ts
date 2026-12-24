@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { suggestPeople } from "@/features/auth-social/social/queries";
+import { suggestPeople } from "@slopkins/core/social/queries";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 
 // GET /mentions?q=<what follows the @>

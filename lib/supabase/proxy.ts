@@ -4,12 +4,9 @@ import {
   USERNAME_CHOSEN_COOKIE,
   USERNAME_CHOSEN_COOKIE_OPTIONS,
 } from "@/features/auth-social/profile/shared";
-import {
-  INVITE_PROMPT_COOKIE,
-  REFERRAL_COOKIE,
-  validReferralCode,
-} from "@/features/auth-social/invites/shared";
-import { getOnboardingProfile, giveDefaultUsername, hasChosenUsername } from "./onboarding";
+import { INVITE_PROMPT_COOKIE, REFERRAL_COOKIE } from "@/features/auth-social/invites/shared";
+import { validReferralCode } from "@slopkins/core/invites/code";
+import { getOnboardingProfile, giveDefaultUsername, hasChosenUsername } from "@slopkins/core/profile/onboarding";
 
 // Refreshes the Supabase auth session on each request (only calls Supabase
 // when the token is about to expire).

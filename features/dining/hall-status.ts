@@ -1,8 +1,8 @@
 import "server-only";
 import { connection } from "next/server";
-import { todayISO } from "@/lib/dates";
-import type { Hall } from "@/lib/halls";
-import { formatTime, hasStallHours, mealTiming, openTiming, servingNowIndex } from "@/lib/hours";
+import { todayISO } from "@slopkins/core/dates";
+import type { Hall } from "@slopkins/core/halls";
+import { formatTime, hasStallHours, mealTiming, openTiming, servingNowIndex } from "@slopkins/core/hours";
 import { getMenus } from "@/lib/menus";
 
 /** A hall's status when it serves nothing more today. */

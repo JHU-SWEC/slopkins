@@ -5,16 +5,16 @@ import { startTransition, useActionState, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { updateProfile, type EditProfileState } from "./actions";
 import { Avatar } from "./avatar";
-import { nameProblem } from "./name-rules";
+import { nameProblem } from "@slopkins/core/profile/name-rules";
 import {
   BIO_LIMIT,
   DISPLAY_NAME_LIMIT,
   GRADES,
   MAJOR_LIMIT,
   USERNAME_PATTERN,
-  avatarSrc,
   type Profile,
-} from "./shared";
+} from "@slopkins/core/profile/shared";
+import { avatarSrc } from "./shared";
 import { button } from "@/lib/ui";
 import { ChevronDownIcon } from "@/lib/icons";
 

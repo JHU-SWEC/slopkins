@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { ProfileMessage } from "../profile/profile-shell";
-import { getBasicProfile } from "../profile/queries";
-import { shownName } from "../profile/shared";
+import { getBasicProfile } from "@slopkins/core/profile/queries";
+import { shownName } from "@slopkins/core/profile/shared";
 import { FollowTabs } from "./follow-tabs";
 import { PagedPeople } from "./paged-people";
-import { getFollowCounts, getFollowPage } from "./queries";
+import { getFollowCounts, getFollowPage } from "@slopkins/core/social/queries";
 import { connection } from "next/server";
 import { PAGE_TITLE } from "@/lib/ui";
 

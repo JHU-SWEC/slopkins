@@ -1,13 +1,13 @@
 "use server";
 
-// Writes for meals and rankings. Reads are in queries.ts.
+// Writes for meals and rankings. Reads are in @slopkins/core/ranking/queries.
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { removeWantToTry, type DishList } from "@slopkins/core/ranking/dish-lists";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
-import { SENTIMENT_ORDER } from "./insertion";
+import { SENTIMENT_ORDER } from "@slopkins/core/ranking/insertion";
 import { logAndRankMeal, saveDish, unsaveDish, type SaveDishInput, type SaveMealInput } from "./save-meal";
-import type { RankPlateInput, RankedPlate } from "./types";
+import type { RankedPlate, RankPlateInput } from "@slopkins/core/ranking/types";
 
 export type ActionResult = { error?: string };
 

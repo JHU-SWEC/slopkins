@@ -2,16 +2,14 @@
 // Server-only: Nutrislice doesn't allow browser requests (no CORS).
 import "server-only";
 import { cacheLife } from "next/cache";
-import { todayISO, weekStart } from "@/lib/dates";
-import { getHall, type Hall } from "@/lib/halls";
-import { parseWeek, weekUrl, type DishDetails, type FullDish, type NutrisliceWeek } from "@/lib/menu-parse";
+import { todayISO, weekStart } from "@slopkins/core/dates";
+import { getHall, type Hall } from "@slopkins/core/halls";
+import { parseWeek, weekUrl, type NutrisliceWeek } from "@/lib/menu-parse";
+import type { DishDetails, FullDish, MenuTab } from "@slopkins/core/menu-types";
 import { stuceDishes } from "@/lib/stuce-menu";
 import { fetchSquareCatalog } from "@/lib/square-catalog";
 import { ambiguousIds, isSnapshotTabs, makeSnapshotTab, MENU_PAYLOAD_VERSION, readMenuWeek, staplesOf } from "@/lib/menu-snapshot";
-import type { MenuTab } from "@slopkins/core/menu-types";
 import { createAdminClient } from "@/lib/supabase/admin";
-
-export type { DishDetails, FullDish, MenuDish, MenuTab, Nutrition } from "@slopkins/core/menu-types";
 
 export function freshLeveringMenu(tabs: readonly MenuTab[], asOf = Date.now()) {
   return tabs.length > 0 && tabs.every((tab) =>

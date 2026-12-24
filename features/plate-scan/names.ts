@@ -1,6 +1,6 @@
 // Rules for which menu items can be suggested from a photo, tested against
 // real FFC and Nolan's menus (see names.test.ts).
-import type { HallMenu } from "@/lib/halls";
+import type { HallMenu } from "@slopkins/core/halls";
 
 export type Meal = NonNullable<HallMenu["meal"]>;
 

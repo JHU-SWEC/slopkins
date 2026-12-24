@@ -1,8 +1,8 @@
 import { connection } from "next/server";
-import { getBasicProfile } from "@/features/auth-social/profile/queries";
-import { getFollowPage } from "@/features/auth-social/social/queries";
-import { getBookmarkPage, getRankingPage } from "@/features/ranking/pages";
-import { isCalendarDate } from "@/lib/page-cursor";
+import { getBasicProfile } from "@slopkins/core/profile/queries";
+import { getFollowPage } from "@slopkins/core/social/queries";
+import { getBookmarkPage, getRankingPage } from "@slopkins/core/ranking/pages";
+import { isCalendarDate } from "@slopkins/core/page-cursor";
 import { paginationErrorResponse, paginationResponse } from "@/lib/pagination";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 

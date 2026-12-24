@@ -65,7 +65,7 @@ export const halls = [
   },
   {
     // The Bloomberg Student Center: one tab per stall, each with its own hours
-    // (lib/hours.ts).
+    // (packages/core/src/hours.ts).
     slug: "stuce",
     source: "transact",
     name: "Student Center",

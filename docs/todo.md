@@ -3,7 +3,7 @@
 Next features, in order.
 
 1. [x] **Dishes and rankings in Supabase, tied to profiles**
-   - Done in 875b142: meals, rankings, and comparisons are saved in Supabase (`features/ranking/queries.ts`, `features/ranking/actions.ts`).
+   - Done in 875b142: meals, rankings, and comparisons are saved in Supabase (`packages/core/src/ranking/queries.ts`, `features/ranking/actions.ts`).
 2. [x] **My list placed directly on the profile page**
    - Done in 0a50a85: it shows under Ranked dishes on the profile.
 3. [x] **Feed and Activity pages populated with real rankings, plus photo uploads (in Supabase)**
@@ -26,4 +26,4 @@ Next features, in order.
    - To support HEIC everywhere: lazy-load a HEIC decoder (e.g. `heic2any`, ~1 MB WebAssembly, LGPL libheif) only when one is picked. Skipped for now since it's rare (1 of 8 photos); revisit if people hit the message often.
 9. [ ] **Hours of operation for the dining halls**
    - Show each hall's hours on its card on `/dining` when there's no top-rated pick to show (e.g. "Dinner until 8pm" or "Closed · opens 7am"), since `ServingNow` (`features/dining/serving-now.tsx`) renders nothing after the last meal or when no main scores in the liked band.
-   - Nutrislice has no real hours: the school's `mon_start`/`mon_end` fields are disabled 7am–midnight placeholders. The hours would have to be entered by hand in `lib/halls.ts`, from JHU Dining.
+   - Nutrislice has no real hours: the school's `mon_start`/`mon_end` fields are disabled 7am–midnight placeholders. The hours would have to be entered by hand in `packages/core/src/halls.ts`, from JHU Dining.

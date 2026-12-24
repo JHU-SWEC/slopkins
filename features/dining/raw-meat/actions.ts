@@ -2,13 +2,13 @@
 
 // Raw meat reports: a student says a dish they were served today was raw or
 // undercooked. Everyone sees the alert (hall, dish, how many reports), never
-// who reported. Reads are in queries.ts; the table is in
+// who reported. Reads are in @slopkins/core/dining/raw-meat; the table is in
 // supabase/migrations/20261208120000_raw_meat_reports.sql.
 import { refresh } from "next/cache";
 import { isFoodId } from "@slopkins/core/menu-types";
-import { getHall } from "@/lib/halls";
+import { getHall } from "@slopkins/core/halls";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
-import { undoRawMeatReport } from "./queries";
+import { undoRawMeatReport } from "@slopkins/core/dining/raw-meat";
 import { reportRawMeat, type RawMeatInput } from "./report";
 
 export type RawMeatResult = { error?: string };

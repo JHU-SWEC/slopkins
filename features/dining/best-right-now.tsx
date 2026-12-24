@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { topPicks } from "@/features/dining/serving-now";
-import { halls } from "@/lib/halls";
+import { halls } from "@slopkins/core/halls";
 
 /**
  * One quiet line for the landing page: the best-rated main being served

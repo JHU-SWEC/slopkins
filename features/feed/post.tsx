@@ -1,19 +1,20 @@
 import { mealWhen } from "@slopkins/core/feed/text";
 import Image from "next/image";
-import { placeName } from "@/lib/halls";
+import { placeName } from "@slopkins/core/halls";
 import Link from "next/link";
 import { Avatar } from "@/features/auth-social/profile/avatar";
-import { avatarSrc, shownName } from "@/features/auth-social/profile/shared";
-import { timeAgo } from "@/features/auth-social/activity/shared";
+import { avatarSrc } from "@/features/auth-social/profile/shared";
+import { shownName } from "@slopkins/core/profile/shared";
+import { timeAgo } from "@slopkins/core/activity/time";
 import { SerifScore } from "@/features/ranking/components/serif-score";
 import { mealPhotoSrc } from "@/features/ranking/photo";
 import { LikeButton } from "./like-button";
-import type { CommentFocus } from "./pages";
+import type { CommentFocus } from "@slopkins/core/feed/pages";
 import { PostComments } from "./post-comments";
-import { plateTitle, titleNamesEvery } from "./plate-title";
+import { plateTitle, titleNamesEvery } from "@slopkins/core/feed/plate-title";
 import { PostMenu } from "./post-menu";
 import { SafetyMenu } from "@/features/auth-social/safety/safety-menu";
-import type { FeedComment, FeedPost, TaggedPerson } from "./queries";
+import type { FeedComment, FeedPost, TaggedPerson } from "@slopkins/core/feed/queries";
 import { SaveCount, SavePlateButton } from "./save-plate-button";
 
 /**

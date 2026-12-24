@@ -5,7 +5,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { getBasicProfile } from "../profile/queries";
+import { getBasicProfile } from "@slopkins/core/profile/queries";
 import { oauthUrl } from "../oauth";
 import { deleteAccount } from "./delete-account";
 import { signedInRecently } from "./recent";

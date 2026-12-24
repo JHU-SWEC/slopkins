@@ -1,8 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { DishDetails, MenuDish, Nutrition } from "@/lib/menus";
-import { dailyPercent, MACRO_ROWS, MINERAL_ROWS, nutritionFor, type Basis, type LabelRow } from "@/lib/nutrition";
+import type { DishDetails, MenuDish, Nutrition } from "@slopkins/core/menu-types";
+import {
+  dailyPercent,
+  MACRO_ROWS,
+  MINERAL_ROWS,
+  nutritionFor,
+  type Basis,
+  type LabelRow,
+} from "@slopkins/core/nutrition";
 import { BasisToggle } from "./basis-toggle";
 
 // Modal with a dish's full nutrition label. Pass null to close it.

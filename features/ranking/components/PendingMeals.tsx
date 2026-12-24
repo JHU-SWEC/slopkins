@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { mealTitle } from "../format";
-import type { MealWithDishes } from "../types";
+import { mealTitle } from "@slopkins/core/ranking/format";
+import type { MealWithDishes } from "@slopkins/core/ranking/types";
 import { listBox } from "./styles";
 
 /** Reminds you about plates you logged before ranking came first and haven't ranked yet. */

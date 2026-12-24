@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { getHall, halls, type Hall } from "@/lib/halls";
-import { addDays, canLogOn, formatDay, menuDays, pickMenuDate, todayISO } from "@/lib/dates";
-import { servingNowIndex } from "@/lib/hours";
+import { getHall, halls, type Hall } from "@slopkins/core/halls";
+import { addDays, canLogOn, formatDay, menuDays, pickMenuDate, todayISO } from "@slopkins/core/dates";
+import { servingNowIndex } from "@slopkins/core/hours";
 import { freshLeveringMenu, getMenus, listMenus, withoutMacros } from "@/lib/menus";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { PendingMealsList } from "@/features/ranking/components/PendingMeals";
@@ -12,7 +12,7 @@ import {
   getFavoriteFoodIds,
   getMealsWithPendingDishes,
   getWantToTryFoodIds,
-} from "@/features/ranking/queries";
+} from "@slopkins/core/ranking/queries";
 import { DayMenu, type MenuDay } from "./day-switcher";
 import { HallFriends, HallHeading } from "./hall-heading";
 import { MenuPicker } from "./menu-picker";
@@ -20,7 +20,7 @@ import { extendedScanTabEnabled, plateScanEnabled } from "@/features/plate-scan/
 import { plateBuilderEnabled } from "@/features/plate-builder/flag";
 import { getFriendsByHall } from "@/features/dining/hall-summaries";
 import { RawMeatAlerts } from "@/features/dining/raw-meat/alert-list";
-import { getMyRawMeatReports, getRawMeatAlerts } from "@/features/dining/raw-meat/queries";
+import { getMyRawMeatReports, getRawMeatAlerts } from "@slopkins/core/dining/raw-meat";
 
 // Cache Components needs at least one param to prerender.
 export function generateStaticParams() {

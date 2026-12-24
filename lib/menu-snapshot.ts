@@ -1,6 +1,7 @@
-import { addDays } from "./dates";
-import { parseWeek, type FullDish, type MenuDish, type NutrisliceWeek } from "./menu-parse";
-import type { HallMenu } from "./halls";
+import { addDays } from "@slopkins/core/dates";
+import { parseWeek, type NutrisliceWeek } from "./menu-parse";
+import type { FullDish, MenuDish } from "@slopkins/core/menu-types";
+import type { HallMenu } from "@slopkins/core/halls";
 
 export const MENU_PAYLOAD_VERSION = 1;
 

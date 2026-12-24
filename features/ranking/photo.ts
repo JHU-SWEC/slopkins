@@ -1,7 +1,5 @@
 import { LONGEST_SIDE, mealPhotoSrc as mealPhotoSrcAt, QUALITY } from "@slopkins/core/ranking/photo";
 
-export { MAX_MEAL_PHOTO_BYTES, MEAL_PHOTO_BUCKET, MEAL_PHOTO_PATH } from "@slopkins/core/ranking/photo";
-
 /** Public URL for a stored meal photo. */
 export function mealPhotoSrc(path: string): string {
   return mealPhotoSrcAt(process.env.NEXT_PUBLIC_SUPABASE_URL!, path);

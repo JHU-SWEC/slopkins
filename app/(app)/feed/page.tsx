@@ -6,7 +6,7 @@ import { FeedInvites } from "@/features/auth-social/invites/feed-invites";
 import { getInviteEmailConfig } from "@/features/auth-social/invites/email-config";
 import { getInviteAppUrl, INVITE_PROMPT_COOKIE, winterInvitesLeft } from "@/features/auth-social/invites/shared";
 import { PagedPosts } from "@/features/feed/paged-posts";
-import { getPostPage } from "@/features/feed/pages";
+import { getPostPage } from "@slopkins/core/feed/pages";
 import { Logo } from "../logo";
 import { BadgeProgress } from "@/features/badges/badge-progress";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";

@@ -1,5 +1,5 @@
-import { getCommentsPage } from "@/features/feed/pages";
-import { isBigintId } from "@/lib/page-cursor";
+import { getCommentsPage } from "@slopkins/core/feed/pages";
+import { isBigintId } from "@slopkins/core/page-cursor";
 import { paginationErrorResponse, paginationResponse } from "@/lib/pagination";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 

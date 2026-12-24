@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { plateTitle } from "@/features/feed/plate-title";
+import { plateTitle } from "@slopkins/core/feed/plate-title";
 import { mealPhotoSrc } from "../photo";
 
 // Building blocks shared by the profile's list tabs (Rankings, Want to Try), so

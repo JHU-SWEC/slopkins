@@ -13,13 +13,9 @@ import { Avatar } from "./avatar";
 import { ShareButton } from "./share-button";
 import { SafetyMenu } from "../safety/safety-menu";
 import { UnblockButton } from "../safety/unblock-button";
-import type { getProfileTab, profileSelection } from "./queries";
-import {
-  avatarSrc,
-  isPlaceholderUsername,
-  shownName,
-  type ProfileData,
-} from "./shared";
+import type { getProfileTab, profileSelection } from "@slopkins/core/profile/queries";
+import { avatarSrc } from "./shared";
+import { isPlaceholderUsername, shownName, type ProfileData } from "@slopkins/core/profile/shared";
 
 /** How the person looking at the page relates to this profile. */
 export type Viewer = {

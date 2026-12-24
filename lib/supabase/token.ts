@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "./database.types";
+import type { Database } from "@slopkins/core/database.types";
 
 // For /api/v1, which the iPhone app calls. The login is the Supabase access
 // token in the Authorization header and nothing else: cookies are ignored, so

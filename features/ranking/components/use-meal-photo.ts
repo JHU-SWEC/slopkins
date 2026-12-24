@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { MAX_MEAL_PHOTO_BYTES, MEAL_PHOTO_BUCKET, shrinkPhoto } from "../photo";
+import { MAX_MEAL_PHOTO_BYTES, MEAL_PHOTO_BUCKET } from "@slopkins/core/ranking/photo";
+import { shrinkPhoto } from "../photo";
 
 export type MealPhoto = {
   /** Storage path once uploaded, for logAndRankMealAction. */

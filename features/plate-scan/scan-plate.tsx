@@ -8,8 +8,8 @@
 // (or the station vectors) until the button mounts; the model and worker load
 // only after a photo is chosen.
 import { useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
-import { stationLabel } from "@/lib/halls";
-import type { MenuDish } from "@/lib/menu-parse";
+import { stationLabel } from "@slopkins/core/halls";
+import type { MenuDish } from "@slopkins/core/menu-types";
 import { button } from "@/lib/ui";
 import { buildCandidates, dishCandidates, isNatureBarItem, unambiguousDishes } from "./candidates";
 import { createScanner, fetchEmbeddings, FIRST_DOWNLOAD_MB, isModelCached, rankStations, recordScan, requestPersist, type Embeddings, type Scanner, type StationResults } from "./client";

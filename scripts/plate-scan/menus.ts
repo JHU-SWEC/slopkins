@@ -1,10 +1,10 @@
 // Fetches FFC and Nolan's meal menus from Nutrislice for the plate-scan
 // scripts, parsed exactly like the app (lib/menu-parse.ts).
-import { addDays, todayISO, weekStart } from "@/lib/dates";
-import { halls } from "@/lib/halls";
-import { parseWeek, weekUrl, type FullDish } from "@/lib/menu-parse";
+import { addDays, todayISO, weekStart } from "@slopkins/core/dates";
+import { halls } from "@slopkins/core/halls";
+import { parseWeek, weekUrl } from "@/lib/menu-parse";
+import type { FullDish, MenuDish } from "@slopkins/core/menu-types";
 import type { Meal } from "@/features/plate-scan/names";
-import type { MenuDish } from "@/lib/menu-parse";
 import { isExtendedScanHall } from "@/features/plate-scan/flag";
 
 export type CaptureDish = Pick<MenuDish, "id" | "name" | "station" | "isMain">;

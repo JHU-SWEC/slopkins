@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { after } from "next/server";
 import { fail, type Failure } from "@/lib/api";
 import { emailReport } from "./report-email";
-import { MAX_REPORT_DETAILS, REPORT_REASONS, type ReportTarget } from "./shared";
+import { MAX_REPORT_DETAILS, REPORT_REASONS, type ReportTarget } from "@slopkins/core/safety/reasons";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isId = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0;

@@ -3,17 +3,17 @@
 import Image, { getImageProps } from "next/image";
 import { startTransition, useEffect, useState, ViewTransition } from "react";
 import {
-  SENTIMENT_ORDER,
   applyAnswer,
   beginSearch,
   getMaxComparisons,
   getNextComparison,
   getSentimentGroup,
-} from "../insertion";
-import { mealTitle, plateName } from "../format";
+  SENTIMENT_ORDER,
+} from "@slopkins/core/ranking/insertion";
+import { mealTitle, plateName } from "@slopkins/core/ranking/format";
 import { mealPhotoSrc } from "../photo";
-import type { MealWithDishes, RankPlateInput, RankedPlate, Sentiment } from "../types";
-import { formatDay, todayISO } from "@/lib/dates";
+import type { MealWithDishes, RankedPlate, RankPlateInput, Sentiment } from "@slopkins/core/ranking/types";
+import { formatDay, todayISO } from "@slopkins/core/dates";
 import { button } from "@/lib/ui";
 import { SENTIMENT_LABELS } from "./styles";
 

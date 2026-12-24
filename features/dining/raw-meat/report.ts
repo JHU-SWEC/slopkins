@@ -1,8 +1,8 @@
 import "server-only";
 import { isFoodId } from "@slopkins/core/menu-types";
 import { fail, type Failure } from "@/lib/api";
-import { todayISO } from "@/lib/dates";
-import { getHall } from "@/lib/halls";
+import { todayISO } from "@slopkins/core/dates";
+import { getHall } from "@slopkins/core/halls";
 import { getMenus } from "@/lib/menus";
 import { createAdminClient } from "@/lib/supabase/admin";
 

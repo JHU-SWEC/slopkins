@@ -7,7 +7,7 @@ Log a meal, then rank the plate as a whole. Schema: [docs/database-schema.md](..
 
 1. **Log** (`/dining/[slug]`, picked from the campus map or the list at `/dining`, or the hall tabs on a hall's page). Tap what you had (or scan your plate); the bar lists them back. Any plate can be ranked, sides and all.
    - The arrow opens `/rank` with the meal as an unsaved draft (`draft.ts`, in sessionStorage). Nothing is written yet. There's no "log only": every plate gets ranked.
-   - Any day the menu can be browsed for, up to today, can be logged: last week and this week, so 7 to 13 days back (`canLogOn` in `lib/dates.ts`, mirrored by `log_meal`). That covers a late dinner ranked after midnight or a forgotten meal. The meal is saved on the menu's day (`meals.eaten_on`, from the draft's `serviceDate`), not the day it's ranked. Later days are browse-only; scanning is today only.
+   - Any day the menu can be browsed for, up to today, can be logged: last week and this week, so 7 to 13 days back (`canLogOn` in `packages/core/src/dates.ts`, mirrored by `log_meal`). That covers a late dinner ranked after midnight or a forgotten meal. The meal is saved on the menu's day (`meals.eaten_on`, from the draft's `serviceDate`), not the day it's ranked. Later days are browse-only; scanning is today only.
    - The menu lists the day's mains best-first ("Best today", by `dish_scores`), then the rest, then "Always here": dishes served every day that week (`MenuTab.staples`, from the cached week in `lib/menus.ts`).
 2. **Rank** (`/rank`). The whole plate:
    - "How was it?": Loved it / It was fine / Not for me (liked / fine / disliked). A new plate can get a photo and caption on this step.
@@ -29,16 +29,23 @@ Plates replaced per-dish ranking on 2026-11-26. The old `rankings`, `comparisons
 
 ## Code
 
+The rules and reads shared with the iPhone app are in `packages/core/src/ranking/`:
+
 | file | what |
 | ---- | ---- |
-| `queries.ts` | Server reads: a user's ranked plates, one meal, meals waiting to be ranked. |
-| `save-meal.ts` | Saving a meal or a dish from a menu, shared by the server actions and the iPhone app's `/api/v1` routes: `logAndRankMeal`, `saveDish`. |
-| `actions.ts` | Server actions: `logAndRankMealAction`, `rankPlateAction` (`rank_plate`), `rerankPlateAction` / `skipPlateAction` (`meal_dishes` updates). |
+| `queries.ts` | Reads: a user's ranked plates, one meal, meals waiting to be ranked. |
 | `format.ts` | `mealTitle`, e.g. "FFC · Lunch", and `mealDate`. |
 | `insertion.ts` | Binary search over a sentiment group. |
 | `score.ts` | Band scores. |
+
+The website's own code is here:
+
+| file | what |
+| ---- | ---- |
+| `save-meal.ts` | Saving a meal or a dish from a menu, shared by the server actions and the iPhone app's `/api/v1` routes: `logAndRankMeal`, `saveDish`. |
+| `actions.ts` | Server actions: `logAndRankMealAction`, `rankPlateAction` (`rank_plate`), `rerankPlateAction` (`meal_dishes` updates), `setSavedAction` (Want to Try and favorites). |
 | `components/RankMeal.tsx` | Rank step + summary for one meal. |
-| `components/RankPlate.tsx` | Verdict / compare / comment for one plate. |
+| `components/RankPlate.tsx` | Verdict / compare for one plate. |
 | `components/PendingMeals.tsx` | "Plate to rank" banner. |
 | `components/rankings-list.tsx` | The profile's Rankings tab: ranked plates as numbered rows with a Best / Worst switch (`/my-list` redirects to yours). |
 | `components/serif-score.tsx` | A score as a number in its verdict color, the one score style everywhere (feed, Rankings, eatmap, Slop of the Week). |

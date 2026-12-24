@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PageControls, usePagedList } from "@/lib/use-paged-list";
-import { mealDate, mealTitle } from "../format";
-import type { RankedPlate } from "../types";
-import type { RankingOrder, RankingPage } from "../pages";
+import { mealDate, mealTitle } from "@slopkins/core/ranking/format";
+import type { RankedPlate } from "@slopkins/core/ranking/types";
+import type { RankingOrder, RankingPage } from "@slopkins/core/ranking/pages";
 import { EmptyState } from "@/lib/ui";
 import { LIST_BOX, ListCount, ListRow, PlateThumb, RowText, plateNameFrom } from "./list-row";
 import { SerifScore } from "./serif-score";

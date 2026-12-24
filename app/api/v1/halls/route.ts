@@ -3,7 +3,7 @@ import type { ApiHalls } from "@slopkins/core/api/types";
 import { hallStatus } from "@/features/dining/hall-status";
 import { topPicks } from "@/features/dining/serving-now";
 import { guarded, publicJson } from "@/lib/api";
-import { halls } from "@/lib/halls";
+import { halls } from "@slopkins/core/halls";
 import { createPublicClient } from "@/lib/supabase/token";
 
 // GET /api/v1/halls: each hall's status now and its top dish.

@@ -4,7 +4,13 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { publishPostMutation } from "@/features/feed/post-mutation";
 import { button } from "@/lib/ui";
 import { blockUserAction, reportAction } from "./actions";
-import { MAX_REPORT_DETAILS, publishUserBlocked, REPORT_REASONS, type ReportReason, type ReportTarget } from "./shared";
+import {
+  MAX_REPORT_DETAILS,
+  REPORT_REASONS,
+  type ReportReason,
+  type ReportTarget,
+} from "@slopkins/core/safety/reasons";
+import { publishUserBlocked } from "./shared";
 
 const NOUN = { post: "post", comment: "comment", profile: "profile" } as const;
 

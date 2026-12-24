@@ -6,12 +6,12 @@ import Link from "next/link";
 import { BaseMapSvg } from "@/features/dining/map/base-map-svg";
 import { CampusMap, HallMarkers } from "@/features/dining/map/campus-map";
 import { SENTIMENT_STYLES } from "@/features/ranking/components/styles";
-import { bandOf, formatScore } from "@/features/ranking/score";
-import { halls } from "@/lib/halls";
-import { todayISO } from "@/lib/dates";
+import { bandOf, formatScore } from "@slopkins/core/ranking/score";
+import { halls } from "@slopkins/core/halls";
+import { todayISO } from "@slopkins/core/dates";
 import { createClient } from "@/lib/supabase/server";
 import { RawMeatAlerts } from "@/features/dining/raw-meat/alert-list";
-import { getRawMeatAlerts } from "@/features/dining/raw-meat/queries";
+import { getRawMeatAlerts } from "@slopkins/core/dining/raw-meat";
 
 // Menus opens here: the campus map with every hall on it, and the same halls
 // in a list under it, each with its top-rated dish and score. Pick a hall to

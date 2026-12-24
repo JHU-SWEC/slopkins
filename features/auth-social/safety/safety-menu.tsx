@@ -5,7 +5,8 @@ import { BLOCK_EXPLAINED } from "@slopkins/core/social/writes";
 import { button } from "@/lib/ui";
 import { blockUserAction, unblockUserAction } from "./actions";
 import { ReportDialog } from "./report-dialog";
-import { publishUserBlocked, type ReportTarget } from "./shared";
+import { publishUserBlocked } from "./shared";
+import type { ReportTarget } from "@slopkins/core/safety/reasons";
 
 const NOUN = { post: "post", comment: "comment", profile: "profile" } as const;
 

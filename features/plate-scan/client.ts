@@ -4,7 +4,7 @@ import { OVERVIEW_CROPS } from "./crops";
 import "client-only";
 import { createClient } from "@/lib/supabase/client";
 import { isStationItem, stationItems, type Group } from "./candidates";
-import type { MenuDish } from "@/lib/menu-parse";
+import type { MenuDish } from "@slopkins/core/menu-types";
 import { decodeEmbedding, encodeEmbedding } from "./codec";
 import { CLIP_MODEL, CLIP_REVISION, MODEL, TUNED_MODEL, tunedEmbeddingsEnabled, VISION_DTYPE } from "./model";
 import { normalizeName, type Meal } from "./names";

@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { SerifScore } from "@/features/ranking/components/serif-score";
 import { listBox } from "@/features/ranking/components/styles";
-import { bandOf } from "@/features/ranking/score";
-import { getHall } from "@/lib/halls";
-import type { DishListing } from "./queries";
+import { bandOf } from "@slopkins/core/ranking/score";
+import { getHall } from "@slopkins/core/halls";
+import type { DishListing } from "@slopkins/core/dining/queries";
 
 /**
  * Dishes as hairline-split rows, like Slop of the Week: name in the serif,

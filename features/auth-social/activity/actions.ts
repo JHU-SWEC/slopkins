@@ -1,8 +1,9 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { acknowledgeActivity, readActivityReceipt } from "./pages";
-import type { ActivityWatermarks } from "./page-types";
+import { acknowledgeActivity } from "@slopkins/core/activity/social";
+import { readActivityReceipt } from "./pages";
+import type { ActivityWatermarks } from "@slopkins/core/activity/types";
 
 /**
  * Remember when you last opened Activity, so the next visit (on any device)

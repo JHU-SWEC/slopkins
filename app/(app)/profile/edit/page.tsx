@@ -3,13 +3,10 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
-import {
-  getBasicProfile,
-  getProfileDetails,
-} from "@/features/auth-social/profile/queries";
+import { getBasicProfile, getProfileDetails } from "@slopkins/core/profile/queries";
 import { EditProfileForm } from "@/features/auth-social/profile/edit-profile-form";
 import { ProfileMessage } from "@/features/auth-social/profile/profile-shell";
-import { isPlaceholderUsername, suggestUsername } from "@/features/auth-social/profile/shared";
+import { isPlaceholderUsername, suggestUsername } from "@slopkins/core/profile/shared";
 import { connection } from "next/server";
 import { PAGE_TITLE } from "@/lib/ui";
 

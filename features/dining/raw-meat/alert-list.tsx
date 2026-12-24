@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { getHall } from "@/lib/halls";
-import type { RawMeatAlert } from "./queries";
+import { getHall } from "@slopkins/core/halls";
+import type { RawMeatAlert } from "@slopkins/core/dining/raw-meat";
 
 // The red "Raw meat reported" box. On a hall's menu it lists that hall's
 // reported dishes; on the All halls page (showHall) it lists every hall's,

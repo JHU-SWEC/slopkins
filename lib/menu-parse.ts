@@ -11,8 +11,6 @@ export function weekUrl(schoolSlug: string, menuTypeSlug: string, sunday: string
   return `${NUTRISLICE}/weeks/school/${schoolSlug}/menu-type/${menuTypeSlug}/${y}/${m}/${d}/`;
 }
 
-export type { DishDetails, FullDish, MenuDish, Nutrition } from "@slopkins/core/menu-types";
-
 // Only the Nutrislice fields we use.
 export type NutrisliceWeek = {
   days?: {

@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { getPostPage } from "@/features/feed/pages";
+import { getPostPage } from "@slopkins/core/feed/pages";
 import { paginationErrorResponse, paginationResponse } from "@/lib/pagination";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 

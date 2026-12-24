@@ -1,8 +1,8 @@
 import { connection, type NextRequest } from "next/server";
 import type { ApiMenus } from "@slopkins/core/api/types";
 import { apiError, fail, guarded, privateJson, publicJson } from "@/lib/api";
-import { canLogOn, menuDays, todayISO } from "@/lib/dates";
-import { getHall } from "@/lib/halls";
+import { canLogOn, menuDays, todayISO } from "@slopkins/core/dates";
+import { getHall } from "@slopkins/core/halls";
 import { getMenus, listMenus, withoutMacros } from "@/lib/menus";
 import { getTokenUser } from "@/lib/supabase/token";
 

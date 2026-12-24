@@ -1,5 +1,5 @@
-import type { MenuDish, Nutrition } from "@/lib/menu-parse";
-import { mealTotals } from "@/lib/nutrition";
+import type { MenuDish, Nutrition } from "@slopkins/core/menu-types";
+import { mealTotals } from "@slopkins/core/nutrition";
 import { CALORIE_TARGETS, PROTEIN_GOALS, type Preferences } from "./build";
 
 /** One dish's macros for one serving, for the line under its name: "668 cal · 53g protein · 61g carbs · 28g fat". */

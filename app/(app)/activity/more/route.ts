@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { getOlderActivity } from "@/features/auth-social/activity/pages";
+import { getOlderActivity } from "@slopkins/core/activity/social";
 import { paginationErrorResponse, paginationResponse } from "@/lib/pagination";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 

@@ -3,11 +3,11 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PageControls, usePagedList } from "@/lib/use-paged-list";
-import type { PostPage } from "./pages";
+import type { PostPage } from "@slopkins/core/feed/pages";
 import { Post } from "./post";
 import { POST_MUTATION_EVENT, type PostMutation } from "./post-mutation";
 import { BLOCKED_EVENT } from "@/features/auth-social/safety/shared";
-import type { FeedPost } from "./queries";
+import type { FeedPost } from "@slopkins/core/feed/queries";
 import { ArrowUpIcon } from "@/lib/icons";
 
 const postKey = (post: FeedPost) => post.id;

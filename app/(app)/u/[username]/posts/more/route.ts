@@ -1,6 +1,6 @@
 import { connection } from "next/server";
-import { getBasicProfile } from "@/features/auth-social/profile/queries";
-import { getPostPage } from "@/features/feed/pages";
+import { getBasicProfile } from "@slopkins/core/profile/queries";
+import { getPostPage } from "@slopkins/core/feed/pages";
 import { paginationErrorResponse, paginationResponse } from "@/lib/pagination";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 

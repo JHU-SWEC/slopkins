@@ -2,7 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { SerifScore } from "@/features/ranking/components/serif-score";
 import { listBox } from "@/features/ranking/components/styles";
-import { bandOf } from "@/features/ranking/score";
+import { bandOf } from "@slopkins/core/ranking/score";
 import { createClient } from "@/lib/supabase/server";
 import { awardRows, awardsWeek, getWeeklyAwards } from "@slopkins/core/dining/queries";
 

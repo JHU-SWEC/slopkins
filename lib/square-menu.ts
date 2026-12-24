@@ -6,7 +6,7 @@
 // documented, so it may change: a failed fetch or parse only empties this hall.
 import { createHash } from "node:crypto";
 import { parseFragment, type DefaultTreeAdapterTypes } from "parse5";
-import type { FullDish, Nutrition } from "@/lib/menu-parse";
+import type { FullDish, Nutrition } from "@slopkins/core/menu-types";
 
 const STORE = "https://cdn5.editmysite.com/app/store/api/v28/editor/users/131955431/sites/622901233451170084";
 const PER_PAGE = 100; // Square's maximum
@@ -17,7 +17,7 @@ export function squareProductsUrl(page: number) {
 }
 
 /**
- * Square category id -> the hall's tab (lib/halls.ts) and the station heading
+ * Square category id -> the hall's tab (packages/core/src/halls.ts) and the station heading
  * inside it. Keyed by id so renames on Square (the bakery is "Bakey") don't
  * move dishes. Products in a category not listed here land in Snacks under
  * their Square category name.

@@ -3,9 +3,10 @@ import Link from "next/link";
 import type { ActivityItem, FavoriteOnMenuItem, PostRef } from "@slopkins/core/activity/types";
 import { mealPhotoSrc } from "@/features/ranking/photo";
 import { Avatar } from "../profile/avatar";
-import { avatarSrc, shownName } from "../profile/shared";
+import { avatarSrc } from "../profile/shared";
+import { shownName } from "@slopkins/core/profile/shared";
 import { FollowButton } from "../social/follow-button";
-import { timeAgo } from "./shared";
+import { timeAgo } from "@slopkins/core/activity/time";
 import { FavoriteIcon } from "@/lib/icons";
 
 // Two groups: New (since your last visit) and Earlier (everything else).

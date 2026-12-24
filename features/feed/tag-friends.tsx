@@ -2,8 +2,9 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Avatar } from "@/features/auth-social/profile/avatar";
-import { avatarSrc, shownName } from "@/features/auth-social/profile/shared";
-import type { TaggedPerson } from "./queries";
+import { avatarSrc } from "@/features/auth-social/profile/shared";
+import { shownName } from "@slopkins/core/profile/shared";
+import type { TaggedPerson } from "@slopkins/core/feed/queries";
 
 /** Same cap as log_meal and set_meal_tags. */
 const MAX_TAGS = 10;

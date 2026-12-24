@@ -2,10 +2,11 @@ import "server-only";
 import { getFriendsByHall as readFriendsByHall } from "@slopkins/core/dining/friends";
 import { cache } from "react";
 import { connection } from "next/server";
-import { avatarSrc, shownName } from "@/features/auth-social/profile/shared";
+import { avatarSrc } from "@/features/auth-social/profile/shared";
+import { shownName } from "@slopkins/core/profile/shared";
 import { topPicks } from "@/features/dining/serving-now";
 import { CLOSED, hallStatus } from "@/features/dining/hall-status";
-import { halls, type HallSlug } from "@/lib/halls";
+import { halls, type HallSlug } from "@slopkins/core/halls";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 
 export type Friend = { id: string; name: string; avatar: string | null };

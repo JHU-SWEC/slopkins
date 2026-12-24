@@ -1,16 +1,19 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { startOfDay, todayISO } from "@/lib/dates";
-import { halls } from "@/lib/halls";
+import { startOfDay, todayISO } from "@slopkins/core/dates";
+import { halls } from "@slopkins/core/halls";
 import { getNotificationMenu } from "@/lib/menus";
-import { PaginationError } from "@/lib/pagination";
+import { PaginationError } from "@slopkins/core/pagination";
 import { readSocial, readState } from "@slopkins/core/activity/social";
-import type { FavoriteOnMenuItem, MenuPlace } from "@slopkins/core/activity/types";
-import { activityTimestamp } from "./shared";
-import type { ActivityBadgeData, ActivityWatermarks } from "./page-types";
+import type {
+  ActivityBadgeData,
+  ActivityWatermarks,
+  FavoriteOnMenuItem,
+  MenuPlace,
+} from "@slopkins/core/activity/types";
+import { activityTimestamp } from "@slopkins/core/activity/time";
 
-export { acknowledgeActivity, getOlderActivity } from "@slopkins/core/activity/social";
 
 type Favorites = { items: FavoriteOnMenuItem[]; status: "complete" | "partial" | "unavailable" };
 const RECEIPT_LIFETIME = 10 * 60_000;

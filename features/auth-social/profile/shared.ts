@@ -2,8 +2,6 @@
 // its Supabase address. Used by both server code and browser code.
 import { avatarSrc as avatarSrcAt } from "@slopkins/core/profile/shared";
 
-export * from "@slopkins/core/profile/shared";
-
 /**
  * Cookie the proxy sets (to the user's id) once it has seen they picked a
  * username, so it only asks the database once per browser. See lib/supabase/proxy.ts.

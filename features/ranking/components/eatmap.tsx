@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PageControls, usePagedList } from "@/lib/use-paged-list";
-import { placeName } from "@/lib/halls";
-import { addDays, formatDay, todayISO } from "@/lib/dates";
-import { eatmapStats, MONTHS, monthBlocks } from "../eatmap-data";
-import type { EatmapData, EatmapPlate, RankingPage } from "../pages";
+import { placeName } from "@slopkins/core/halls";
+import { addDays, formatDay, todayISO } from "@slopkins/core/dates";
+import { eatmapStats, monthBlocks, MONTHS } from "@slopkins/core/ranking/eatmap-data";
+import type { EatmapData, EatmapPlate, RankingPage } from "@slopkins/core/ranking/pages";
 import { SerifScore } from "./serif-score";
 
 /** Largest a square gets on wide screens, in px (smaller on phones). */

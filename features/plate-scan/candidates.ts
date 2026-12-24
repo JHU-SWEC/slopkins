@@ -3,7 +3,7 @@
 // station, grouped so lookalikes (five burgers) don't fill every chip.
 // Imports no vectors: callers pass them in, so the menu page can use
 // dishCandidates without bundling any.
-import type { MenuDish } from "@/lib/menu-parse";
+import type { MenuDish } from "@slopkins/core/menu-types";
 import { isComposite, isCondiment, normalizeName, SKIP_STATIONS, type Meal } from "./names";
 
 export type DishCandidate = {

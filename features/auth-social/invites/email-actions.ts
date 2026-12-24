@@ -4,7 +4,7 @@ import { createHmac } from "node:crypto";
 import { refresh } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
-import { isPlaceholderUsername } from "@/features/auth-social/profile/shared";
+import { isPlaceholderUsername } from "@slopkins/core/profile/shared";
 import { getInviteEmailConfig } from "./email-config";
 import { INVITE_EMAIL_SUBJECT, inviteEmailText, normalizeInviteEmail, referralUrl } from "./shared";
 

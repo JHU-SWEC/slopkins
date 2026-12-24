@@ -78,8 +78,7 @@ lib/
   supabase/             browser, server, admin (secret key) and proxy clients
   menus.ts              fetches and caches Nutrislice menus (server-only)
 packages/core/          plain TypeScript the website shares with the iPhone app: halls, hours, dates,
-                        ranking rules, queries, name rules, generated DB types. Most of lib/ and
-                        features/*/queries.ts just re-export it.
+                        ranking rules, queries, name rules, generated DB types
 apps/mobile/            the iPhone app (Expo); see its README
 supabase/migrations/    database migrations
 docs/                   project plan, schema, UI/UX roadmap, to-do

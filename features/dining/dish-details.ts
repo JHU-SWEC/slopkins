@@ -1,8 +1,9 @@
 import "server-only";
 import { fail, type Failure } from "@/lib/api";
-import { menuDetailDays } from "@/lib/dates";
-import { getHall } from "@/lib/halls";
-import { getDishDetails, type DishDetails } from "@/lib/menus";
+import { menuDetailDays } from "@slopkins/core/dates";
+import { getHall } from "@slopkins/core/halls";
+import { getDishDetails } from "@/lib/menus";
+import type { DishDetails } from "@slopkins/core/menu-types";
 
 /**
  * One dish's label details (ingredients), which the menu leaves out to keep

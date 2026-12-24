@@ -1,7 +1,5 @@
 import { PaginationError } from "@slopkins/core/pagination";
 
-export * from "@slopkins/core/pagination";
-
 export function paginationResponse(body: unknown, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 }

@@ -1,4 +1,4 @@
-import { halls } from "@/lib/halls";
+import { halls } from "@slopkins/core/halls";
 
 // One stop on the guided tour. The tour goes to `route` (if set), then
 // highlights the element with data-tour={target}. Without a target, or if the

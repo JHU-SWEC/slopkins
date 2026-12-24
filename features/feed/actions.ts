@@ -6,7 +6,7 @@
 import { refresh } from "next/cache";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import * as writes from "@slopkins/core/feed/writes";
-import type { FeedComment } from "./queries";
+import type { FeedComment } from "@slopkins/core/feed/queries";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 
 export type ActionResult = writes.PostResult;

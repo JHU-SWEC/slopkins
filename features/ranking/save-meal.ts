@@ -4,21 +4,21 @@ import "server-only";
 // the same on each. Callers check who's signed in.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { after } from "next/server";
-import { isFoodId } from "@slopkins/core/menu-types";
+import { isFoodId, type FullDish, type MenuTab } from "@slopkins/core/menu-types";
 import { DISH_LISTS, removeFromList, type DishList } from "@slopkins/core/ranking/dish-lists";
 import { blockedTextMessage, isBlockedText } from "@slopkins/core/safety/text-filter";
 import { fail, type Failure } from "@/lib/api";
-import { canLogOn, pickMenuDate, todayISO } from "@/lib/dates";
-import { getHall } from "@/lib/halls";
-import { getFreshLeveringMenus, getMenus, type FullDish, type MenuTab } from "@/lib/menus";
+import { canLogOn, pickMenuDate, todayISO } from "@slopkins/core/dates";
+import { getHall } from "@slopkins/core/halls";
+import { getFreshLeveringMenus, getMenus } from "@/lib/menus";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normalizeName } from "@/features/plate-scan/names";
 import { isExtendedScanHall } from "@/features/plate-scan/flag";
 import type { MealDishSources, MealScanAttribution } from "./draft";
-import { SENTIMENT_ORDER } from "./insertion";
-import { MEAL_PHOTO_PATH } from "./photo";
-import { getRankedPlates } from "./queries";
-import type { RankedPlate, Sentiment } from "./types";
+import { SENTIMENT_ORDER } from "@slopkins/core/ranking/insertion";
+import { MEAL_PHOTO_PATH } from "@slopkins/core/ranking/photo";
+import { getRankedPlates } from "@slopkins/core/ranking/queries";
+import type { RankedPlate, Sentiment } from "@slopkins/core/ranking/types";
 
 /** Who's asking, with a client that acts as them. */
 export type Caller = { supabase: SupabaseClient; userId: string };

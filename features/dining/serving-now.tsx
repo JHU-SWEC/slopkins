@@ -2,11 +2,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { connection } from "next/server";
 import { CLOSED, hallStatus } from "@/features/dining/hall-status";
 import { normalizeName } from "@/features/plate-scan/names";
-import { getDishScoresByFoodId } from "@/features/ranking/queries";
-import { SCORE_RANGES } from "@/features/ranking/score";
-import { todayISO } from "@/lib/dates";
-import type { Hall } from "@/lib/halls";
-import { servingNowIndex } from "@/lib/hours";
+import { getDishScoresByFoodId } from "@slopkins/core/ranking/queries";
+import { SCORE_RANGES } from "@slopkins/core/ranking/score";
+import { todayISO } from "@slopkins/core/dates";
+import type { Hall } from "@slopkins/core/halls";
+import { servingNowIndex } from "@slopkins/core/hours";
 import { getMenus } from "@/lib/menus";
 import { createClient } from "@/lib/supabase/server";
 

@@ -1,6 +1,6 @@
 import "server-only";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "./database.types";
+import type { Database } from "@slopkins/core/database.types";
 
 // Server-only client with the secret key. It skips RLS, so use it only for
 // writes users can't make themselves, like recording dishes from Nutrislice.

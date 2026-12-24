@@ -7,7 +7,7 @@ import { refresh } from "next/cache";
 import * as writes from "@slopkins/core/social/writes";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { reportContent } from "./report";
-import type { ReportTarget } from "./shared";
+import type { ReportTarget } from "@slopkins/core/safety/reasons";
 
 export type SafetyResult = { error?: string };
 

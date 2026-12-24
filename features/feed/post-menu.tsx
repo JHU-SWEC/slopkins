@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { deletePostAction } from "./actions";
 import { publishPostMutation } from "./post-mutation";
 import { EditPostDialog } from "./edit-post-dialog";
-import type { FeedPost } from "./queries";
+import type { FeedPost } from "@slopkins/core/feed/queries";
 import { button } from "@/lib/ui";
 
 // "⋯" menu on your own feed posts: Edit post (a popup for the notes and

@@ -37,7 +37,7 @@ These make choosing, logging and ranking feel fast and rewarding. No database mi
 | 7 | Toasts after like, save, follow, log and delete | Instagram | New shared toast component | S |
 | 8 | Full-width 4:3 feed photos, tap to enlarge, double-tap to like | Instagram | `features/feed/post.tsx`, `like-button.tsx` | M |
 | 9 | Your unranked post shows a clear "Rank this plate" banner instead of a small dashed circle | Beli to-rank list | `post.tsx` | S |
-| 10 | Feed loads more than 30 posts ("Load more" or infinite scroll) | Instagram | `features/feed/queries.ts` (`MAX_POSTS`), cursor param on `get_feed` | M |
+| 10 | Feed loads more than 30 posts ("Load more" or infinite scroll) | Instagram | `packages/core/src/feed/queries.ts` (`MAX_POSTS`), cursor param on `get_feed` | M |
 
 ## Phase 2: Discovery and social
 

@@ -10,7 +10,7 @@
 // Left out: combo meals (an entrée with a side and a drink, already listed on
 // their own), Connie's party packs, and add-on sauces and dips.
 import { createHash } from "node:crypto";
-import type { FullDish, Nutrition } from "@/lib/menu-parse";
+import type { FullDish, Nutrition } from "@slopkins/core/menu-types";
 
 type Item = { name: string; price: string; about?: string };
 /** One heading on a stall's menu; `main` puts its items in the stall's Mains list. */
@@ -18,7 +18,7 @@ type Section = { station: string; main: boolean; items: Item[] };
 
 const HALAL = " We serve halal chicken.";
 
-/** Keyed by the tab's menuTypeSlug in lib/halls.ts. */
+/** Keyed by the tab's menuTypeSlug in packages/core/src/halls.ts. */
 const STUCE_MENUS: Record<string, { transactId: number; sections: Section[] }> = {
   "bsc-connies": {
     transactId: 854,
