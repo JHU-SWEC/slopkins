@@ -7,9 +7,9 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider as NavigationTheme } from
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useMemo, useState } from "react";
+import { PickUsername } from "@/components/pick-username";
 import { PushListener } from "@/components/push-listener";
 import { UpdateScreen } from "@/components/update-screen";
-import { NameAccount } from "@/lib/account-name";
 import { useForcedUpdate } from "@/lib/config";
 import { createQueryClient } from "@/lib/query";
 import { SessionProvider, useSession } from "@/lib/session";
@@ -74,7 +74,7 @@ function App() {
         <Stack.Screen name="sign-in" options={{ animation: "fade" }} />
         <Stack.Screen name="rank" options={{ presentation: "fullScreenModal", headerShown: false }} />
       </Stack>
-      <NameAccount />
+      <PickUsername />
       <PushListener />
     </NavigationTheme>
   );

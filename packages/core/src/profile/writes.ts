@@ -1,9 +1,9 @@
 // Saving your profile, shared by the website's form and the app's screen.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { blockedTextMessage, isBlockedText } from "../safety/text-filter";
-import { nameProblem } from "./name-rules";
+import { nameProblem, usernameProblem } from "./name-rules";
 import {
-  BIO_LIMIT, DISPLAY_NAME_LIMIT, GRADES, isPlaceholderUsername, MAJOR_LIMIT, USERNAME_PATTERN,
+  BIO_LIMIT, DISPLAY_NAME_LIMIT, GRADES, MAJOR_LIMIT,
 } from "./shared";
 
 export type ProfileEdit = {
@@ -54,14 +54,9 @@ export async function saveProfile(
 
 // Rules for usernames and display names, with messages a person can act on.
 function checkNames(username: string, displayName: string): string | null {
-  if (!USERNAME_PATTERN.test(username)) {
-    return "Usernames are 3–20 characters: lowercase letters, numbers, and _ only.";
-  }
-  // Looks like the automatic "user_5acf5a3af2f7" names, which mean "not picked yet".
-  if (isPlaceholderUsername(username)) return "Pick a username of your own.";
   if (!displayName) return "Add a display name.";
   // No slurs, derogatory terms, or official-sounding names (see name-rules.ts).
-  const problem = nameProblem(username, "username") ?? nameProblem(displayName, "display name");
+  const problem = usernameProblem(username) ?? nameProblem(displayName, "display name");
   if (problem) return problem;
   if (displayName.length > DISPLAY_NAME_LIMIT) {
     return `Name must be ${DISPLAY_NAME_LIMIT} characters or fewer.`;
@@ -69,7 +64,8 @@ function checkNames(username: string, displayName: string): string | null {
   return null;
 }
 
-function saveError(code: string | undefined, username: string, what: string) {
+/** What to say when a name or username didn't save. */
+export function saveError(code: string | undefined, username: string, what: string) {
   return code === "23505" // Postgres code for "already exists"
     ? `@${username} is taken. Try another username.`
     : `Couldn't save ${what}. Please try again.`;

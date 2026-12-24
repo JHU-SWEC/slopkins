@@ -10,6 +10,7 @@ import {
   englishDataset,
   englishRecommendedTransformers,
 } from "obscenity";
+import { isPlaceholderUsername, USERNAME_PATTERN } from "./shared";
 
 const matcher = new RegExpMatcher({
   ...englishDataset.build(),
@@ -99,3 +100,14 @@ export function nameProblem(text: string, kind: "username" | "display name"): st
   }
   return null;
 }
+
+/** Why a username can't be used, or null if it's fine (it may still be taken). */
+export function usernameProblem(username: string): string | null {
+  if (!USERNAME_PATTERN.test(username)) return "3–20 characters: lowercase letters, numbers, and _.";
+  // Looks like the automatic "user_5acf5a3af2f7" names, which mean "not picked yet".
+  if (isPlaceholderUsername(username)) return "Pick a username of your own.";
+  return nameProblem(username, "username");
+}
+
+/** What a username box keeps of what's typed: no capitals or spaces. */
+export const typedUsername = (text: string) => text.toLowerCase().replace(/\s/g, "");

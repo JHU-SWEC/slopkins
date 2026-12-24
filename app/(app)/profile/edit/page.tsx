@@ -6,7 +6,6 @@ import { createClient } from "@/lib/supabase/server";
 import { getBasicProfile, getProfileDetails } from "@slopkins/core/profile/queries";
 import { EditProfileForm } from "@/features/auth-social/profile/edit-profile-form";
 import { ProfileMessage } from "@/features/auth-social/profile/profile-shell";
-import { isPlaceholderUsername, suggestUsername } from "@slopkins/core/profile/shared";
 import { connection } from "next/server";
 import { PAGE_TITLE } from "@/lib/ui";
 
@@ -56,16 +55,10 @@ async function EditProfile() {
     );
   }
 
-  // Starting values from the Google account, used only where the profile is still blank.
-  // Nothing is saved until the user presses Save.
+  // Starts from the Google account's name if they have none. Nothing is saved
+  // until the user presses Save.
   const googleName = user.user_metadata?.full_name ?? user.user_metadata?.name;
   const suggestedName = basic.display_name ? null : typeof googleName === "string" ? googleName : null;
-  const suggested = {
-    displayName: suggestedName,
-    username: isPlaceholderUsername(basic.username)
-      ? suggestUsername(basic.display_name ?? suggestedName, user.email) || null
-      : null,
-  };
 
   const profile = { ...basic, ...details.details };
   return (
@@ -83,7 +76,7 @@ async function EditProfile() {
       ])}
       profile={profile}
       detailsReady={details.ready}
-      suggested={suggested}
+      suggestedName={suggestedName}
     />
   );
 }

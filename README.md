@@ -63,6 +63,7 @@ Sign in with Google to use the app. Pages like the feed show a log-in prompt whe
 ```
 app/
   page.tsx              Google sign-in (/login shows the same screen)
+  welcome/              new accounts pick a username
   auth/                 OAuth callback and error page
   (app)/                screens with the bottom nav; each page handles signed-out visitors
     feed/ dining/ rank/ profile/ activity/ search/ u/[username]/
@@ -82,7 +83,7 @@ packages/core/          plain TypeScript the website shares with the iPhone app:
 apps/mobile/            the iPhone app (Expo); see its README
 supabase/migrations/    database migrations
 docs/                   project plan, schema, UI/UX roadmap, to-do
-proxy.ts                refreshes the Supabase session; gives new accounts a username
+proxy.ts                refreshes the Supabase session; sends new accounts to /welcome to pick a username
 ```
 
 ## Docs

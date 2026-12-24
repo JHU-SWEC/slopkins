@@ -5,36 +5,32 @@ import { startTransition, useActionState, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { updateProfile, type EditProfileState } from "./actions";
 import { Avatar } from "./avatar";
-import { nameProblem } from "@slopkins/core/profile/name-rules";
+import { nameProblem, usernameProblem } from "@slopkins/core/profile/name-rules";
 import {
   BIO_LIMIT,
   DISPLAY_NAME_LIMIT,
   GRADES,
   MAJOR_LIMIT,
-  USERNAME_PATTERN,
   type Profile,
 } from "@slopkins/core/profile/shared";
 import { avatarSrc } from "./shared";
-import { button } from "@/lib/ui";
+import { UsernameInput } from "./username-input";
+import { button, INPUT } from "@/lib/ui";
 import { ChevronDownIcon } from "@/lib/icons";
 
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024; // 5 MB, same limit as the storage bucket
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
-// Quiet inputs: thin gray border that darkens on focus, no glow.
-const inputClass =
-  "mt-1.5 block w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-heritage-blue placeholder:text-gray-400 transition focus:border-gray-400 focus:outline-none dark:text-white";
-
 export function EditProfileForm({
   profile,
   detailsReady,
-  suggested,
+  suggestedName,
 }: {
   profile: Profile;
   /** False until the database has grade/major/bio. */
   detailsReady: boolean;
-  /** Starting values from Google, for fields the user hasn't set yet. */
-  suggested: { displayName: string | null; username: string | null };
+  /** Their name from Google, when they have no display name yet. */
+  suggestedName: string | null;
 }) {
   const [state, formAction, saving] = useActionState<EditProfileState, FormData>(
     updateProfile,
@@ -43,18 +39,14 @@ export function EditProfileForm({
   const [avatarPath, setAvatarPath] = useState(profile.avatar_url ?? "");
   const [uploading, setUploading] = useState(false);
   const [photoError, setPhotoError] = useState("");
-  const [username, setUsername] = useState(suggested.username ?? profile.username);
-  const [displayName, setDisplayName] = useState(
-    profile.display_name ?? suggested.displayName ?? "",
-  );
+  const [username, setUsername] = useState(profile.username);
+  const [displayName, setDisplayName] = useState(profile.display_name ?? suggestedName ?? "");
   const [bio, setBio] = useState(profile.bio ?? "");
   const fileInput = useRef<HTMLInputElement>(null);
 
-  const usedSuggestions = Boolean(suggested.username || suggested.displayName);
   // Checked as you type, so you find out before pressing Save.
-  const usernameProblem = nameProblem(username, "username");
+  const usernameHint = usernameProblem(username);
   const displayNameProblem = nameProblem(displayName, "display name");
-  const usernameOk = USERNAME_PATTERN.test(username) && !usernameProblem;
   const previewName = displayName.trim() || `@${username || "username"}`;
 
   // Upload the chosen photo straight to Supabase Storage and show a preview.
@@ -137,9 +129,9 @@ export function EditProfileForm({
       />
       <input type="hidden" name="avatar_path" value={avatarPath} />
 
-      {usedSuggestions && (
+      {suggestedName && (
         <p className="mt-6 text-center text-sm text-gray-500">
-          Some fields were filled in from your Google account. Change anything you like, then save.
+          Your name was filled in from your Google account. Change anything you like, then save.
         </p>
       )}
 
@@ -156,7 +148,7 @@ export function EditProfileForm({
             placeholder="Your name"
             aria-invalid={Boolean(displayNameProblem)}
             aria-describedby={displayNameProblem ? "display-name-hint" : undefined}
-            className={inputClass}
+            className={INPUT}
           />
         </Field>
 
@@ -164,24 +156,11 @@ export function EditProfileForm({
           label="Username"
           htmlFor="username"
           // Only shown when something is wrong.
-          hint={usernameProblem ?? (usernameOk ? null : "3–20 characters: lowercase letters, numbers, and _.")}
+          hint={usernameHint}
           hintId="username-hint"
-          error={!usernameOk}
+          error
         >
-          <div className="relative">
-            <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-gray-400">@</span>
-            <input
-              id="username"
-              name="username"
-              required
-              maxLength={20}
-              aria-invalid={!usernameOk}
-              aria-describedby="username-hint"
-              value={username}
-              onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s/g, ""))}
-              className={`${inputClass} pl-7`}
-            />
-          </div>
+          <UsernameInput value={username} onChange={setUsername} invalid={usernameHint !== null} />
         </Field>
 
         {/* Grade, major and bio need the profile details database update. */}
@@ -196,7 +175,7 @@ export function EditProfileForm({
                     id="grade"
                     name="grade"
                     defaultValue={profile.grade ?? ""}
-                    className={`${inputClass} appearance-none pr-10`}
+                    className={`${INPUT} appearance-none pr-10`}
                   >
                     <option value="">Prefer not to say</option>
                     {GRADES.map((g) => (
@@ -215,7 +194,7 @@ export function EditProfileForm({
                   maxLength={MAJOR_LIMIT}
                   defaultValue={profile.major ?? ""}
                   placeholder="e.g. Computer Science"
-                  className={inputClass}
+                  className={INPUT}
                 />
               </Field>
             </div>
@@ -228,7 +207,7 @@ export function EditProfileForm({
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
                 placeholder="Favorite dining hall? Hottest food take?"
-                className={`${inputClass} resize-none`}
+                className={`${INPUT} resize-none`}
               />
             </Field>
           </>
@@ -248,7 +227,7 @@ export function EditProfileForm({
         </Link>
         <button
           type="submit"
-          disabled={saving || uploading || !usernameOk || !displayName.trim() || Boolean(displayNameProblem)}
+          disabled={saving || uploading || usernameHint !== null || !displayName.trim() || Boolean(displayNameProblem)}
           className={button("primary", { size: "sm" })}
         >
           {saving ? "Saving…" : "Save"}

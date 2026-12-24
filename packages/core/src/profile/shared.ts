@@ -26,24 +26,6 @@ export function isPlaceholderUsername(username: string) {
   return /^user_[0-9a-f]{12}$/.test(username);
 }
 
-/** "Amy.Yang7@gmail.com" -> "amyyang7". Empty if nothing usable is left. */
-/**
- * A starting username from the display name ("Jane Doe" → "janedoe"),
- * falling back to the email's local part. "" if neither gives 3+ characters.
- */
-export function suggestUsername(displayName: string | null | undefined, email?: string) {
-  return usernameFrom(displayName ?? "") || usernameFrom((email ?? "").split("@")[0]);
-}
-
-function usernameFrom(text: string) {
-  const base = text
-    .normalize("NFKD") // "José" → "Jose" + accent mark, which the next line drops
-    .toLowerCase()
-    .replace(/[^a-z0-9_]/g, "")
-    .slice(0, 20);
-  return base.length >= 3 ? base : "";
-}
-
 export const GRADES = ["Freshman", "Sophomore", "Junior", "Senior", "Graduate", "Other"] as const;
 
 export const USERNAME_PATTERN = /^[a-z0-9_]{3,20}$/;
