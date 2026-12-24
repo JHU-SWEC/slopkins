@@ -152,7 +152,6 @@ async function HallMenu({
         signedIn={!!user}
         canLog={canLogOn(date, today)}
         isToday={isToday}
-        future={date > today}
         date={date}
         savedFoodIds={savedFoodIds}
         favoriteFoodIds={favoriteFoodIds}
