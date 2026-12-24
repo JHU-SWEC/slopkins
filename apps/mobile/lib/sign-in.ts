@@ -42,7 +42,7 @@ async function askApple() {
   }
   if (!credential.identityToken) throw failed("apple");
   // Apple sends the name only the very first time, so keep it until the
-  // account has a username (components/pick-username.tsx), whatever goes wrong in between.
+  // account has a username (account-name.ts), whatever goes wrong in between.
   const name = [credential.fullName?.givenName, credential.fullName?.familyName].filter(Boolean).join(" ").trim();
   if (name) await AsyncStorage.setItem(APPLE_NAME_KEY, JSON.stringify({ user: credential.user, name })).catch(() => {});
   return { token: credential.identityToken, nonce, code: credential.authorizationCode ?? undefined };

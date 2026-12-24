@@ -6,10 +6,6 @@ import Link from "next/link";
 /** A page's main heading (h1): the display serif, same size on every page. */
 export const PAGE_TITLE = "font-serif text-[2.06rem] font-normal leading-none text-foreground";
 
-/** A form's text box: a thin gray border that darkens on focus, no glow. */
-export const INPUT =
-  "mt-1.5 block w-full rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-heritage-blue placeholder:text-gray-400 transition focus:border-gray-400 focus:outline-none dark:text-white";
-
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 type ButtonSize = "lg" | "sm";
 

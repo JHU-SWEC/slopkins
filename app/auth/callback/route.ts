@@ -4,8 +4,8 @@ import { DELETE_ACCOUNT_COOKIE, DELETE_ACCOUNT_PAGE } from "@/features/auth-soci
 
 // Step 2 of "Continue with Google": Google sends the user back here with a
 // one-time `code`. Supabase trades it for a session (the login cookie), then
-// we send the user to the feed. The proxy (lib/supabase/proxy.ts) sends a new
-// account to /welcome first, to pick a username.
+// we send the user to the feed. A new account gets its username there, from
+// the proxy (lib/supabase/proxy.ts).
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = request.nextUrl;
   const code = searchParams.get("code");

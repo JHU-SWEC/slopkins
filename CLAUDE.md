@@ -55,7 +55,7 @@ In the website, `app/(app)/` is the shell with bottom nav/sidebar; it does **no*
 - `server.ts` — `createClient()` for Server Components/Actions/Route Handlers. Use `getSignedInUser(supabase)` to get the user: it verifies the JWT locally via `getClaims()` (no network call). Use `auth.getUser()` only when live account data is needed.
 - `client.ts` — browser client.
 - `admin.ts` — secret-key client that bypasses RLS (`server-only`). Only for writes users can't make themselves, e.g. inserting `dishes`/`menu_items` from Nutrislice.
-- `proxy.ts` — `updateSession` refreshes the session on every request and sends a new account (still on its hidden placeholder `user_…` name) to `/welcome` to pick a username before anything else. `packages/core/src/profile/onboarding.ts` suggests a free one from its Google or Apple name, never with numbers, and saves the pick; the app's screen (`apps/mobile/components/pick-username.tsx`) uses the same functions. Checked once per browser via a cookie keyed by user id.
+- `proxy.ts` — `updateSession` refreshes the session on every request and gives a new account (still on its hidden placeholder `user_…` name) a username made from its Google or Apple name (janedoe, then jane_doe, jdoe…; a number only once those are all taken, never a random one), via `giveDefaultUsername` in `packages/core/src/profile/onboarding.ts`; it can be changed in Edit profile. Checked once per browser via a cookie keyed by user id.
 
 **`/api/v1`** (`app/api/v1/`) is for the iPhone app only: menus, logging a meal, saving a dish, reports. Everything else the app reads straight from Supabase.
 - The login is a Supabase token in `Authorization: Bearer` (`lib/supabase/token.ts`), never a cookie, and there are no CORS headers. `proxy.ts` skips these routes.

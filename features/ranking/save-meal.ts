@@ -397,7 +397,7 @@ export async function saveDish(
   const { error } = await supabase.from(DISH_LISTS[list]).insert({ user_id: userId, dish_id: dishId });
   // 23505 = already on the list, which is what we wanted.
   if (error && error.code !== "23505") {
-    console.error(`[ranking] saving to ${list} failed`, error.code, error.message);
+    console.error("[ranking] saving to a list failed", list, error.code, error.message);
     return fail("failed", "Couldn't save that. Please try again.");
   }
   return { dishId };

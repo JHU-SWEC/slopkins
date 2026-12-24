@@ -31,7 +31,7 @@ export async function newUser(username?: string): Promise<TestUser> {
     const named = await db.rpc("complete_profile_onboarding", { p_username: username, p_display_name: username });
     if (named.error) throw named.error;
   }
-  return { id: data.user.id, email, token: data.session.access_token, db };
+  return { id: created.data.user.id, email, token: data.session.access_token, db };
 }
 
 /** A username nobody else has. */

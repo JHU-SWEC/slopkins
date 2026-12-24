@@ -1,56 +1,77 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { chooseUsername, suggestUsername } from "@slopkins/core/profile/onboarding";
-import { admin, deleteUser, newUser, uniqueName, type TestUser } from "./helpers";
+import { giveDefaultUsername } from "@slopkins/core/profile/onboarding";
+import { admin, deleteUser, newUser } from "./helpers";
 
-const profileOf = async (user: TestUser) =>
-  (await user.db.from("profiles").select("username, display_name").eq("id", user.id).single()).data!;
+// Names here are fixed: random letters can spell something name-rules refuses.
 
-test("a new account keeps the username it picked and its real name", async () => {
-  const user = await newUser();
-  try {
-    const username = uniqueName("pick");
-    const account = { id: user.id, user_metadata: { full_name: "Zelda Quill" } };
-    assert.deepEqual(await chooseUsername(user.db, account, ` ${username.toUpperCase()} `, null), { justNamed: true });
-    assert.deepEqual(await profileOf(user), { username, display_name: "Zelda Quill" });
-    // A second tab finishing later changes nothing.
-    assert.deepEqual(await chooseUsername(user.db, account, uniqueName("late"), null), { justNamed: false });
-    assert.equal((await profileOf(user)).username, username);
-  } finally {
-    await deleteUser(user);
-  }
-});
-
-test("a taken username is refused, and the suggestion moves on without adding a number", async () => {
-  // Two words nobody else has, letters only.
-  const letters = () => Array.from(crypto.randomUUID().replaceAll("-", "").slice(0, 6), (c) => String.fromCharCode(103 + parseInt(c, 16))).join("");
-  const [first, last] = [letters(), letters()];
-  const name = { user_metadata: { full_name: `${first} ${last}` } };
-  const [one, two] = [await newUser(first + last), await newUser()];
-  try {
-    assert.equal(await suggestUsername(two.db, { id: two.id, ...name }), `${first}_${last}`);
-    assert.deepEqual(await chooseUsername(two.db, { id: two.id }, first + last, null), {
-      error: `@${first + last} is taken. Try another username.`,
-    });
-    assert.match((await profileOf(two)).username, /^user_/);
-  } finally {
-    await Promise.all([deleteUser(one), deleteUser(two)]);
-  }
-});
-
-test("a word the database refuses: in the username it's an error, in the account's name it's left out", async () => {
+test("a name the database refuses falls back to diner instead of hiding the account", async () => {
   // Fine by name-rules, refused by the database.
-  const term = `zq${crypto.randomUUID().replaceAll("-", "").slice(0, 8)}`;
+  const term = "zqvxterm";
   await admin.from("blocked_terms").insert({ term });
   const user = await newUser();
   try {
-    const account = { id: user.id, user_metadata: { full_name: term } };
-    assert.match((await chooseUsername(user.db, account, term, null)).error ?? "", /isn't allowed/);
-    const username = uniqueName("ok");
-    assert.deepEqual(await chooseUsername(user.db, account, username, null), { justNamed: true });
-    assert.deepEqual(await profileOf(user), { username, display_name: username });
+    const result = await giveDefaultUsername(user.db, { id: user.id, user_metadata: { full_name: term } }, null);
+    assert.deepEqual(result, { named: true, justNamed: true });
+    const { data } = await user.db.from("profiles").select("username, display_name").eq("id", user.id).single();
+    assert.match(data!.username, /^diner\d*$/);
+    assert.equal(data!.display_name, "diner");
   } finally {
     await deleteUser(user);
     await admin.from("blocked_terms").delete().eq("term", term);
+  }
+});
+
+test("an ordinary name is used as is", async () => {
+  const user = await newUser();
+  try {
+    const result = await giveDefaultUsername(user.db, { id: user.id, user_metadata: { full_name: "Zelda Quill" } }, null);
+    assert.equal(result.justNamed, true);
+    const { data } = await user.db.from("profiles").select("username, display_name").eq("id", user.id).single();
+    assert.match(data!.username, /^(zeldaquill|zelda_quill|zquill|zeldaq|quillzelda|quill_zelda)$/);
+    assert.equal(data!.display_name, "Zelda Quill");
+  } finally {
+    await deleteUser(user);
+  }
+});
+
+test("an Apple relay address never becomes a username", async () => {
+  const user = await newUser();
+  try {
+    const email = "x7k2m9qwpz@privaterelay.appleid.com";
+    const result = await giveDefaultUsername(user.db, { id: user.id, email }, null);
+    assert.deepEqual(result, { named: true, justNamed: true });
+    const { data } = await user.db.from("profiles").select("username").eq("id", user.id).single();
+    assert.match(data!.username, /^diner\d*$/);
+  } finally {
+    await deleteUser(user);
+  }
+});
+
+test("the name Apple sent the app is used", async () => {
+  const user = await newUser();
+  try {
+    await giveDefaultUsername(user.db, { id: user.id, email: "a@privaterelay.appleid.com", user_metadata: { full_name: "Quentin Vale" } }, null);
+    const { data } = await user.db.from("profiles").select("username, display_name").eq("id", user.id).single();
+    assert.match(data!.username, /^(quentinvale|quentin_vale|qvale|quentinv|valequentin|vale_quentin)$/);
+    assert.equal(data!.display_name, "Quentin Vale");
+  } finally {
+    await deleteUser(user);
+  }
+});
+
+test("a taken name gets another form of it, and a number only when every form is taken", async () => {
+  const forms = ["wilburfernsby", "wilbur_fernsby", "wfernsby", "wilburf", "fernsbywilbur", "fernsby_wilbur"];
+  const users = await Promise.all(Array.from({ length: 8 }, () => newUser()));
+  try {
+    const names: string[] = [];
+    for (const user of users) {
+      await giveDefaultUsername(user.db, { id: user.id, user_metadata: { full_name: "Wilbur Fernsby" } }, null);
+      const { data } = await user.db.from("profiles").select("username").eq("id", user.id).single();
+      names.push(data!.username);
+    }
+    assert.deepEqual(names, [...forms, "wilburfernsby2", "wilburfernsby3"]);
+  } finally {
+    await Promise.all(users.map(deleteUser));
   }
 });

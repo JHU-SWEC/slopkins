@@ -16,8 +16,12 @@ const nextConfig: NextConfig = {
   // Keeps the dev indicator off the bottom nav and the theme toggle.
   devIndicators: { position: "top-left" },
   async redirects() {
-    // The Search tab became Explore. Old links (and ?q= searches) still work.
-    return [{ source: "/search", destination: "/explore", permanent: false }];
+    return [
+      // The Search tab became Explore. Old links (and ?q= searches) still work.
+      { source: "/search", destination: "/explore", permanent: false },
+      // New accounts used to pick a username here; now they get one automatically.
+      { source: "/welcome", destination: "/feed", permanent: false },
+    ];
   },
   experimental: {
     agentUpgrade: "security",

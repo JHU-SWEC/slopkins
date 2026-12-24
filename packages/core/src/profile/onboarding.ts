@@ -1,18 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { nameProblem } from "./name-rules";
+import {
+  DISPLAY_NAME_LIMIT,
+  isPlaceholderUsername,
+  USERNAME_PATTERN,
+} from "./shared";
+import { isBlockedText } from "../safety/text-filter";
 import type { Database } from "../database.types";
-import { blockedTextMessage, isBlockedText } from "../safety/text-filter";
-import { nameProblem, usernameProblem } from "./name-rules";
-import { DISPLAY_NAME_LIMIT, isPlaceholderUsername } from "./shared";
-import { saveError } from "./writes";
 
-// Signup creates a hidden profile with a placeholder "user_…" name. Nobody
-// gets past the "Pick a username" screen without choosing a real one. That
-// also credits the referral and follows the starter accounts
-// (complete_profile_onboarding and its trigger).
-
-type Client = SupabaseClient<Database>;
-
-export function getOnboardingProfile(supabase: Client, userId: string) {
+export function getOnboardingProfile(supabase: SupabaseClient<Database>, userId: string) {
   return supabase.from("profiles").select("username, display_name").eq("id", userId).maybeSingle();
 }
 
@@ -20,32 +16,96 @@ export function hasChosenUsername(profile: { username: string } | null) {
   return Boolean(profile && !isPlaceholderUsername(profile.username));
 }
 
-export type NewUser = {
+type NewUser = {
   id: string;
   email?: string;
   /** The app passes the name Apple sent here, because it isn't in the account. */
   user_metadata?: { full_name?: unknown; name?: unknown };
 };
 
-function givenName({ user_metadata: given }: NewUser) {
-  const name = given?.full_name ?? given?.name;
-  return typeof name === "string" ? name.trim().slice(0, DISPLAY_NAME_LIMIT) : "";
-}
-
-/** Their name from Google or Apple, or "" without one we can show. */
-export function accountName(user: NewUser) {
-  const name = givenName(user);
-  return nameProblem(name, "display name") ? "" : name;
-}
-
 // "Hide My Email" gives random letters and numbers, not a name.
 const APPLE_RELAY = /@privaterelay\.appleid\.com$/i;
 
+/**
+ * Signup creates a hidden profile with a placeholder "user_…" name. This gives
+ * it a real one from the Google or Apple name ("Jane Doe" → @janedoe, or
+ * @jane_doe, @jdoe… if that's taken), which people can change later in Edit
+ * profile. Naming the account also credits the referral and follows the starter
+ * accounts (complete_profile_onboarding and its trigger).
+ *
+ * `named` is true once the account has a real username; `justNamed` only when
+ * this call gave it one.
+ */
+export async function giveDefaultUsername(
+  supabase: SupabaseClient<Database>,
+  user: NewUser,
+  referralCode: string | null,
+): Promise<{ named: boolean; justNamed: boolean }> {
+  const given = user.user_metadata?.full_name ?? user.user_metadata?.name;
+  const realName = typeof given === "string" ? given.trim().slice(0, DISPLAY_NAME_LIMIT) : "";
+  const ideas = usernameIdeas(realName, user.email);
+  const displayName = nameProblem(realName, "display name") ? "" : realName;
+
+  const result = await claimUsername(supabase, user.id, ideas, displayName, referralCode);
+  // The database refused a word that name-rules let through. Without a name the
+  // account would stay hidden for good, so use one that always passes.
+  if (result === "blocked") {
+    const plain = await claimUsername(supabase, user.id, [FALLBACK], FALLBACK, referralCode);
+    return plain === "blocked" ? { named: false, justNamed: false } : plain;
+  }
+  return result;
+}
+
+/** Takes the first name nobody has. Without a display name, the username is shown. */
+async function claimUsername(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  names: string[],
+  displayName: string,
+  referralCode: string | null,
+): Promise<{ named: boolean; justNamed: boolean } | "blocked"> {
+  // Names already taken, so the first try usually works. The names are only
+  // letters and _, so they're safe in this filter.
+  const { data } = await supabase.from("profiles").select("username")
+    .or(`username.in.(${names.join(",")}),username.like.${names[0]}*`);
+  const taken = new Set((data ?? []).map((profile) => profile.username));
+
+  for (const username of candidates(names, taken)) {
+    const { data: completed, error } = await supabase.rpc("complete_profile_onboarding", {
+      p_username: username,
+      p_display_name: displayName || username,
+      p_referral_code: referralCode,
+    });
+    if (error?.code === "23505") continue; // someone took it a moment ago
+    if (isBlockedText(error)) return "blocked";
+    if (error) return { named: false, justNamed: false };
+    if (completed) return { named: true, justNamed: true };
+    // Already named, e.g. by another request at the same moment.
+    const { data: profile } = await getOnboardingProfile(supabase, userId);
+    return { named: hasChosenUsername(profile), justNamed: false };
+  }
+  return { named: false, justNamed: false }; // tried again on the next visit
+}
+
+/** A few free names to try: the ideas, and only when they're all taken, the best one with the next number (janedoe2). */
+function* candidates(names: string[], taken: Set<string>) {
+  let left = 5;
+  for (const name of names) if (!taken.has(name) && left-- > 0) yield name;
+  for (let n = 2; left > 0; n++) {
+    const suffix = String(n);
+    const name = names[0].slice(0, 20 - suffix.length) + suffix; // usernames are at most 20 characters
+    if (!taken.has(name) && left-- > 0) yield name;
+  }
+}
+
+const FALLBACK = "diner";
+
 /** Usernames made from their name, or else their email, best first: janedoe, jane_doe, jdoe… Never with numbers. */
-export function usernameIdeas(user: NewUser): string[] {
-  const fromName = ideasFrom(givenName(user));
-  if (fromName.length > 0 || !user.email || APPLE_RELAY.test(user.email)) return fromName;
-  return ideasFrom(user.email.split(/[@+]/)[0]);
+export function usernameIdeas(realName: string, email?: string): string[] {
+  const fromName = ideasFrom(realName);
+  if (fromName.length > 0) return fromName;
+  const fromEmail = email && !APPLE_RELAY.test(email) ? ideasFrom(email.split(/[@+]/)[0]) : [];
+  return fromEmail.length > 0 ? fromEmail : [FALLBACK];
 }
 
 function ideasFrom(text: string) {
@@ -61,40 +121,5 @@ function ideasFrom(text: string) {
   const ideas = words.length === 1 ? [first] : [
     words.join(""), words.join("_"), first + last, `${first}_${last}`, first[0] + last, first + last[0], last + first, `${last}_${first}`,
   ];
-  return [...new Set(ideas)].filter((idea) => !usernameProblem(idea));
-}
-
-/** The first idea nobody has, to start the box with. "" if they're all taken. */
-export async function suggestUsername(supabase: Client, user: NewUser): Promise<string> {
-  const ideas = usernameIdeas(user);
-  if (ideas.length === 0) return "";
-  const { data } = await supabase.from("profiles").select("username").in("username", ideas);
-  const taken = new Set(data?.map((profile) => profile.username));
-  return ideas.find((idea) => !taken.has(idea)) ?? "";
-}
-
-/** Saves the username a new account picked. `justNamed` is false if it already had one, e.g. from another tab. */
-export async function chooseUsername(
-  supabase: Client,
-  user: NewUser,
-  typed: string,
-  referralCode: string | null,
-): Promise<{ error: string } | { error?: undefined; justNamed: boolean }> {
-  const username = typed.trim().toLowerCase();
-  const problem = usernameProblem(username);
-  if (problem) return { error: problem };
-
-  const save = (displayName: string) => supabase.rpc("complete_profile_onboarding", {
-    p_username: username, p_display_name: displayName, p_referral_code: referralCode,
-  });
-  let { data: justNamed, error } = await save(accountName(user) || username);
-  // The refused word may be in their Google or Apple name, which they can't change here.
-  if (isBlockedText(error)) ({ data: justNamed, error } = await save(username));
-  if (isBlockedText(error)) return { error: blockedTextMessage("Your username") };
-  if (error) return { error: saveError(error.code, username, "your username") };
-  if (justNamed) return { justNamed };
-
-  // Nothing changed: already named, or the profile is missing.
-  const { data: profile } = await getOnboardingProfile(supabase, user.id);
-  return hasChosenUsername(profile) ? { justNamed: false } : { error: saveError(undefined, username, "your username") };
+  return [...new Set(ideas)].filter((idea) => USERNAME_PATTERN.test(idea) && !nameProblem(idea, "username"));
 }

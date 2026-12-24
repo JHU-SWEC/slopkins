@@ -1,5 +1,7 @@
-import { nameProblem, typedUsername, usernameProblem } from "@slopkins/core/profile/name-rules";
-import { BIO_LIMIT, DISPLAY_NAME_LIMIT, GRADES, MAJOR_LIMIT } from "@slopkins/core/profile/shared";
+import { nameProblem } from "@slopkins/core/profile/name-rules";
+import {
+  BIO_LIMIT, DISPLAY_NAME_LIMIT, GRADES, isPlaceholderUsername, MAJOR_LIMIT, USERNAME_PATTERN,
+} from "@slopkins/core/profile/shared";
 import { router, Stack } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from "react-native";
@@ -36,7 +38,7 @@ function Form({ data: { profile } }: { data: ProfileData }) {
   const [avatarPath, setAvatarPath] = useState(profile.avatar_url ?? "");
   const [uploading, setUploading] = useState(false);
   const [displayName, setDisplayName] = useState(profile.display_name ?? "");
-  const [username, setUsername] = useState(profile.username);
+  const [username, setUsername] = useState(isPlaceholderUsername(profile.username) ? "" : profile.username);
   const [grade, setGrade] = useState(profile.grade ?? "");
   const [major, setMajor] = useState(profile.major ?? "");
   const [bio, setBio] = useState(profile.bio ?? "");
@@ -44,7 +46,8 @@ function Form({ data: { profile } }: { data: ProfileData }) {
 
   // Checked while typing, so nobody finds out only after Save.
   const nameHint = nameProblem(displayName, "display name");
-  const usernameHint = usernameProblem(username);
+  const usernameHint = nameProblem(username, "username")
+    ?? (USERNAME_PATTERN.test(username) ? null : "3–20 characters: lowercase letters, numbers, and _.");
 
   async function pick(from: (options: typeof SQUARE) => Promise<PickedPhoto | null>) {
     const photo = await from(SQUARE).catch(() => null);
@@ -76,7 +79,7 @@ function Form({ data: { profile } }: { data: ProfileData }) {
           : <LinkText size="small" accessibilityRole="button" onPress={changePhoto}>{avatarPath ? "Change photo" : "Add photo"}</LinkText>}
       </View>
       <Field label="Name" value={displayName} onChangeText={setDisplayName} maxLength={DISPLAY_NAME_LIMIT} autoComplete="name" hint={nameHint} />
-      <Field label="Username" value={username} onChangeText={(text) => setUsername(typedUsername(text))} maxLength={20}
+      <Field label="Username" value={username} onChangeText={(text) => setUsername(text.toLowerCase().replace(/\s/g, ""))} maxLength={20}
         autoCapitalize="none" autoCorrect={false} autoComplete="off" hint={usernameHint} />
       <View style={{ gap: 4 }}>
         <Txt size="small" weight="medium" color="gray500">Grade</Txt>

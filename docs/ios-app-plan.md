@@ -167,7 +167,7 @@ The web app stays at the repo root. Moving it to `apps/web` would be tidier, but
 | `lib/halls.ts`, `hours.ts`, `dates.ts`, `nutrition.ts`, `page-cursor.ts`, `pagination.ts`, `database.types.ts` | `lib/menus.ts` and the menu parsers, `lib/supabase/*` clients |
 | `features/ranking/` `insertion`, `score`, `format`, `types`, `eatmap-data`, `queries`, `pages` | `actions.ts`, `draft.ts`, `photo.ts` (canvas) |
 | `features/feed/plate-title.ts`; queries for feed, social, profile and social activity | All components |
-| `name-rules.ts`, `profile/shared.ts`, `lib/supabase/onboarding.ts` | Cookie constants, menu matching for favorites |
+| `name-rules.ts`, `profile/shared.ts`, `giveDefaultUsername` from `lib/supabase/onboarding.ts` | Cookie constants, menu matching for favorites |
 
 Rules that keep this safe:
 
@@ -287,7 +287,7 @@ The website already works well on phones, and most people will keep using it the
 | Change | What could break | Rule |
 | --- | --- | --- |
 | Text filter | Old posts that contain a blocked word couldn't be deleted, and lists holding an old ranking note couldn't be re-ranked | Check a field only when its text changes |
-| Text filter on names | A new account whose name is refused would stay hidden for good | On `SK001`, show the reason and let them pick another; if it was their Google or Apple name, use the username as the display name |
+| Text filter on names | A new account whose name is refused would stay hidden for good | On `SK001`, `giveDefaultUsername` falls back to "diner", with a number if that's taken |
 | New `log_meal` parameter | Two versions side by side make the website's call ambiguous, so logging stops | Drop the old version in the same migration, and give the new parameter a default |
 | `above` and `below` in place of `position` | The website, including open tabs, sends `position` | The Server Action keeps accepting `position` and looks up the two neighbors itself; the web rank screens don't change |
 | Push triggers | An error in one would undo the comment, like or follow that fired it | Catch every error inside the trigger; a push may be lost, the comment may not |
@@ -365,21 +365,21 @@ This reuses today's Google setup and adds no native Google SDK. Three settings k
 - **Check that it uses SHA-256.** Without WebCrypto, which React Native may lack, `auth-js` falls back to a weaker `plain` mode and only logs a warning.
 - **Accept a login only from the sign-in sheet.** The app ignores `slopkins://auth/callback` links that arrive any other way. Supabase's redirect list gets that exact address, with no wildcard.
 
-### Picking a username
+### Giving a new account its username
 
-Every new account picks a username before using anything, and stays hidden until it has. On the web, `proxy.ts` sends it to `/welcome`. The app covers itself with the same screen right after sign-in, and checks again on each launch. Both start the box with a free username made from the person's name (janedoe, then jane_doe, jdoe…), never with numbers.
+On the web, `proxy.ts` calls `giveDefaultUsername` on the first visit, and the account stays hidden until that succeeds. An app user may never visit the website, so the app calls the same shared function right after sign-in and retries on the next launch if it fails.
 
 Two cases need care with Apple:
 
 - Pass in the name Apple sent, because it isn't in the account's metadata.
-- Don't build a username from an Apple private-relay address, which is random characters. Leave the box empty.
+- Don't build a username from an Apple private-relay address, which is random characters. Fall back to "diner", with a number if that's taken, then offer Edit profile.
 
 ### Avoiding duplicate accounts
 
 An existing user who taps Apple on their phone and hides their email gets a new, empty account. Three measures reduce this:
 
 - The sign-in screen says "Already use Slopkins on the web? Continue with Google."
-- The "Pick a username" screen, which only a new account sees, has a "Wrong account? Switch" button.
+- A new account sees one welcome card with its username and a "Wrong account? Switch" button.
 - Settings lets a signed-in user add Apple or Google to their account. `linkIdentity` in the installed `supabase-js` accepts an identity token; it needs manual linking turned on in Supabase.
 
 The website also needs an Apple button. Without it, anyone who joins on the phone with Apple can't use the web. Web sign-in needs an Apple Services ID and a client secret that expires, so its renewal goes on the team calendar.
@@ -391,7 +391,7 @@ The website credits an inviter through a cookie, which the app can't see. Two ad
 - An invite link opens the app if it's already installed, and the app holds the code until sign-in.
 - Someone who installs the app first can tap "Have an invite link?" on the sign-in screen and paste it.
 
-Either way, the app passes the code to `chooseUsername`, which records it only when a new account gets its name.
+Either way, the app passes the code to `giveDefaultUsername`, which records it only while naming a new account.
 
 ### Session handling
 
@@ -659,7 +659,7 @@ Sizes follow the UI/UX roadmap: S is under a day, M is 1–3 days, L is a week o
 | 7 | Reports and raw-meat routes | S | 5 |
 | 8 | Account deletion: route, fresh sign-in, web button, photo purge job, `reporter_id` change | M | 5 |
 | 9 | Expo app: tabs, theme, Supabase client, build profiles | M | 2 |
-| 10 | Apple and Google sign-in, picking a username, invite codes, web Apple button, local sign-out on the web | L | 9, Apple account |
+| 10 | Apple and Google sign-in, default username, invite codes, web Apple button, local sign-out on the web | L | 9, Apple account |
 | 11 | Halls, menus, nutrition sheet, Want to Try and Favorites | L | 5, 9 |
 | 12 | Plate, camera, rank flow, result | L | 6, 11 |
 | 13 | Home, post, comments, replies, tags, likes, saves, report and block | L | 7, 10 |
