@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Logo } from "../(app)/logo";
+import { ContactLink, LegalPage, Section } from "../legal-page";
 
 export const metadata: Metadata = {
   title: "Privacy Policy · Slopkins",
@@ -10,19 +10,11 @@ export const metadata: Metadata = {
 // Where people (and Google's brand verification) read what we collect and why.
 // Linked from the home page. Keep it in step with the app: when a feature starts
 // storing something new, add it here and update the date.
-const UPDATED = "December 8, 2026";
-// Where privacy questions and account deletion requests go.
-const CONTACT_EMAIL = "jhuswec@gmail.com";
+const UPDATED = "December 23, 2026";
 
 export default function PrivacyPolicy() {
   return (
-    <main className="mx-auto w-full max-w-2xl px-6 py-12 text-[15px] leading-relaxed text-foreground">
-      <Link href="/" aria-label="Slopkins home" className="inline-block">
-        <Logo className="h-12" />
-      </Link>
-      <h1 className="mt-8 font-serif text-3xl">Privacy Policy</h1>
-      <p className="mt-2 text-gray-500">Last updated {UPDATED}</p>
-
+    <LegalPage title="Privacy Policy" updated={UPDATED}>
       <Section title="Who we are">
         <p>
           Slopkins is a free app for Johns Hopkins students to rate dining hall meals, check today&apos;s menus, and
@@ -38,8 +30,18 @@ export default function PrivacyPolicy() {
             password.
           </li>
           <li>
+            <b>From Sign in with Apple:</b> your name and email address. If you choose to hide your email, we only get
+            the private address Apple makes for you.
+          </li>
+          <li>
+            <b>In the iPhone app, if you turn on notifications:</b> a code that lets us send them to your phone, and
+            which kinds you want. Logging out on that phone deletes its code. The app asks for your camera only when you
+            take a photo, removes location data from photos before uploading them, and doesn&apos;t track you across
+            other apps or websites.
+          </li>
+          <li>
             <b>Your profile:</b> your username, display name, profile photo, and the dining halls you&apos;ve marked as
-            visited or want to try.
+            visited or want to try. Your grade, major and bio too, if you add them.
           </li>
           <li>
             <b>What you post and do:</b> the meals you log (dishes, photos, captions, ratings and rankings), comments,
@@ -50,8 +52,8 @@ export default function PrivacyPolicy() {
           </li>
           <li>
             <b>Blocks and reports:</b> who you block, and the posts, comments or profiles you report, with the reason
-            and any details you add. Only the Slopkins team sees reports, and the person you report or block isn&apos;t
-            told.
+            and any details you add. Only the Slopkins team sees reports, which also reach the team&apos;s email inbox. The person you
+            report or block isn&apos;t told.
           </li>
           <li>
             <b>Plate scanner:</b> the scanner runs in your browser, and it doesn&apos;t upload your photo. We save which
@@ -72,7 +74,7 @@ export default function PrivacyPolicy() {
       <Section title="What other people can see">
         <p>
           Slopkins is social, so most of what you share is public, including to people who aren&apos;t signed in:
-          your username, display name and profile photo, the meals you post (with their photos, captions and
+          your username, display name, profile photo, grade, major and bio, the meals you post (with their photos, captions and
           ratings), your comments and likes, your rankings, your Want to Try list, the dining halls on your profile, and
           who you follow.
         </p>
@@ -100,7 +102,12 @@ export default function PrivacyPolicy() {
             <b>Vercel:</b> hosts the website.
           </li>
           <li>
-            <b>Google:</b> signs you in.
+            <b>Google and Apple:</b> sign you in. Apple also delivers notifications to iPhones and runs the App Store,
+            which can send us crash reports if you share them with app developers.
+          </li>
+          <li>
+            <b>Expo:</b> passes notifications to Apple (who did what, and the start of a comment) and delivers updates
+            to the iPhone app.
           </li>
           <li>
             <b>Resend:</b> sends friend invite emails.
@@ -114,16 +121,20 @@ export default function PrivacyPolicy() {
       <Section title="Your choices">
         <ul className="list-disc space-y-2 pl-5">
           <li>Edit your profile, or delete your posts, photos and comments, at any time.</li>
+          <li>Choose which notifications the iPhone app sends, or turn them all off, in its settings.</li>
           <li>Undo a raw meat report on the same day.</li>
           <li>Block someone, or report a post, comment or profile, from its ⋯ menu.</li>
           <li>Turn off &ldquo;Share scan data for model improvement&rdquo; in the settings menu. Doing so also deletes the scan data saved before.</li>
           <li>
-            To delete your account and everything in it, email us at{" "}
-            <a href={`mailto:${CONTACT_EMAIL}`} className="underline underline-offset-2">
-              {CONTACT_EMAIL}
-            </a>{" "}
-            from the email address you sign in with. A deleted post disappears from Slopkins right away, but a copy
-            stays in our database until your account is deleted.
+            Delete your account and everything in it from{" "}
+            <Link href="/profile/delete" className="underline underline-offset-2">Edit profile → Delete account</Link>, or in the iPhone app under Settings → Delete account.
+            It happens right away and can&apos;t be undone. Feedback and reports you sent stay, without your name, and the
+            team&apos;s email inbox keeps copies of reports. If you can&apos;t sign in, email us at{" "}
+            <ContactLink />.
+          </li>
+          <li>
+            A post, comment or photo you delete disappears from Slopkins right away. We delete the photo file within
+            about 30 days. The rest of a deleted post stays in our database, hidden, until you delete your account.
           </li>
         </ul>
       </Section>
@@ -134,28 +145,13 @@ export default function PrivacyPolicy() {
 
       <Section title="Changes and questions">
         <p>
-          If we change this policy, we&apos;ll update the date at the top. Questions? Email{" "}
-          <a href={`mailto:${CONTACT_EMAIL}`} className="underline underline-offset-2">
-            {CONTACT_EMAIL}
-          </a>
+          The rules for using Slopkins are in the{" "}
+          <Link href="/terms" className="underline underline-offset-2">terms of use</Link>. If we change this policy,
+          we&apos;ll update the date at the top. Questions? Email{" "}
+          <ContactLink />
           .
         </p>
       </Section>
-
-      <p className="mt-12">
-        <Link href="/" className="text-gray-500 transition hover:text-foreground">
-          ← Back to Slopkins
-        </Link>
-      </p>
-    </main>
-  );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="mt-8">
-      <h2 className="font-serif text-xl">{title}</h2>
-      <div className="mt-2 text-gray-700 dark:text-white/80">{children}</div>
-    </section>
+    </LegalPage>
   );
 }

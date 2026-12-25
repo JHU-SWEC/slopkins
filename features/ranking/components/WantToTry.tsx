@@ -3,13 +3,13 @@
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { PageControls, usePagedList } from "@/lib/use-paged-list";
-import { shownName } from "@/features/auth-social/profile/shared";
-import { getHall, placeName } from "@/lib/halls";
-import type { SavedPlate, WantToTryItem } from "../types";
-import type { BookmarkPage } from "../pages";
+import { shownName } from "@slopkins/core/profile/shared";
+import { getHall, placeName } from "@slopkins/core/halls";
+import type { SavedPlate, WantToTryItem } from "@slopkins/core/ranking/types";
+import type { BookmarkPage } from "@slopkins/core/ranking/pages";
 import { EmptyState } from "@/lib/ui";
 import { LIST_BOX, ListCount, ListRow, PlateThumb, RowText, plateNameFrom } from "./list-row";
-import { RemoveSavedPlate, RemoveWantToTry } from "./want-to-try-buttons";
+import { RemoveSavedPlate, RemoveWantToTry } from "./remove-buttons";
 
 /**
  * Someone's saved plates and dishes, newest first, in the same rows as the
@@ -18,9 +18,9 @@ import { RemoveSavedPlate, RemoveWantToTry } from "./want-to-try-buttons";
  * (bookmarked on a menu). Public on every profile;
  * `isOwner` adds the remove buttons and changes the empty state.
  */
-export default function WantToTry({
+function WantToTry({
   items,
-  plates = [],
+  plates,
   isOwner,
   totals,
   plateFooter,
@@ -28,7 +28,7 @@ export default function WantToTry({
   onRemove,
 }: {
   items: WantToTryItem[];
-  plates?: SavedPlate[];
+  plates: SavedPlate[];
   isOwner: boolean;
   totals: { dishes: number; plates: number };
   plateFooter: ReactNode;

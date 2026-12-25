@@ -200,7 +200,7 @@ invalidates every stored scan vector (they're tagged with model and revision).
 
 - Work on the `kyle` branch; ask before creating new branches. PRs go to `main`.
 - Migrations go to the shared Supabase project only from `main` after merge.
-- Commit the regenerated `lib/supabase/database.types.ts` with any migration.
+- Commit the regenerated `packages/core/src/database.types.ts` with any migration.
 - Run `npx tsc --noEmit`, `npm run lint` and `npm run build` before a PR.
 - Next.js 16 `cacheComponents`: server code that reads the user calls
   `await connection()` first.

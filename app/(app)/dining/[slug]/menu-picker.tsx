@@ -1,58 +1,40 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, useTransition, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { dishCandidates, unambiguousDishes } from "@/features/plate-scan/candidates";
-import { buildPlates, fits, type BuiltPlate, type Diet, type Preferences } from "@/features/plate-builder/build";
+import { buildPlates, type BuiltPlate, type Preferences } from "@/features/plate-builder/build";
 import { PlateBuilderSheet } from "@/features/plate-builder/plate-builder-sheet";
 import { hideDish, loadHiddenDishes, unhideDish } from "@/features/plate-builder/hidden";
-import { dishMacros, PlateMacros } from "@/features/plate-builder/plate-macros";
-import { sauceSuggestions } from "@/features/plate-builder/sauces";
-import { useMealPhoto } from "@/features/ranking/components/meal-photo-picker";
+import { buildSections, mealStatus, SORTS, type SortKey } from "@slopkins/core/dining/sections";
+import { useMealPhoto } from "@/features/ranking/components/use-meal-photo";
 import { parseDraft, readDraftRaw, saveDraft, type MealDishSource } from "@/features/ranking/draft";
 import { SENTIMENT_STYLES } from "@/features/ranking/components/styles";
-import { FavoriteToggle } from "@/features/ranking/components/favorite-toggle";
+import { SaveDishToggle } from "@/features/ranking/components/save-dish-toggle";
 import { RawMeatReport } from "@/features/dining/raw-meat/report-button";
-import { WantToTryToggle } from "@/features/ranking/components/want-to-try-buttons";
-import { SideColumn } from "@/lib/ui";
-import type { DishScore } from "@/features/ranking/queries";
-import { RARITIES, rarityOf } from "@/features/ranking/rarity";
-import { bandOf, formatScore, SCORE_RANGES } from "@/features/ranking/score";
-import { formatDay, todayISO } from "@/lib/dates";
-import { formatTime, mealTiming, openTiming, servingNowIndex } from "@/lib/hours";
-import { stationLabel, type HallSlug } from "@/lib/halls";
-import type { MenuDish, MenuTab, Nutrition } from "@/lib/menus";
-import { mealTotals, nutritionFor, type Basis } from "@/lib/nutrition";
+import type { DishScore } from "@slopkins/core/ranking/queries";
+import { bandOf, formatScore, SCORE_RANGES } from "@slopkins/core/ranking/score";
+import { formatDay, todayISO } from "@slopkins/core/dates";
+import { servingNowIndex } from "@slopkins/core/hours";
+import { stationLabel, type HallSlug } from "@slopkins/core/halls";
+import type { MenuDish, MenuTab, Nutrition } from "@slopkins/core/menu-types";
+import { mealTotals, nutritionFor, type Basis } from "@slopkins/core/nutrition";
+import { BuiltPlateCard, NothingFits, type Built } from "./built-plate";
 import { DayMenu, type MenuDay } from "./day-switcher";
+import { PickMark, Score } from "./dish-marks";
+import { DishSheet } from "./dish-sheet";
 import { MacrosMenu } from "./macros-menu";
 import { NutritionFacts } from "./nutrition-facts";
+import { PlateBar } from "./plate-bar";
+import { ScanGuideButton, useCheckboxFlash } from "./scan-guide";
 import { ROW_FADE, useCurrentInView } from "./scroll-row";
 import { setShowMacros, useShowMacros } from "../use-macros";
-import { CloseMealLogGuide, StartMealLogButton, useEntryPulse, useMealLogGuide } from "../../meal-log-guide";
+import { useEntryPulse, useMealLogGuide } from "../../meal-log-guide";
+import { ArrowRightIcon } from "@/lib/icons";
 
 // The plate scanner's UI, loaded only once the camera button is tapped.
 const ScanPlate = dynamic(() => import("@/features/plate-scan/scan-plate"), { ssr: false });
-
-type SortKey = "menu" | "calories" | "protein" | "carbs" | "fat" | "sugar" | "fiber" | "sodium";
-
-// With macros on, the menu can be ranked by a nutrient instead (best first).
-const SORTS: { key: SortKey; label: string; unit: string; desc: boolean }[] = [
-  { key: "menu", label: "Best first", unit: "", desc: false },
-  { key: "protein", label: "Most protein", unit: "g protein", desc: true },
-  { key: "calories", label: "Fewest calories", unit: " cal", desc: false },
-  { key: "carbs", label: "Fewest carbs", unit: "g carbs", desc: false },
-  { key: "fat", label: "Least fat", unit: "g fat", desc: false },
-  { key: "sugar", label: "Least sugar", unit: "g sugar", desc: false },
-  { key: "fiber", label: "Most fiber", unit: "g fiber", desc: true },
-  { key: "sodium", label: "Least sodium", unit: "mg sodium", desc: false },
-];
-
-/** How many picks the sentence names before "and 2 more". */
-const SENTENCE_NAMES = 3;
-// "Best today": at most this many of the day's mains, all scored in the liked band.
-const BEST_COUNT = 5;
 
 /**
  * The Log page's menu. It reads as one list: "Best today" (up to five of the
@@ -73,7 +55,6 @@ export function MenuPicker({
   firstTab = 0,
   canLog,
   isToday,
-  future,
   date,
   savedFoodIds,
   favoriteFoodIds,
@@ -98,8 +79,6 @@ export function MenuPicker({
   canLog: boolean;
   /** The menu is today's: what's being served now applies. */
   isToday: boolean;
-  /** A day still to come. */
-  future: boolean;
   /** The menu's day, YYYY-MM-DD. */
   date: string;
   /** Dishes on your Want to try list; null when signed out. */
@@ -119,7 +98,7 @@ export function MenuPicker({
 }) {
   const router = useRouter();
   const [going, startGoing] = useTransition();
-  const { active: guideActive, setActive: setGuideActive, scanPulsePendingRef, checkboxFlashPendingRef } = useMealLogGuide();
+  const { active: guideActive, setActive: setGuideActive } = useMealLogGuide();
   const pulse = useEntryPulse();
   const dishGuideRef = useRef<HTMLDivElement>(null);
   const scanRevealRef = useRef<HTMLDivElement>(null);
@@ -144,16 +123,10 @@ export function MenuPicker({
   const [photoPlateKey, setPhotoPlateKey] = useState<string | null>(null);
   // "Build me a plate": its questions, then the plates it built for one meal tab's plate.
   const [builderOpen, setBuilderOpen] = useState(false);
-  const [built, setBuilt] = useState<{
-    plateKey: string;
-    prefs: Preferences;
-    plates: BuiltPlate[];
-    index: number;
-    note: string | null;
-  } | null>(null);
+  const [built, setBuilt] = useState<Built | null>(null);
   // Just hid a dish from built plates: "<dish> hidden from Build a plate · Undo",
   // with what to put back on Undo (the builder's state and your plate before).
-  const [justHidden, setJustHidden] = useState<{ dish: MenuDish; built: NonNullable<typeof built>; picks: MenuDish[] } | null>(null);
+  const [justHidden, setJustHidden] = useState<{ dish: MenuDish; built: Built; picks: MenuDish[] } | null>(null);
   useEffect(() => {
     if (!justHidden) return;
     const timer = setTimeout(() => setJustHidden(null), 8000);
@@ -241,6 +214,16 @@ export function MenuPicker({
     if (!sources) sourcesByPlate.current.set(plateKey, (sources = new Map()));
     return sources;
   }
+  /** Where a pick came from. Null when the dish is at two stations and we can't tell which one you meant. */
+  function sourceOf(dish: MenuDish, stationKnown = false): MealDishSource | null {
+    const unique = stationKnown || tab.dishes.filter((row) => row.id === dish.id).length === 1;
+    return unique ? { tab: tab.menuTypeSlug, station: dish.station, name: dish.name } : null;
+  }
+  /** This plate isn't the work of a scan anymore. */
+  function forgetScans() {
+    confirmedScans.current.delete(plateKey);
+    extendedScans.current.delete(plateKey);
+  }
   function switchTab(index: number) {
     if (handoff.current) return;
     attributableScan.current = null;
@@ -277,14 +260,10 @@ export function MenuPicker({
   function toggle(dish: MenuDish, knownStation = false) {
     if (handoff.current) return;
     if (plate.has(dish.id)) {
-      if (plate.size === 1) {
-        confirmedScans.current.delete(plateKey);
-        extendedScans.current.delete(plateKey);
-      }
+      if (plate.size === 1) forgetScans();
       plateSources().delete(dish.id);
     } else {
-      const unique = tab.dishes.filter((row) => row.id === dish.id).length === 1;
-      plateSources().set(dish.id, knownStation || unique ? { tab: tab.menuTypeSlug, station: dish.station, name: dish.name } : null);
+      plateSources().set(dish.id, sourceOf(dish, knownStation));
     }
     setPlate((prev) => {
       const next = new Map(prev);
@@ -298,10 +277,7 @@ export function MenuPicker({
   function toggleChip(ids: number[], station?: string) {
     if (handoff.current) return;
     if (ids.some((id) => plate.has(id))) {
-      if ([...plate.keys()].every((id) => ids.includes(id))) {
-        confirmedScans.current.delete(plateKey);
-        extendedScans.current.delete(plateKey);
-      }
+      if ([...plate.keys()].every((id) => ids.includes(id))) forgetScans();
       ids.forEach((id) => plateSources().delete(id));
       setPlate((prev) => {
         const next = new Map(prev);
@@ -384,9 +360,7 @@ export function MenuPicker({
    */
   function rankOnly(dish: MenuDish) {
     if (handoff.current || going) return;
-    const unique = tab.dishes.filter((row) => row.id === dish.id).length === 1;
-    sourcesByPlate.current.set(plateKey, new Map([[dish.id, unique || extendedScans.current.has(plateKey)
-      ? { tab: tab.menuTypeSlug, station: dish.station, name: dish.name } : null]]));
+    sourcesByPlate.current.set(plateKey, new Map([[dish.id, sourceOf(dish, extendedScans.current.has(plateKey))]]));
     attributableScan.current = null;
     confirmedScans.current.delete(plateKey);
     endScan();
@@ -395,21 +369,12 @@ export function MenuPicker({
     void next([dish]);
   }
 
-  /** Puts a built plate on this tab's plate, replacing what was there, ready to edit or rate. */
-  function applyBuiltPlate(builtPlate: BuiltPlate) {
-    applyDishes([builtPlate.main, ...builtPlate.sides]);
-  }
-
   /** Makes these dishes this tab's plate, replacing what was there, ready to edit or rate. */
   function applyDishes(dishes: MenuDish[]) {
     if (handoff.current) return;
-    sourcesByPlate.current.set(plateKey, new Map(dishes.map((dish) => {
-      const unique = tab.dishes.filter((row) => row.id === dish.id).length === 1;
-      return [dish.id, unique ? { tab: tab.menuTypeSlug, station: dish.station, name: dish.name } : null];
-    })));
+    sourcesByPlate.current.set(plateKey, new Map(dishes.map((dish) => [dish.id, sourceOf(dish)])));
     attributableScan.current = null;
-    confirmedScans.current.delete(plateKey);
-    extendedScans.current.delete(plateKey);
+    forgetScans();
     endScan();
     setPlate(new Map(dishes.map((dish) => [dish.id, dish])));
     // Picking happens in a Log Meal session: start one so the plate bar and checkmarks show.
@@ -423,7 +388,7 @@ export function MenuPicker({
     const result = buildPlates(tab.dishes, tab.meal, prefs, scores, hidden);
     const index = Math.max(0, keep ? result.plates.findIndex(keep) : 0);
     setBuilt({ plateKey, prefs, plates: result.plates, index, note: result.note });
-    if (result.plates[index]) applyBuiltPlate(result.plates[index]);
+    if (result.plates[index]) applyDishes(dishesOf(result.plates[index]));
   }
 
   /**
@@ -433,8 +398,7 @@ export function MenuPicker({
   function hideFromBuilder(dish: MenuDish) {
     if (!built || handoff.current) return;
     const rest = picks.filter((pick) => pick.id !== dish.id).map((pick) => pick.id);
-    const ids = (plate: BuiltPlate) => [plate.main, ...plate.sides].map((d) => d.id);
-    const keepsAll = (plate: BuiltPlate) => rest.every((id) => ids(plate).includes(id));
+    const keepsAll = (plate: BuiltPlate) => rest.every((id) => dishesOf(plate).some((d) => d.id === id));
     const hidden = hideDish(dish);
     const result = buildPlates(tab.dishes, tab.meal, built.prefs, scores, hidden);
     const keep = result.plates.some(keepsAll)
@@ -457,74 +421,18 @@ export function MenuPicker({
     if (!built || built.plates.length < 2) return;
     const index = (built.index + 1) % built.plates.length;
     setBuilt({ ...built, index });
-    applyBuiltPlate(built.plates[index]);
+    applyDishes(dishesOf(built.plates[index]));
   }
 
   const sections = useMemo(
     () => buildSections(tab, scores, query, activeSort, basis, fixedMenu ? null : dayWord, stationFilter),
     [tab, scores, query, activeSort, basis, fixedMenu, dayWord, stationFilter],
   );
-  const showDishGuide = guideActive && canPick;
   // Browsing the menu should open dish details. Only an explicit Log Meal
   // session turns dish taps into plate selections.
-  const canSelectDishes = showDishGuide;
+  const canSelectDishes = guideActive && canPick;
+  useCheckboxFlash(dishGuideRef, scanRevealRef, canSelectDishes);
 
-  useEffect(() => {
-    const menu = dishGuideRef.current;
-    if (!menu || !showDishGuide || !checkboxFlashPendingRef.current ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    let frame: number | undefined;
-    let visibility: IntersectionObserver | undefined;
-    let rows: MutationObserver | undefined;
-    const flash = () => {
-      if (!checkboxFlashPendingRef.current) return;
-      checkboxFlashPendingRef.current = false;
-      visibility?.disconnect();
-      rows?.disconnect();
-      const start = performance.now();
-      const flashDuration = 650;
-      const draw = (now: number) => {
-        const elapsed = now - start;
-        if (elapsed >= 3 * flashDuration) {
-          menu.style.removeProperty("--meal-guide-checkbox-opacity");
-          return;
-        }
-        const progress = (elapsed % flashDuration) / flashDuration;
-        const opacity = (1 - Math.cos(2 * Math.PI * progress)) / 2;
-        menu.style.setProperty("--meal-guide-checkbox-opacity", String(opacity));
-        frame = requestAnimationFrame(draw);
-      };
-      frame = requestAnimationFrame(draw);
-    };
-    const stopWaiting = afterScanReveal(scanRevealRef.current, () => {
-      if (typeof IntersectionObserver === "undefined") {
-        flash();
-        return;
-      }
-      const plateBar = menu.querySelector('[data-tour="review-meal"]')?.getBoundingClientRect();
-      const bottom = plateBar?.height ? Math.max(0, window.innerHeight - plateBar.top) : 0;
-      visibility = new IntersectionObserver((entries) => {
-        if (entries.some((entry) => entry.intersectionRatio >= 0.5)) flash();
-      }, { rootMargin: `0px 0px -${bottom}px 0px`, threshold: 0.5 });
-      const observeCheckboxes = () => {
-        visibility?.disconnect();
-        for (const checkbox of menu.querySelectorAll("[data-meal-guide-checkbox]")) {
-          visibility?.observe(checkbox);
-        }
-      };
-      rows = new MutationObserver(observeCheckboxes);
-      rows.observe(menu, { childList: true, subtree: true });
-      observeCheckboxes();
-    });
-    return () => {
-      stopWaiting();
-      visibility?.disconnect();
-      rows?.disconnect();
-      if (frame !== undefined) cancelAnimationFrame(frame);
-      menu.style.removeProperty("--meal-guide-checkbox-opacity");
-    };
-  }, [checkboxFlashPendingRef, showDishGuide]);
   const sort = SORTS.find((s) => s.key === activeSort)!;
   const staples = useMemo(() => new Set(tab.staples), [tab.staples]);
   // The best-liked everyday main (7+), for the folded "Always here" line. Mains
@@ -626,6 +534,7 @@ export function MenuPicker({
   }
 
   const status = isToday ? mealStatus(hallSlug, tab) : null;
+  const busy = going || scanBusy || photo.uploading || waitingForScan;
 
   return (
     // Wide screens: the menu, with your plate in a column beside it. Not
@@ -743,119 +652,33 @@ export function MenuPicker({
           )}
           {guideActive && scannable && (
             <div ref={scanRevealRef} className="meal-guide-scan-expand">
-              <ScanGuideButton onScan={openScan} disabled={scanBusy} pulsePending={scanPulsePendingRef} revealRef={scanRevealRef} />
+              <ScanGuideButton onScan={openScan} disabled={scanBusy} revealRef={scanRevealRef} />
             </div>
           )}
         </div>
       )}
 
       {scanNotice && guideActive && <p role="status" className="mt-2 text-sm">{scanNotice}</p>}
-      {built && built.plateKey === plateKey && built.plates.length === 0 && (
-        <p role="status" className="mt-2 text-sm text-gray-500">
-          Nothing on {tab.label.toLowerCase()} fits those answers. Try fewer dietary needs.
-          {justHidden && (
-            <>
-              {" "}
-              <button type="button" onClick={undoHide} className="font-medium text-foreground hover:underline">
-                Undo hiding {justHidden.dish.name}
-              </button>
-            </>
-          )}
-        </p>
-      )}
-      {/* The plate the builder made, right under the button: what's on your plate now, so edits show here too. */}
-      {built && built.plateKey === plateKey && built.plates.length > 0 && guideActive && plate.size > 0 && (
-        <section role="status" aria-label="Your built plate" className="mt-4 rounded-xl bg-gray-50 p-4">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="text-[13px] text-gray-500">Built for you</h2>
-            <button type="button" onClick={() => setBuilt(null)} className="text-[13px] text-gray-400 hover:text-foreground">
-              Hide
-            </button>
-          </div>
-          {built.note && <p className="mt-1 text-sm text-gray-500">{built.note}</p>}
-          {justHidden && (
-            <p role="status" className="mt-2 flex items-baseline gap-3 rounded-lg bg-gray-100 px-3 py-2 text-[13px] text-gray-600">
-              <span className="min-w-0 flex-1">{justHidden.dish.name} hidden from Build a plate</span>
-              <button type="button" onClick={undoHide} className="shrink-0 font-medium text-foreground hover:underline">
-                Undo
-              </button>
-            </p>
-          )}
-          <ul className="mt-2">
-            {picks.map((dish) => (
-              <li key={dish.id} className="flex items-baseline gap-3 border-b border-gray-300/50 py-2 last:border-b-0">
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-baseline gap-2">
-                    <span className="min-w-0 font-serif text-[1.05rem] leading-tight">{dish.name}</span>
-                    {SHOW_BUILT_PLATE_SCORES && scores[dish.id] && <Score score={scores[dish.id]} />}
-                  </span>
-                  <span className="block text-[13px] text-gray-500">{stationLabel(dish.station, tab.meal)}</span>
-                  {/* Said macros matter: each dish's, one serving. */}
-                  {built.prefs.macros && (
-                    <span className="block text-[13px] tabular-nums text-gray-500">{dishMacros(dish)}</span>
-                  )}
-                  <SauceLine dish={dish} menu={tab.dishes} meal={tab.meal} diets={built.prefs.diets} />
-                </span>
-                {!built.prefs.macros && showMacros && dish.calories !== null && (
-                  <span className="shrink-0 text-[13px] tabular-nums text-gray-500">{dish.calories} cal</span>
-                )}
-                <button
-                  type="button"
-                  onClick={() => hideFromBuilder(dish)}
-                  disabled={going || waitingForScan}
-                  aria-label={`Don't build plates with ${dish.name}`}
-                  title="Don't use in built plates"
-                  className="-my-1 -mr-1 grid size-8 shrink-0 place-items-center self-center text-gray-400 transition hover:text-foreground disabled:opacity-40"
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
-                    <path d="M3 3l18 18M10.6 5.1A9.8 9.8 0 0 1 12 5c5 0 9 4.5 10 7-.4 1-1.3 2.4-2.6 3.7M6.6 6.6C4.4 8 2.8 10.2 2 12c1 2.5 5 7 10 7 1.9 0 3.6-.6 5-1.5M9.9 9.9a3 3 0 0 0 4.2 4.2" />
-                  </svg>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {built.prefs.macros && (
-            <PlateMacros
-              dishes={picks}
-              goal={built.prefs.macros}
-              // Only while the plate is still the one built (not after you swap dishes).
-              extraForCalories={built.plates[built.index]?.extraForCalories &&
-                picks.length === 4 && [built.plates[built.index].main, ...built.plates[built.index].sides].every((dish) => plate.has(dish.id))}
-            />
-          )}
-          {!built.prefs.macros && showMacros && (() => {
-            const totals = mealTotals(picks.map((dish) => ({ dish, servings: 1 }))).nutrition;
-            return totals.calories !== null && (
-              <p className="mt-1 text-[13px] text-gray-500">
-                About {totals.calories} cal · {totals.protein ?? 0}g protein
-              </p>
-            );
-          })()}
-          <p className="mt-2 text-[13px] text-gray-500">Tap dishes on the menu to swap anything.</p>
-          <div className="mt-3 flex gap-2">
-            {built.plates.length > 1 && (
-              <button
-                type="button"
-                onClick={tryAnotherPlate}
-                disabled={going || waitingForScan}
-                className="flex h-11 flex-1 items-center justify-center rounded-full border border-gray-300 text-[15px] transition hover:bg-gray-100 disabled:opacity-40"
-              >
-                Try another
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => next()}
-              disabled={going || scanBusy || photo.uploading || waitingForScan}
-              className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-foreground text-[15px] text-background transition hover:opacity-85 disabled:opacity-40"
-            >
-              Rate it
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
-                <path d="M5 12h14M13 6l6 6-6 6" />
-              </svg>
-            </button>
-          </div>
-        </section>
+      {built?.plateKey === plateKey && (
+        built.plates.length === 0 ? (
+          <NothingFits mealLabel={tab.label} hidden={justHidden?.dish} onUndoHide={undoHide} />
+        ) : guideActive && plate.size > 0 && (
+          <BuiltPlateCard
+            built={built}
+            picks={picks}
+            tab={tab}
+            scores={scores}
+            showMacros={showMacros}
+            hidden={justHidden?.dish}
+            locked={going || waitingForScan}
+            busy={busy}
+            onDismiss={() => setBuilt(null)}
+            onHide={hideFromBuilder}
+            onUndoHide={undoHide}
+            onTryAnother={tryAnotherPlate}
+            onRate={() => next()}
+          />
+        )
       )}
       {guideActive && scanFile && (scannable || pinnedScanTab) && (
         <ScanPlate
@@ -866,8 +689,7 @@ export function MenuPicker({
           menuTypeSlug={tab.menuTypeSlug}
           onScanStart={(id) => {
             attributableScan.current = plate.size === 0 ? id : null;
-            confirmedScans.current.delete(plateKey);
-            extendedScans.current.delete(plateKey);
+            forgetScans();
           }}
           onScanReady={(id, completion) => {
             if (attributableScan.current !== id) return;
@@ -1004,11 +826,10 @@ export function MenuPicker({
         calories={calories}
         canLog={canLog}
         isToday={isToday}
-        future={future}
         date={date}
         hallName={hallName}
         mealLabel={tab.meal ? tab.label : null}
-        busy={going || scanBusy || photo.uploading || waitingForScan}
+        busy={busy}
         busyLabel={scanBusy ? "Scanning your plate…" : photo.uploading ? "Uploading photo…" : null}
         onNext={() => next()}
         onRemove={toggle}
@@ -1056,13 +877,11 @@ export function MenuPicker({
           <button
             type="button"
             onClick={() => rankOnly(sheetDish)}
-            disabled={going || scanBusy || photo.uploading || waitingForScan}
+            disabled={busy}
             className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground text-[15px] text-background transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-30"
           >
             I had this · rank it
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
-              <path d="M5 12h14M13 6l6 6-6 6" />
-            </svg>
+            <ArrowRightIcon />
           </button>
         )}
         {sheetDish && canSelectDishes && plate.size > 0 && (
@@ -1088,13 +907,14 @@ export function MenuPicker({
                 Favorite
                 <span className="block text-[13px] text-gray-500">Get a notification when it&apos;s on a menu</span>
               </span>
-              <FavoriteToggle
+              <SaveDishToggle
+                list="favorites"
                 hallSlug={hallSlug}
                 menuTypeSlug={tab.menuTypeSlug}
                 date={date}
                 foodId={sheetDish.id}
                 name={sheetDish.name}
-                favorite={favorites.has(sheetDish.id)}
+                on={favorites.has(sheetDish.id)}
                 onChange={(on) => setFavorites(withId(favorites, sheetDish.id, on))}
               />
             </label>
@@ -1103,13 +923,14 @@ export function MenuPicker({
                 Want to try
                 <span className="block text-[13px] text-gray-500">Saved to your profile</span>
               </span>
-              <WantToTryToggle
+              <SaveDishToggle
+                list="want-to-try"
                 hallSlug={hallSlug}
                 menuTypeSlug={tab.menuTypeSlug}
                 date={date}
                 foodId={sheetDish.id}
                 name={sheetDish.name}
-                saved={saved.has(sheetDish.id)}
+                on={saved.has(sheetDish.id)}
                 onChange={(on) => setSaved(withId(saved, sheetDish.id, on))}
               />
             </label>
@@ -1145,33 +966,6 @@ export function MenuPicker({
 export type RawMeatState = { counts: Record<number, number>; mine: number[] };
 const NO_RAW_MEAT: RawMeatState = { counts: {}, mine: [] };
 
-/**
- * Built plates: "Try with Buffalo Sauce (Passport) or Ranch Dressing", from
- * sauces on this menu; the station shows when it's not the dish's own.
- */
-function SauceLine({ dish, menu, meal, diets }: { dish: MenuDish; menu: MenuDish[]; meal: MenuTab["meal"]; diets: Diet[] }) {
-  const sauces = sauceSuggestions(dish, menu, (sauce) => diets.every((diet) => fits(sauce, diet)));
-  if (sauces.length === 0) return null;
-  return (
-    <span className="block text-[13px] text-gray-500">
-      Try with{" "}
-      {sauces.map((sauce, index) => (
-        <span key={sauce.id}>
-          {index > 0 && " or "}
-          <span className="text-gray-600">{sauce.name}</span>
-          {sauce.station !== dish.station && <span className="text-gray-400"> ({stationLabel(sauce.station, meal)})</span>}
-        </span>
-      ))}
-    </span>
-  );
-}
-
-/**
- * Built plates show each dish's community score next to its name, like the menu
- * rows. On trial: set false to hide them (a low score stands out on a suggestion).
- */
-const SHOW_BUILT_PLATE_SCORES = true;
-
 /** A tab's plate before anything's picked. Shared and never changed (setPlate always copies). */
 const NO_PICKS: Map<number, MenuDish> = new Map();
 
@@ -1182,595 +976,9 @@ function withId(set: Set<number>, id: number, on: boolean) {
   return next;
 }
 
-/** Dishes grouped by station, stations in the order they first appear. */
-function byStation(dishes: MenuDish[]): [string, MenuDish[]][] {
-  const groups = new Map<string, MenuDish[]>();
-  for (const dish of dishes) groups.set(dish.station, [...(groups.get(dish.station) ?? []), dish]);
-  return [...groups];
-}
+const dishesOf = (plate: BuiltPlate) => [plate.main, ...plate.sides];
 
+/** How many of these stations' dishes are on your plate. */
 function picksIn(groups: [string, MenuDish[]][], plate: Map<number, MenuDish>) {
   return groups.reduce((sum, [, dishes]) => sum + dishes.filter((dish) => plate.has(dish.id)).length, 0);
-}
-
-/**
- * Today's line under the meals, from the hall's hours: "Serving until 2 pm",
- * "Starts at 5 pm", "Ended". The day picker beside it already says "Today", so
- * these don't repeat it. Kitchens and the cafe go by the hall's opening hours,
- * the student center's stalls by their own.
- */
-function mealStatus(hall: HallSlug, tab: MenuTab) {
-  const timing = tab.meal === null ? openTiming(hall, tab.menuTypeSlug) : mealTiming(hall, tab.meal);
-  switch (timing.state) {
-    case "unknown":
-      return "Open";
-    case "now":
-      return tab.meal === null ? `Open until ${formatTime(timing.end)}` : `Serving until ${formatTime(timing.end)}`;
-    case "later":
-      return tab.meal === null ? `Opens at ${formatTime(timing.start)}` : `Starts at ${formatTime(timing.start)}`;
-    case "ended":
-      return tab.meal === null ? "Closed for today" : "Ended";
-    case "none":
-      return tab.meal === null ? "Closed today" : "Not served today";
-  }
-}
-
-type Sections = {
-  /**
-   * The big lists up top: "Best today" (when anything earns it), then the other
-   * mains. `byStation`: the list is one station's (its title, or the tab's only
-   * station), so its rows don't repeat the station name. No title: no heading.
-   */
-  headline: { title: string; dishes: MenuDish[]; byStation?: boolean }[];
-  /** Sides, desserts and drinks by station, in menu order. */
-  rest: [string, MenuDish[]][];
-  /** Staples by station, in menu order. */
-  staples: [string, MenuDish[]][];
-  staplesCount: number;
-  empty: boolean;
-};
-
-/**
- * Splits a tab into the three lists. Each dish shows once, at its first
- * station. Searching keeps the same lists, filtered. A nutrient sort ranks
- * everything that changes day to day in one list.
- */
-function buildSections(
-  tab: MenuTab,
-  scores: Record<number, DishScore>,
-  query: string,
-  sortKey: SortKey,
-  basis: Basis,
-  /** "today", or the weekday being browsed; null for a menu that never changes. */
-  dayWord: string | null,
-  stationFilter: string | null,
-): Sections {
-  const search = query.trim().toLowerCase();
-  const staples = new Set(tab.staples);
-  const candidates = stationFilter ? tab.dishes.filter((dish) => dish.station === stationFilter) : tab.dishes;
-  const unique = [...new Map(candidates.map((dish) => [dish.id, dish])).values()].filter(
-    (dish) =>
-      stationFilter !== null ||
-      !search ||
-      dish.name.toLowerCase().includes(search) ||
-      dish.station.toLowerCase().includes(search) ||
-      stationLabel(dish.station, tab.meal).toLowerCase().includes(search),
-  );
-  // Everyday stations stay under "Always here", even rated ones, so the lists
-  // up top only hold what's new today.
-  const daily = unique.filter((dish) => !staples.has(dish.id));
-  const always = unique.filter((dish) => staples.has(dish.id));
-
-
-  let headline: Sections["headline"];
-  let rest: MenuDish[];
-  if (sortKey !== "menu") {
-    const sort = SORTS.find((s) => s.key === sortKey)!;
-    const key = sortKey as keyof Nutrition;
-    const ranked = [...daily].sort((a, b) => {
-      const x = nutritionFor(a, basis)[key];
-      const y = nutritionFor(b, basis)[key];
-      if (x === null || y === null) return (x === null ? 1 : 0) - (y === null ? 1 : 0);
-      return (x - y) * (sort.desc ? -1 : 1);
-    });
-    headline = [{ title: sort.label, dishes: ranked }];
-    rest = [];
-  } else {
-    // "Best today": the day's top-scored mains, only ones people liked (7+).
-    // The other mains follow in menu order.
-    const mains = daily.filter((dish) => dish.isMain);
-    const best = mains
-      .filter((dish) => (scores[dish.id]?.score ?? -1) >= SCORE_RANGES.liked.min)
-      .sort((a, b) => scores[b.id].score - scores[a.id].score)
-      .slice(0, BEST_COUNT);
-    const others = mains.filter((dish) => !best.includes(dish));
-    // Every dish a main (the BLC cafe): "Mains" would be the whole menu in one
-    // list, so the mains go by station instead. A tab with one station needs
-    // no heading for it, except to set the rest apart from "Top rated".
-    const stations = byStation(others);
-    const mainSections: Sections["headline"] = mains.length < daily.length
-      ? [{ title: "Mains", dishes: others }]
-      : stations.length === 1
-        ? [{ title: best.length > 0 ? "On the menu" : "", dishes: others, byStation: true }]
-        : stations.map(([station, dishes]) => ({ title: stationLabel(station, tab.meal), dishes, byStation: true }));
-    headline = [
-      { title: dayWord === null ? "Top rated" : dayWord === "today" ? "Best today" : `Best on ${dayWord}`, dishes: best },
-      ...mainSections,
-    ].filter((section) => section.dishes.length > 0);
-    rest = daily.filter((dish) => !dish.isMain);
-    // No mains at all (a dessert-only kitchen): the rest becomes the headline.
-    if (mains.length === 0 && rest.length > 0) {
-      headline = [{ title: "On the menu", dishes: rest }];
-      rest = [];
-    }
-  }
-
-  return {
-    headline,
-    rest: byStation(rest),
-    staples: byStation(always),
-    staplesCount: always.length,
-    empty: unique.length === 0,
-  };
-}
-
-/** A dish's average score in its verdict color (or its rarity name, per settings). */
-function Score({ score }: { score: DishScore }) {
-  const plates = score.plates === 1 ? "1 plate" : `${score.plates} plates`;
-  const rarity = RARITIES[rarityOf(score.score)];
-  return (
-    <span
-      title={`Average Slopkins score · ${plates}`}
-      className={`shrink-0 font-medium tabular-nums text-[14.5px] ${SENTIMENT_STYLES[bandOf(score.score)].number} ${rarity.number}`}
-    >
-      <span className="rarity:hidden">{formatScore(score.score)}</span>
-      <span className="hidden rarity:inline">{rarity.name}</span>
-      <span className="sr-only"> average score, from {plates}</span>
-    </span>
-  );
-}
-
-/** The round mark at the end of a row: an ink check when it's on your plate. */
-function PickMark({ on }: { on: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      data-meal-guide-checkbox
-      className={`relative grid size-5 shrink-0 place-items-center rounded-full transition ${
-        on ? "bg-slopkins-blue text-on-slopkins-blue" : "border border-gray-300"
-      }`}
-    >
-      <span
-        className="pointer-events-none absolute inset-0.5 rounded-full bg-slopkins-blue"
-        style={{ opacity: "var(--meal-guide-checkbox-opacity, 0)" }}
-      />
-      {on && (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" className="relative size-3">
-          <path d="M5 12.5l4.5 4.5L19 7.5" />
-        </svg>
-      )}
-    </span>
-  );
-}
-
-/** "Butter Chicken, Garlic Naan & 2 more" */
-export function plateSentence(names: string[]) {
-  const shown = names.length > SENTENCE_NAMES + 1 ? names.slice(0, SENTENCE_NAMES) : names;
-  const more = names.length - shown.length;
-  const list = more > 0 ? [...shown, `${more} more`] : shown;
-  return list.length === 1 ? list[0] : `${list.slice(0, -1).join(", ")} & ${list.at(-1)}`;
-}
-
-function afterScanReveal(reveal: HTMLDivElement | null, run: () => void) {
-  let canceled = false;
-  const animations = reveal?.getAnimations() ?? [];
-  void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
-    if (!canceled) run();
-  });
-  return () => { canceled = true; };
-}
-
-function ScanGuideButton({ onScan, disabled, pulsePending, revealRef }: {
-  onScan: () => void;
-  disabled: boolean;
-  pulsePending: RefObject<boolean>;
-  revealRef: RefObject<HTMLDivElement | null>;
-}) {
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const rippleRef = useRef<HTMLSpanElement>(null);
-
-  useEffect(() => {
-    const wrapper = revealRef.current;
-    const button = buttonRef.current;
-    if (!wrapper || !button) return;
-
-    const width = button.getBoundingClientRect().width;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      wrapper.style.width = `${width}px`;
-      wrapper.style.opacity = "1";
-      return;
-    }
-
-    const duration = 760;
-    const easing = "cubic-bezier(0.12, 0.9, 0.22, 1)";
-    const expansion = wrapper.animate(
-      [
-        { width: "0px", opacity: 0 },
-        { width: `${width}px`, opacity: 1 },
-      ],
-      { duration, easing, fill: "forwards" },
-    );
-    const buttonExpansion = button.animate(
-      [
-        { width: "0px", paddingLeft: "0px", paddingRight: "0px" },
-        { width: `${width}px`, paddingLeft: "16px", paddingRight: "16px" },
-      ],
-      { duration, easing },
-    );
-    return () => {
-      expansion.cancel();
-      buttonExpansion.cancel();
-    };
-  }, [revealRef]);
-
-  useEffect(() => {
-    const button = buttonRef.current;
-    const ripples = rippleRef.current?.children;
-    if (!button || !ripples || !pulsePending.current ||
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    const animations: Animation[] = [];
-    let frame: number | undefined;
-    const play = () => {
-      if (!pulsePending.current) return;
-      pulsePending.current = false;
-      for (const [index, ripple] of Array.from(ripples).entries()) {
-        const strength = index === 0 ? 30 : 22;
-        const color = `color-mix(in srgb, var(--color-slopkins-blue) ${strength}%, transparent)`;
-        animations.push(ripple.animate(
-          [
-            { boxShadow: `0 0 0 0 ${color}`, opacity: 1 },
-            { boxShadow: `0 0 0 32px ${color}`, opacity: 0, offset: 0.75 },
-            { boxShadow: `0 0 0 32px ${color}`, opacity: 0 },
-          ],
-          { delay: index * 650, duration: 2400, easing: "ease-out" },
-        ));
-      }
-    };
-
-    // Wait for the expanded button to be on screen before consuming the cue.
-    const observer = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(([entry]) => {
-      if (!entry || entry.intersectionRatio < 0.75) return;
-      observer?.disconnect();
-      play();
-    }, { threshold: 0.75 });
-    const stopWaiting = afterScanReveal(revealRef.current, () => {
-      if (observer) observer.observe(button);
-      else frame = requestAnimationFrame(play);
-    });
-    return () => {
-      stopWaiting();
-      observer?.disconnect();
-      if (frame !== undefined) cancelAnimationFrame(frame);
-      animations.forEach((animation) => animation.cancel());
-    };
-  }, [pulsePending, revealRef]);
-
-  return (
-    <>
-      {/* Keep the rings outside the button's clipped reveal content. */}
-      <span ref={rippleRef} aria-hidden="true" className="pointer-events-none absolute inset-0">
-        <span className="absolute inset-0 rounded-full opacity-0" />
-        <span className="absolute inset-0 rounded-full opacity-0" />
-      </span>
-      <button
-        ref={buttonRef}
-        type="button"
-        onClick={onScan}
-        disabled={disabled}
-        className="absolute right-0 top-0 flex min-h-11 w-max shrink-0 items-center gap-2 overflow-hidden whitespace-nowrap rounded-full bg-slopkins-blue px-4 text-sm font-medium text-on-slopkins-blue transition hover:opacity-85 focus-visible:outline-none focus-visible:brightness-90 motion-safe:active:scale-95"
-      >
-        <CameraIcon className="size-5" />
-        Scan your plate
-      </button>
-    </>
-  );
-}
-
-/**
- * Your plate. Phones and small laptops: a bar pinned to the bottom with the
- * sentence and an arrow. Wide screens: the menu's right-hand column, with
- * each pick listed.
- */
-function PlateBar({
-  hallSlug,
-  signedIn,
-  picks,
-  calories,
-  canLog,
-  isToday,
-  future,
-  date,
-  hallName,
-  mealLabel,
-  busy,
-  busyLabel,
-  onNext,
-  onRemove,
-  pulse,
-}: {
-  hallSlug: HallSlug;
-  signedIn: boolean;
-  picks: MenuDish[];
-  calories: number | null;
-  canLog: boolean;
-  isToday: boolean;
-  future: boolean;
-  date: string;
-  hallName: string;
-  mealLabel: string | null;
-  busy: boolean;
-  busyLabel: string | null;
-  onNext: () => void;
-  onRemove: (dish: MenuDish) => void;
-  pulse: ReturnType<typeof useEntryPulse>;
-}) {
-  const { active } = useMealLogGuide();
-  const empty = picks.length === 0;
-  const note = busyLabel ? busyLabel : calories !== null && !empty ? `About ${calories} cal` : null;
-  // Another day's menu: just a way back to today.
-  const weekday = formatDay(date, { weekday: "long", month: undefined, day: undefined });
-  const todayLink = (
-    <Link
-      href={`/dining/${hallSlug}`}
-      className="flex h-12 shrink-0 items-center rounded-full border border-gray-300 px-5 text-[15px] transition hover:bg-gray-100"
-    >
-      Back to today
-    </Link>
-  );
-
-  const arrow = <NextButton onNext={onNext} busy={busy} />;
-
-  if (empty && !active) return <StartMealLogButton {...pulse} />;
-
-  const instructions = !canLog ? (
-    <>
-      <p className="flex-1 font-serif text-[1.09rem] leading-tight text-gray-500">{weekday}&apos;s menu.</p>
-      {todayLink}
-    </>
-  ) : !signedIn ? (
-    <>
-      <p className="flex-1 font-serif text-[1.09rem] leading-tight text-gray-500">Log in to rank what you had.</p>
-      <Link
-        href="/login"
-        className="flex h-12 shrink-0 items-center rounded-full bg-foreground px-6 text-[15px] text-background transition hover:opacity-85"
-      >
-        Log in
-      </Link>
-    </>
-  ) : (
-    <div className="min-w-0 flex-1" role="status">
-      <p className="font-serif text-lg font-bold leading-tight">What did you eat?</p>
-      <p className="mt-1 text-sm">Tap dishes on the menu to add them to your plate.</p>
-    </div>
-  );
-
-  return (
-    <>
-      {/* Phones and narrower laptops. */}
-      <div
-        data-tour="review-meal"
-        className={`fixed inset-x-0 bottom-16 z-30 border-t px-4 py-3 md:bottom-0 md:left-[72px] lg:left-52 xl:hidden ${empty && active ? "border-slopkins-blue/20 bg-[color-mix(in_srgb,var(--color-slopkins-blue)_12%,var(--background))]" : "border-gray-200 bg-background"}`}
-      >
-        <div className="mx-auto flex max-w-[37.5rem] items-center gap-4">
-          {empty ? instructions : (
-            <>
-              <div className="min-w-0 flex-1">
-                <p className="font-serif text-[1.09rem] leading-[1.15] text-pretty">
-                  {plateSentence(picks.map((dish) => dish.name))}
-                </p>
-                {note && <p className="mt-0.5 text-[13px] text-gray-500">{note}</p>}
-              </div>
-              {arrow}
-            </>
-          )}
-          {empty && active && <CloseMealLogGuide stopPulse={pulse.stopPulse} />}
-        </div>
-      </div>
-
-      {/* Wide screens: the guide and plate sit beside the menu. */}
-      {empty && active ? (
-        <SideColumn>
-          <aside className="sticky top-8 rounded-xl border border-slopkins-blue/20 bg-[color-mix(in_srgb,var(--color-slopkins-blue)_12%,var(--background))] p-4">
-            <div className="flex items-start gap-2">
-              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{instructions}</div>
-              {active && <CloseMealLogGuide stopPulse={pulse.stopPulse} />}
-            </div>
-          </aside>
-        </SideColumn>
-      ) : (
-        <SideColumn>
-          <aside
-            aria-label="Your plate"
-            className="sticky top-8 flex max-h-[calc(100vh-4rem)] flex-col overflow-y-auto rounded-xl bg-gray-50 p-5"
-          >
-            <p className="text-[13px] text-gray-500">
-              {isToday ? "Your plate" : canLog ? `Your plate · ${weekday}` : weekday} · {hallName}
-              {mealLabel ? ` · ${mealLabel}` : ""}
-            </p>
-            {!canLog ? (
-              <>
-                <p className="mt-3 font-serif text-[1.2rem] leading-tight text-gray-500">
-                  {future ? `Just looking. Log it on ${weekday}.` : "Just looking."}
-                </p>
-                <div className="mt-6">{todayLink}</div>
-              </>
-            ) : !signedIn ? (
-              <>
-                <p className="mt-3 font-serif text-[1.2rem] leading-tight text-gray-500">Log in to rank what you had.</p>
-                <Link href="/login" className="mt-6 flex h-12 items-center justify-center rounded-full bg-foreground text-[15px] text-background transition hover:opacity-85">Log in</Link>
-              </>
-            ) : empty ? (
-              <>
-                <p className="mt-3 font-serif text-[1.2rem] leading-tight text-gray-400">{isToday ? "Tap what you had." : `Tap what you had on ${weekday}.`}</p>
-              </>
-            ) : (
-              <>
-            <ul className="mt-3">
-              {picks.map((dish) => (
-                <li key={dish.id} className="flex items-center gap-2 border-b border-gray-300/50 py-2">
-                  <span className="min-w-0 flex-1 text-[15px]">{dish.name}</span>
-                  <button
-                    type="button"
-                    onClick={() => onRemove(dish)}
-                    aria-label={`Take ${dish.name} off your plate`}
-                    className="-mr-2 grid size-8 place-items-center rounded-full text-gray-400 hover:text-foreground"
-                  >
-                    ×
-                  </button>
-                </li>
-              ))}
-            </ul>
-            {note && <p className="mt-3 text-[13px] text-gray-500">{note}</p>}
-            <button
-              type="button"
-              onClick={onNext}
-              disabled={busy}
-              className="mt-6 flex h-12 items-center justify-center gap-2 rounded-full bg-slopkins-blue text-[15px] text-on-slopkins-blue transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-30"
-            >
-              Rate
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
-                <path d="M5 12h14M13 6l6 6-6 6" />
-              </svg>
-            </button>
-              </>
-            )}
-          </aside>
-        </SideColumn>
-      )}
-    </>
-  );
-}
-
-/**
- * "Rate →" to /rank on the plate bar. Words, not a bare
- * arrow, make the next step clear; the meal is saved after it is rated.
- */
-function NextButton({ onNext, busy }: { onNext: () => void; busy: boolean }) {
-  return (
-    <button
-      type="button"
-      onClick={onNext}
-      disabled={busy}
-      aria-label="Rate this plate"
-      className="flex h-[52px] shrink-0 items-center gap-2 rounded-full bg-slopkins-blue pl-5 pr-4 text-[15px] text-on-slopkins-blue transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-30"
-    >
-      Rate
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-[18px]">
-        <path d="M5 12h14M13 6l6 6-6 6" />
-      </svg>
-    </button>
-  );
-}
-
-/**
- * A dish up close: where it's served, its score, and (signed in) favorite,
- * Want to try and its nutrition label. A sheet from the bottom on phones.
- */
-function DishSheet({
-  dish,
-  station,
-  score,
-  showMacros,
-  signedIn,
-  onClose,
-  onNutrition,
-  children,
-}: {
-  dish: MenuDish | null;
-  /** The dish's station as shown (see stationLabel). */
-  station: string;
-  score: DishScore | undefined;
-  showMacros: boolean;
-  signedIn: boolean;
-  onClose: () => void;
-  onNutrition: (dish: MenuDish) => void;
-  children?: React.ReactNode;
-}) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current;
-    if (!dialog) return;
-    if (dish && !dialog.open) dialog.showModal();
-    if (!dish && dialog.open) dialog.close();
-  }, [dish]);
-  // A page Next hides stays mounted: never leave a modal open behind it.
-  // Closing fires onClose, so the sheet's dish is cleared too.
-  useEffect(() => {
-    const dialog = ref.current;
-    return () => dialog?.close();
-  }, []);
-
-  return (
-    <dialog
-      ref={ref}
-      onClose={onClose}
-      onClick={(event) => event.target === ref.current && onClose()}
-      className="mx-auto mb-0 mt-auto w-full max-w-md rounded-t-[26px] bg-background p-0 text-foreground backdrop:bg-black/30 md:m-auto md:rounded-[26px]"
-    >
-      {dish && (
-        <div className="p-6 pb-8">
-          <div className="flex items-start gap-4">
-            <div className="min-w-0 flex-1">
-              <h2 className="font-serif text-[1.5rem] leading-[1.05]">{dish.name}</h2>
-              <p className="mt-1.5 text-sm text-gray-500">{station}</p>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className="-mr-2 -mt-1 grid size-10 place-items-center text-gray-400 hover:text-foreground"
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" aria-hidden="true" className="size-4">
-                <path d="M6 6l12 12M18 6 6 18" />
-              </svg>
-            </button>
-          </div>
-          <p className="mt-4 text-[15px] text-gray-600">
-            {score ? (
-              <>
-                <span className={`font-serif text-[1.14rem] font-medium tabular-nums ${SENTIMENT_STYLES[bandOf(score.score)].number}`}>
-                  {formatScore(score.score)}
-                </span>{" "}
-                from {score.plates === 1 ? "1 plate" : `${score.plates} plates`}
-              </>
-            ) : (
-              "No scores yet. Be the first to try it."
-            )}
-          </p>
-          {dish.tags.length > 0 && <p className="mt-2 text-[13px] text-gray-500">{dish.tags.join(" · ")}</p>}
-          {children}
-          {/* No label to show for items without nutrition (the BLC cafe's). */}
-          {signedIn && Object.values(dish.nutrition).some((value) => value !== null) && (
-            <button
-              type="button"
-              onClick={() => onNutrition(dish)}
-              className="mt-5 text-sm text-foreground underline decoration-gray-300 underline-offset-4 hover:decoration-foreground"
-            >
-              {showMacros && dish.calories !== null ? `Nutrition facts · ${dish.calories} cal` : "Nutrition facts"}
-            </button>
-          )}
-        </div>
-      )}
-    </dialog>
-  );
-}
-
-function CameraIcon({ className }: { className: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
-      <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
-      <circle cx="12" cy="13" r="3.5" />
-    </svg>
-  );
 }

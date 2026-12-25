@@ -1,4 +1,4 @@
-import type { HallSlug } from "@/lib/halls";
+import type { HallSlug } from "@slopkins/core/halls";
 
 /*
  * The campus map's geometry, in map units: the base map (base-map.ts) was drawn

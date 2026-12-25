@@ -3,12 +3,34 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import type { ActivityItem } from "@slopkins/core/activity/types";
 import { PageControls, usePagedList } from "@/lib/use-paged-list";
 import { EmptyState } from "@/lib/ui";
 import { ActivityList } from "./activity-list";
 import { MarkActivitySeen } from "./mark-seen";
 import type { ActivityVisit } from "./pages";
-import type { ActivityItem } from "./queries";
+
+/** What signed-out visitors see instead. */
+export function SignedOutActivity() {
+  return (
+    <EmptyState action={{ label: "Log in", href: "/login" }}>
+      Log in to see who followed you and who liked, commented on or bookmarked your posts.
+    </EmptyState>
+  );
+}
+
+export function ActivitySkeleton() {
+  return (
+    <div className="animate-pulse space-y-4" aria-label="Loading notifications">
+      {[0, 1, 2, 3, 4].map((i) => (
+        <div key={i} className="flex items-center gap-3">
+          <div className="size-11 rounded-full bg-gray-100 dark:bg-white/10" />
+          <div className="h-4 flex-1 rounded bg-gray-100 dark:bg-white/10" />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export type ActivityDisplay = Omit<ActivityVisit, "eligible"> & { receipt: string | null };
 const itemKey = (item: ActivityItem) => item.key;

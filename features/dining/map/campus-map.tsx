@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { createContext, use, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Avatar } from "@/features/auth-social/profile/avatar";
 import type { HallSummary } from "@/features/dining/hall-summaries";
-import { bandOf, formatScore } from "@/features/ranking/score";
-import { halls, type HallSlug } from "@/lib/halls";
+import { bandOf, formatScore } from "@slopkins/core/ranking/score";
+import { halls, type HallSlug } from "@slopkins/core/halls";
 import { camera, HALL_SHAPES, MAP_LABELS, prism, toCard, VIEWBOX, type Camera } from "./geometry";
 
 const PRISMS = Object.fromEntries(halls.map((hall) => [hall.slug, prism(HALL_SHAPES[hall.slug])])) as Record<HallSlug, ReturnType<typeof prism>>;

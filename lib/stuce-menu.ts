@@ -9,8 +9,8 @@
 //
 // Left out: combo meals (an entrée with a side and a drink, already listed on
 // their own), Connie's party packs, and add-on sauces and dips.
-import { createHash } from "node:crypto";
-import type { FullDish, Nutrition } from "@/lib/menu-parse";
+import type { FullDish } from "@slopkins/core/menu-types";
+import { hashedFoodId, NO_NUTRITION } from "./fixed-menu";
 
 type Item = { name: string; price: string; about?: string };
 /** One heading on a stall's menu; `main` puts its items in the stall's Mains list. */
@@ -18,8 +18,8 @@ type Section = { station: string; main: boolean; items: Item[] };
 
 const HALAL = " We serve halal chicken.";
 
-/** Keyed by the tab's menuTypeSlug in lib/halls.ts. */
-export const STUCE_MENUS: Record<string, { transactId: number; sections: Section[] }> = {
+/** Keyed by the tab's menuTypeSlug in packages/core/src/halls.ts. */
+const STUCE_MENUS: Record<string, { transactId: number; sections: Section[] }> = {
   "bsc-connies": {
     transactId: 854,
     sections: [
@@ -492,27 +492,12 @@ export const STUCE_MENUS: Record<string, { transactId: number; sections: Section
   },
 };
 
-const NO_NUTRITION: Nutrition = {
-  calories: null, fat: null, saturatedFat: null, transFat: null, cholesterol: null, sodium: null, carbs: null,
-  fiber: null, sugar: null, addedSugar: null, protein: null, vitaminD: null, calcium: null, iron: null, potassium: null,
-};
-
-/**
- * A stall item's dish id. Like the BLC cafe's (lib/square-menu.ts), a stable
- * negative number, so it never collides with Nutrislice's positive food ids:
- * hashed from the stall and the item's name, so renaming an item here makes it
- * a new dish (keep names as they are once people have ranked them).
- */
-export function stuceFoodId(menuTypeSlug: string, name: string): number {
-  const hex = createHash("sha256").update(`stuce:${menuTypeSlug}:${name}`).digest("hex").slice(0, 12); // 48 bits
-  return -(parseInt(hex, 16) + 1);
-}
-
 /** A stall's menu as dishes, in menu order; empty for a stall not copied yet. */
 export function stuceDishes(menuTypeSlug: string): FullDish[] {
   return (STUCE_MENUS[menuTypeSlug]?.sections ?? []).flatMap((section) =>
     section.items.map((item) => ({
-      id: stuceFoodId(menuTypeSlug, item.name),
+      // Renaming an item makes it a new dish: keep names as they are once people have ranked them.
+      id: hashedFoodId(`stuce:${menuTypeSlug}:${item.name}`),
       name: item.name,
       station: section.station,
       calories: null,

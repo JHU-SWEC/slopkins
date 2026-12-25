@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import type { Database } from "@/lib/supabase/database.types";
+import type { Database } from "@slopkins/core/database.types";
 
 export function snapshotClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

@@ -1,6 +1,6 @@
 // Rules for which menu items can be suggested from a photo, tested against
 // real FFC and Nolan's menus (see names.test.ts).
-import type { HallMenu } from "@/lib/halls";
+import type { HallMenu } from "@slopkins/core/halls";
 
 export type Meal = NonNullable<HallMenu["meal"]>;
 
@@ -11,7 +11,7 @@ export const SKIP_STATIONS = new Set(["Beverages", "Cereal Bar", "Toppings Bar"]
  * Build-your-own stations: suggested as one station chip, not item by item.
  * A list of meals limits it to those meals.
  */
-export const COMPOSITE_STATIONS: Record<string, Meal[] | "all"> = {
+const COMPOSITE_STATIONS: Record<string, Meal[] | "all"> = {
   "Salad Bar": "all",
   "Deli Bar": "all",
   "Bagel Bar": "all",

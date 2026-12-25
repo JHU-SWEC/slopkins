@@ -1,11 +1,12 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { connection } from "next/server";
 import { CLOSED, hallStatus } from "@/features/dining/hall-status";
 import { normalizeName } from "@/features/plate-scan/names";
-import { getDishScoresByFoodId } from "@/features/ranking/queries";
-import { SCORE_RANGES } from "@/features/ranking/score";
-import { todayISO } from "@/lib/dates";
-import type { Hall } from "@/lib/halls";
-import { servingNowIndex } from "@/lib/hours";
+import { getDishScoresByFoodId } from "@slopkins/core/ranking/queries";
+import { SCORE_RANGES } from "@slopkins/core/ranking/score";
+import { todayISO } from "@slopkins/core/dates";
+import type { Hall } from "@slopkins/core/halls";
+import { servingNowIndex } from "@slopkins/core/hours";
 import { getMenus } from "@/lib/menus";
 import { createClient } from "@/lib/supabase/server";
 
@@ -42,9 +43,10 @@ export default async function ServingNow({ hall }: { hall: Hall }) {
 /**
  * The hall's best liked-band mains at the meal being served now (or next),
  * best first, with a label like "Top-rated at lunch". Null when nothing
- * qualifies or the hall is done for the day. Calls connection().
+ * qualifies or the hall is done for the day. Calls connection(). Scores are
+ * read with the visitor's cookies unless you pass a client.
  */
-export async function topPicks(hall: Hall, count: number) {
+export async function topPicks(hall: Hall, count: number, supabase?: SupabaseClient) {
   // "Now" depends on the clock, so render per request; the menu is cached.
   await connection();
   const tabs = await getMenus(hall, todayISO()).catch(() => null);
@@ -58,7 +60,7 @@ export async function topPicks(hall: Hall, count: number) {
 
   // Mains only: sides and toppings ride along on good plates and would crowd out the real picks.
   const mains = new Map(shown.flatMap((t) => t.dishes.filter((d) => d.isMain).map((d) => [d.id, d.name])));
-  const scores = await getDishScoresByFoodId(await createClient(), [...mains.keys()]).catch(() => ({}));
+  const scores = await getDishScoresByFoodId(supabase ?? (await createClient()), [...mains.keys()]).catch(() => ({}));
   // Nutrislice sometimes has one dish under two food ids ("Char Grilled" and
   // "Char-Grilled Chicken Thighs"), so merge by name: best score, plates summed.
   const byName = new Map<string, { name: string; score: number; plates: number }>();

@@ -1,11 +1,13 @@
 import Image from "next/image";
 import Link from "next/link";
+import type { ActivityItem, FavoriteOnMenuItem, PostRef } from "@slopkins/core/activity/types";
 import { mealPhotoSrc } from "@/features/ranking/photo";
 import { Avatar } from "../profile/avatar";
-import { avatarSrc, shownName } from "../profile/shared";
+import { avatarSrc } from "../profile/shared";
+import { shownName } from "@slopkins/core/profile/shared";
 import { FollowButton } from "../social/follow-button";
-import type { ActivityItem, FavoriteOnMenuItem, PostRef } from "./queries";
-import { timeAgo } from "./shared";
+import { timeAgo } from "@slopkins/core/activity/time";
+import { FavoriteIcon } from "@/lib/icons";
 
 // Two groups: New (since your last visit) and Earlier (everything else).
 export function ActivityList({
@@ -140,9 +142,7 @@ function FavoriteRow({ item, highlighted, now }: { item: FavoriteOnMenuItem; hig
     <li className={`${ROW} ${highlighted ? HIGHLIGHT : ""}`}>
       {/* A heart where the avatar would be: this one isn't from a person. */}
       <span className="grid size-11 shrink-0 place-items-center rounded-full bg-rose-50 text-rose-500 dark:bg-rose-500/15">
-        <svg viewBox="0 0 24 24" aria-hidden="true" className="h-5 w-5" fill="currentColor">
-          <path d="M12 20.5s-7.5-4.6-9.2-9.4C1.6 7.6 3.9 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.3 0 5.6 3.1 4.4 6.6-1.7 4.8-9.2 9.4-9.2 9.4z" />
-        </svg>
+        <FavoriteIcon strokeWidth={0} filled />
       </span>
       <div className="min-w-0 flex-1 text-sm leading-snug">
         <p>

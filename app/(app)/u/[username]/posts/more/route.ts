@@ -1,21 +1,12 @@
-import { connection } from "next/server";
-import { getBasicProfile } from "@/features/auth-social/profile/queries";
-import { getPostPage } from "@/features/feed/pages";
-import { paginationErrorResponse, paginationResponse } from "@/lib/pagination";
-import { createClient, getSignedInUser } from "@/lib/supabase/server";
+import { getPostPage } from "@slopkins/core/feed/pages";
+import { PaginationError } from "@slopkins/core/pagination";
+import { getBasicProfile } from "@slopkins/core/profile/queries";
+import { listRoute } from "@/lib/pagination";
 
-export async function GET(request: Request, { params }: { params: Promise<{ username: string }> }) {
-  await connection();
-  try {
-    const supabase = await createClient();
-    const { username } = await params;
-    const [{ data: { user } }, profile] = await Promise.all([
-      getSignedInUser(supabase), getBasicProfile(supabase, { username }),
-    ]);
-    if (!profile) return paginationResponse({ error: "Profile not found." }, 404);
-    return paginationResponse(await getPostPage(supabase, user?.id ?? null, profile.id,
-      new URL(request.url).searchParams.get("cursor") ?? ""));
-  } catch (error) {
-    return paginationErrorResponse(error);
-  }
+export function GET(request: Request, { params }: RouteContext<"/u/[username]/posts/more">) {
+  return listRoute(request, async ({ supabase, userId, query }) => {
+    const profile = await getBasicProfile(supabase, { username: (await params).username });
+    if (!profile) throw new PaginationError(404, "Profile not found.");
+    return getPostPage(supabase, userId, profile.id, query.get("cursor") ?? "");
+  });
 }

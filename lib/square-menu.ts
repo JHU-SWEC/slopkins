@@ -4,9 +4,9 @@
 //
 // The endpoint is the public storefront API the cafe's own site calls. It isn't
 // documented, so it may change: a failed fetch or parse only empties this hall.
-import { createHash } from "node:crypto";
 import { parseFragment, type DefaultTreeAdapterTypes } from "parse5";
-import type { FullDish, Nutrition } from "@/lib/menu-parse";
+import type { FullDish } from "@slopkins/core/menu-types";
+import { hashedFoodId, NO_NUTRITION } from "./fixed-menu";
 
 const STORE = "https://cdn5.editmysite.com/app/store/api/v28/editor/users/131955431/sites/622901233451170084";
 const PER_PAGE = 100; // Square's maximum
@@ -17,7 +17,7 @@ export function squareProductsUrl(page: number) {
 }
 
 /**
- * Square category id -> the hall's tab (lib/halls.ts) and the station heading
+ * Square category id -> the hall's tab (packages/core/src/halls.ts) and the station heading
  * inside it. Keyed by id so renames on Square (the bakery is "Bakey") don't
  * move dishes. Products in a category not listed here land in Snacks under
  * their Square category name.
@@ -67,21 +67,6 @@ export type SquareProductsPage = {
   meta?: { pagination?: { total_pages?: number } };
 };
 
-const NO_NUTRITION: Nutrition = {
-  calories: null, fat: null, saturatedFat: null, transFat: null, cholesterol: null, sodium: null, carbs: null,
-  fiber: null, sugar: null, addedSugar: null, protein: null, vitaminD: null, calcium: null, iron: null, potassium: null,
-};
-
-/**
- * A Square product id as a dish id. Dishes are keyed by numeric Nutrislice
- * food ids (dishes.nutrislice_food_id), which are positive, so cafe products
- * get a stable negative number from a hash of their Square id.
- */
-export function squareFoodId(productId: string): number {
-  const hex = createHash("sha256").update(`square:${productId}`).digest("hex").slice(0, 12); // 48 bits
-  return -(parseInt(hex, 16) + 1);
-}
-
 /** Every visible, in-stock product as a dish, grouped by tab slug in station order. */
 export function parseSquareProducts(pages: SquareProductsPage[]): Map<string, FullDish[]> {
   const order = [...new Set(Object.values(CATEGORIES).map((c) => c.station))];
@@ -99,7 +84,7 @@ export function parseSquareProducts(pages: SquareProductsPage[]): Map<string, Fu
     };
     const dishes = tabs.get(place.tab) ?? [];
     const dish: FullDish = {
-      id: squareFoodId(product.id),
+      id: hashedFoodId(`square:${product.id}`),
       name,
       station: place.station,
       calories: null,
@@ -116,7 +101,7 @@ export function parseSquareProducts(pages: SquareProductsPage[]): Map<string, Fu
     if (kinds) {
       // Each kind is its own dish, with an id of its own; the description only listed the kinds.
       for (const kind of kinds) {
-        dishes.push({ ...dish, id: squareFoodId(`${product.id}:${kind}`), name: kind, ingredients: null });
+        dishes.push({ ...dish, id: hashedFoodId(`square:${product.id}:${kind}`), name: kind, ingredients: null });
       }
     } else {
       if (TOPPINGS.has(product.id)) dish.ingredientsLabel = "Toppings";

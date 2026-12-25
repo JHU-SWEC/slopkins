@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import ServingNow from "@/features/dining/serving-now";
-import { halls } from "@/lib/halls";
+import { halls } from "@slopkins/core/halls";
 
 /**
  * The right-hand column on wide screens: what's good at each hall right now.

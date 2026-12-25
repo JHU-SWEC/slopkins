@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { Page } from "./pagination";
+import type { Page } from "@slopkins/core/pagination";
 
 const observeCapability = () => () => {};
 const canObserveViewport = () => typeof IntersectionObserver !== "undefined";

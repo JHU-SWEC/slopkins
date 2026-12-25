@@ -1,17 +1,10 @@
-import { connection } from "next/server";
-import { getPostPage } from "@/features/feed/pages";
-import { paginationErrorResponse, paginationResponse } from "@/lib/pagination";
-import { createClient, getSignedInUser } from "@/lib/supabase/server";
+import { getPostPage } from "@slopkins/core/feed/pages";
+import { PaginationError } from "@slopkins/core/pagination";
+import { listRoute } from "@/lib/pagination";
 
-export async function GET(request: Request) {
-  await connection();
-  try {
-    const supabase = await createClient();
-    const { data: { user } } = await getSignedInUser(supabase);
-    if (!user) return paginationResponse({ error: "Sign in to load your feed." }, 401);
-    return paginationResponse(await getPostPage(supabase, user.id, null,
-      new URL(request.url).searchParams.get("cursor") ?? ""));
-  } catch (error) {
-    return paginationErrorResponse(error);
-  }
+export function GET(request: Request) {
+  return listRoute(request, ({ supabase, userId, query }) => {
+    if (!userId) throw new PaginationError(401, "Sign in to load your feed.");
+    return getPostPage(supabase, userId, null, query.get("cursor") ?? "");
+  });
 }

@@ -19,8 +19,8 @@
 // Only vectors are written: no photo is stored, and train.py never sees an image.
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { MenuDish } from "@/lib/menu-parse";
-import { weekStart } from "@/lib/dates";
+import type { MenuDish } from "@slopkins/core/menu-types";
+import { weekStart } from "@slopkins/core/dates";
 import { dishCandidates, stationCandidates } from "@/features/plate-scan/candidates";
 import { decodeEmbedding } from "@/features/plate-scan/codec";
 import { OVERVIEW_CROPS } from "@/features/plate-scan/crops";

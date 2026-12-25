@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { getHall } from "@/lib/halls";
-import type { RawMeatAlert } from "./queries";
+import { clockTime } from "@slopkins/core/dates";
+import { getHall } from "@slopkins/core/halls";
+import type { RawMeatAlert } from "@slopkins/core/dining/raw-meat";
 
 // The red "Raw meat reported" box. On a hall's menu it lists that hall's
 // reported dishes; on the All halls page (showHall) it lists every hall's,
@@ -62,15 +63,6 @@ export function RawMeatAlerts({
 /** "Lunch", or a Levering kitchen / student center stall's name. */
 function tabLabel(alert: RawMeatAlert): string | null {
   return getHall(alert.hallSlug)?.menus.find((m) => m.menuTypeSlug === alert.menuTypeSlug)?.label ?? null;
-}
-
-/** "12:40 PM", Baltimore time. */
-function clockTime(iso: string): string {
-  return new Intl.DateTimeFormat("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: "America/New_York",
-  }).format(new Date(iso));
 }
 
 export function WarningIcon({ className = "size-4 shrink-0" }: { className?: string }) {

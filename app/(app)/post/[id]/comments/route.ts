@@ -1,23 +1,18 @@
-import { getCommentsPage } from "@/features/feed/pages";
-import { isBigintId } from "@/lib/page-cursor";
-import { paginationErrorResponse, paginationResponse } from "@/lib/pagination";
-import { createClient, getSignedInUser } from "@/lib/supabase/server";
+import { getCommentsPage } from "@slopkins/core/feed/pages";
+import { isBigintId } from "@slopkins/core/page-cursor";
+import { PaginationError } from "@slopkins/core/pagination";
+import { listRoute } from "@/lib/pagination";
 
-export async function GET(request: Request, { params }: RouteContext<"/post/[id]/comments">) {
-  try {
+export function GET(request: Request, { params }: RouteContext<"/post/[id]/comments">) {
+  return listRoute(request, async ({ supabase, userId, query }) => {
     const { id } = await params;
-    const query = new URL(request.url).searchParams;
-    const parent = query.get("parent");
-    const cursor = query.get("cursor");
-    if (!isBigintId(id) || (parent !== null && !isBigintId(parent))) {
-      return paginationResponse({ error: "Invalid comment thread." }, 400);
+    const parent = query.get("parent") ?? undefined;
+    const cursor = query.get("cursor") ?? undefined;
+    if (!isBigintId(id) || (parent !== undefined && !isBigintId(parent))) {
+      throw new PaginationError(400, "Invalid comment thread.");
     }
-    const supabase = await createClient();
-    const { data: { user } } = await getSignedInUser(supabase);
-    if (!user) return paginationResponse({ error: "Log in to view comments." }, 401);
-    const page = await getCommentsPage(supabase, id, user.id, cursor === "first" && parent ? undefined : cursor ?? undefined, parent ?? undefined);
-    return paginationResponse(page);
-  } catch (error) {
-    return paginationErrorResponse(error);
-  }
+    if (!userId) throw new PaginationError(401, "Log in to view comments.");
+    // "first": the start of one reply thread.
+    return getCommentsPage(supabase, id, userId, cursor === "first" && parent ? undefined : cursor, parent);
+  });
 }

@@ -1,0 +1,16 @@
+# Up to the last step that can run by itself: signing in again happens in
+# Apple's or Google's own window. Needs a signed-in throwaway account, and its
+# username: maestro test -e USERNAME=... delete-account.yaml
+appId: ${APP_ID}
+---
+- launchApp
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Delete account"
+- tapOn: "Delete account"
+- assertVisible: "This deletes @${USERNAME} for good.*"
+- assertNotVisible: "Continue with .*"
+- tapOn: "Type ${USERNAME} to continue"
+- inputText: ${USERNAME}
+- assertVisible: "Continue with .*"
+- assertNotVisible: "Delete my account"

@@ -11,6 +11,7 @@ import { toggleTheme } from "@/app/theme-toggle";
 import { PlateScanPrivacySettings } from "@/features/plate-scan/privacy-settings";
 import { toggleRarityScores } from "@/features/ranking/rarity";
 import { startTour } from "@/features/tour/Tour";
+import { useDismiss } from "@/lib/use-dismiss";
 
 // Three lines (like Instagram's settings button).
 export function MenuIcon({ className = "h-5 w-5" }: { className?: string }) {
@@ -83,22 +84,7 @@ function SettingsMenuContent({
     }
   }
 
-  // Close on a click outside or Escape.
-  useEffect(() => {
-    if (!open) return;
-    function onPointer(event: PointerEvent) {
-      if (root.current?.getClientRects().length && !root.current.contains(event.target as Node)) close();
-    }
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape" && root.current?.getClientRects().length) close();
-    }
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+  useDismiss(open, root, close);
 
   return (
     <div ref={root} className={className}>

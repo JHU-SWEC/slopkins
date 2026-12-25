@@ -2,9 +2,9 @@
 // database until it's ranked (logAndRankMealAction), so the menu hands it to
 // /rank through sessionStorage: it lasts for the tab, survives a refresh, and
 // vanishes when the tab closes. Browser only.
-import { todayISO } from "@/lib/dates";
-import type { HallSlug } from "@/lib/halls";
-import type { MealType, MealWithDishes } from "./types";
+import { todayISO } from "@slopkins/core/dates";
+import type { HallSlug } from "@slopkins/core/halls";
+import type { MealType, MealWithDishes } from "@slopkins/core/ranking/types";
 
 export type MealScanAttribution = {
   id: string;

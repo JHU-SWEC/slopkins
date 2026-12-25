@@ -2,12 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
-import {
-  getProfileData,
-  getPlateCount,
-  getProfileTab,
-  profileSelection,
-} from "@/features/auth-social/profile/queries";
+import { getPlateCount, getProfileData, getProfileTab, profileSelection } from "@slopkins/core/profile/queries";
 import { ProfileView } from "@/features/auth-social/profile/profile-view";
 import { ProfileMessage, ProfileSkeleton } from "@/features/auth-social/profile/profile-shell";
 import { connection } from "next/server";

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { halls } from "@/lib/halls";
+import { halls } from "@slopkins/core/halls";
 import { ROW_FADE, useCurrentInView } from "./scroll-row";
 
 /**

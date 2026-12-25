@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
-import { getBadges } from "./queries";
-import { MAX_FEATURED, type Badge } from "./badges";
+import { getBadges } from "@slopkins/core/badges/queries";
+import { MAX_FEATURED, type Badge } from "@slopkins/core/badges/badges";
 import { FeatureToggle } from "./feature-toggle";
 import { BadgePager } from "./badge-pager";
 

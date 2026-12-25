@@ -116,6 +116,7 @@ One visit to one hall. The feed can read these.
 | meal           | `meal_type` enum | nullable, null for Levering kitchens         |
 | eaten_on       | date             | not null, defaults to today in New York time |
 | caption        | text             | nullable, at most 500 characters; set by `log_meal` |
+| client_id      | uuid             | nullable, unique per user; the iPhone app's id for the draft, so a retry doesn't post twice |
 | created_at     | timestamptz      |                                              |
 
 - Index: `(user_id, created_at desc)`.
@@ -197,6 +198,7 @@ Global score per dish: the average score of every ranked plate (`plate_rankings`
 `log_meal` and `rank_dish` are `security invoker`, so RLS still applies.
 
 - `log_meal(p_dining_hall_id, p_meal, p_dish_ids, p_rank default true) returns bigint`: inserts the meal and its dishes in one transaction, returns the meal id.
+- `log_and_rank_meal(…log_meal's, p_sentiment, p_above, p_below, p_client_id) returns bigint`: `log_meal` and `rank_plate` in one transaction, between two neighboring plates (null at either end). The same `p_client_id` again returns the first meal. Errors: `SK002` the plates aren't neighbors anymore, `SK003` over 30 meals a day, `23505` the first meal was deleted.
 - `rank_plate(p_meal_id, p_sentiment, p_position, p_comment)`: `security definer` (users can't write `plate_rankings` directly). Checks the meal is the caller's and not deleted, upserts the plate at `p_position` (0-based, within the sentiment group, not counting this plate), re-spreads scores in the new group and the old one if it moved, and marks the meal's `pending` and `skipped` dishes `ranked`.
 - `rank_dish(p_dish_id, p_sentiment, p_position, p_comment, p_meal_id, p_comparisons)` (no longer called by the app): logs the comparisons, upserts the ranking at `p_position` (0-based, within the sentiment group, not counting this dish), re-spreads scores in the new group and the old one if the dish moved, and marks the meal row `ranked`. Rejects unrankable dishes.
 
@@ -265,6 +267,14 @@ Public bucket, 5 MB limit, JPG/PNG/WebP/GIF. Users can upload, replace and delet
 
 No table. Query `rankings` joined with `follows` where `follower_id = auth.uid()`, ordered by `updated_at desc`. Add an index on `rankings (updated_at desc)` if the query is slow.
 
+### Push notifications
+
+For the iPhone app. Setup is in [its README](../apps/mobile/README.md#push-setup).
+
+- `push_tokens` (`token` PK, `user_id`, `last_seen_at`): each person's phones, ten at most. No access except through `register_push_token` and `unregister_push_token`.
+- `push_settings` (`user_id` PK, `comments`, `tags`, `follows`, `likes`): what to hear about. No row means the defaults: everything but likes. A user can read and change only their own row.
+- `notification_outbox`: one row per push, filled by triggers on `follows`, `meal_comments`, `comment_mentions`, `meal_tags`, `meal_likes` and `saved_plates`. No access for users. The website takes a row with `claim_notification(id)`. `private.sweep_notifications()` runs every five minutes: it retries unsent rows, drops those over an hour old, and deletes the rest after a day.
+
 ### RLS
 
 - `profiles`: readable by everyone. A user can update only their own row.
@@ -275,5 +285,5 @@ No table. Query `rankings` joined with `follows` where `follower_id = auth.uid()
 
 1. Write the migration in `supabase/migrations/`.
 2. Test it locally with `supabase db reset`.
-3. Regenerate types with `supabase gen types typescript --local > lib/supabase/database.types.ts`.
+3. Regenerate types with `supabase gen types typescript --local > packages/core/src/database.types.ts`.
 4. Open a PR. Don't apply migrations to the remote project by hand.

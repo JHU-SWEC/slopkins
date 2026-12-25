@@ -2,15 +2,23 @@
   "name": "slopkins",
   "version": "0.1.0",
   "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint",
+    "lint": "eslint && npm run lint --workspaces --if-present",
+    "typecheck": "next typegen && tsc --noEmit && npm run typecheck --workspaces --if-present",
+    "test": "node scripts/test.mjs",
+    "test:api": "tsx --env-file-if-exists=.env.local --test --test-concurrency=1 \"tests/api/**/*.test.ts\"",
     "postinstall": "node scripts/copy-ort.mjs"
   },
   "dependencies": {
     "@huggingface/transformers": "4.3.2",
+    "@slopkins/core": "*",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.118.0",
     "next": "16.4.6",
