@@ -5,7 +5,8 @@ import { admin, api, deleteUser, madeToken, newUser, uniqueName, type TestUser }
 import { seedMenus, testDish } from "./menus";
 
 const JPEG = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: "image/jpeg" });
-const claimsOf = (token: string) => JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString());
+/** What's inside the user's current login token. */
+const claimsOf = async (user: TestUser) => (await user.db.auth.getClaims()).data!.claims;
 let other: TestUser;
 before(async () => {
   await seedMenus();
@@ -69,7 +70,7 @@ test("needs a login, a live account and a recent sign-in", async () => {
   const me = await newUser(uniqueName());
   try {
     // The same session, but signed in 11 minutes ago and refreshed just now.
-    const claims = claimsOf(me.token);
+    const claims = await claimsOf(me);
     const old = Math.floor(Date.now() / 1000) - 11 * 60;
     const stale = { ...me, token: madeToken({ ...claims, amr: [{ method: "password", timestamp: old }] }) };
     const reply = await remove(stale);
@@ -89,10 +90,10 @@ test("needs a login, a live account and a recent sign-in", async () => {
 test("refreshing a token keeps the time of the sign-in", async () => {
   const me = await newUser(uniqueName());
   try {
-    const before = claimsOf(me.token);
+    const before = await claimsOf(me);
     await new Promise((resolve) => setTimeout(resolve, 2100));
-    const { data } = await me.db.auth.refreshSession();
-    const refreshed = claimsOf(data.session!.access_token);
+    await me.db.auth.refreshSession();
+    const refreshed = await claimsOf(me);
     assert.ok(refreshed.iat > before.iat);
     assert.deepEqual(refreshed.amr, before.amr);
   } finally {
