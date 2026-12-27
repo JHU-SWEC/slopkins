@@ -156,7 +156,7 @@ async function toMeals(supabase: SupabaseClient, rows: MealRow[]): Promise<MealW
 
 export async function getMeal(supabase: SupabaseClient, mealId: number): Promise<MealWithDishes | null> {
   if (!Number.isInteger(mealId) || mealId <= 0) return null;
-  const { data } = await supabase.from("meals").select(MEAL_COLUMNS).eq("id", mealId).maybeSingle();
+  const { data } = await supabase.from("meals").select(MEAL_COLUMNS).eq("id", mealId).not("dining_hall_id", "is", null).maybeSingle(); // text posts have no hall and can't be ranked
   if (!data) return null;
   return (await toMeals(supabase, [data as MealRow]))[0] ?? null;
 }

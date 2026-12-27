@@ -6,6 +6,7 @@ import { FeedInvites } from "@/features/auth-social/invites/feed-invites";
 import { getInviteEmailConfig } from "@/features/auth-social/invites/email-config";
 import { getInviteAppUrl, INVITE_PROMPT_COOKIE, winterInvitesLeft } from "@/features/auth-social/invites/shared";
 import { PagedPosts } from "@/features/feed/paged-posts";
+import { PostComposer } from "@/features/feed/post-composer";
 import { getPostPage } from "@/features/feed/pages";
 import { Logo } from "../logo";
 import { BadgeProgress } from "@/features/badges/badge-progress";
@@ -14,7 +15,8 @@ import { EmptyState, PAGE_TITLE } from "@/lib/ui";
 
 export const metadata: Metadata = { title: "Feed · Slopkins" };
 
-// /feed — meals logged by you and the people you follow, with their scores.
+// /feed — meals logged by you and the people you follow, with their scores,
+// plus text posts, written in the box at the top.
 export default function FeedPage() {
   return (
     <>
@@ -57,6 +59,7 @@ async function Feed() {
       <Suspense>
         <BadgeProgress userId={user.id} />
       </Suspense>
+      <PostComposer />
       <Suspense fallback={<FeedSkeleton />}>
         <FeedPosts supabase={supabase} userId={user.id} />
       </Suspense>
@@ -86,7 +89,7 @@ async function FeedPosts({ supabase, userId }: { supabase: Awaited<ReturnType<ty
     return (
       <EmptyState className="mt-6" action={{ label: "Find people to follow", href: "/explore" }}>
         Your feed is empty. Follow friends to see what they&apos;re eating, or tap Log to post your own
-        meal.
+        meal, or write a post above.
       </EmptyState>
     );
   }

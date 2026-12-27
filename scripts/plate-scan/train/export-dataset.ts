@@ -177,6 +177,7 @@ const MEAL_SELECT = "id, created_at, eaten_on, meal, photo_path, photo_deleted_a
 async function fetchMeals(supabase: Client, scanned: number[]) {
   const withPhoto = await paged((from, to) => supabase.from("meals").select(MEAL_SELECT)
     .not("photo_path", "is", null).is("photo_deleted_at", null).is("deleted_at", null)
+    .not("dining_hall_id", "is", null) // text posts (no hall) aren't labeled plates
     .order("id").range(from, to));
   const seen = new Set(withPhoto.map((meal) => meal.id));
   const rest = scanned.filter((id) => !seen.has(id));

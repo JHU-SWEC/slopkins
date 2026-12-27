@@ -69,12 +69,17 @@ function PostTraversal({ initial, latest, endpoint, signedIn, viewerId, automati
   }, []);
   const refreshed = new Map(latest.items.map((post) => [post.id, post]));
   const loaded = new Set(list.items.map(postKey));
-  const hasNew = latest.items.some((post) => !loaded.has(post.id));
+  // Your own posts newer than the list (just written in the composer) go
+  // straight to the top; anyone else's wait behind the pill.
+  const newest = list.items[0]?.at;
+  const mineNew = latest.items.filter((post) =>
+    !loaded.has(post.id) && post.person.id === viewerId && (!newest || Date.parse(post.at) > Date.parse(newest)));
+  const hasNew = latest.items.some((post) => !loaded.has(post.id) && !mineNew.includes(post));
   return (
     <>
       <NewPostsPill shown={hasNew} onShow={reload} />
       <ul className={className}>
-        {list.items.map((item) => {
+        {[...mineNew, ...list.items].map((item) => {
           if (mutations[item.id]?.deleted || blocked.has(item.person.id)) return null;
           const post = { ...(refreshed.get(item.id) ?? item), ...mutations[item.id]?.patch };
           return <Post key={post.id} post={post} now={latest.now} mine={post.person.id === viewerId}

@@ -18,7 +18,8 @@ import { SaveCount, SavePlateButton } from "./save-plate-button";
 
 /**
  * One logged meal as a card: who, where, photo, dishes and the plate's score, then
- * likes, comments, and save. Used on the feed and on profiles.
+ * likes, comments, and save. Used on the feed and on profiles. A text post
+ * (kind "note") is just who, when, the text and photo, likes and comments.
  */
 export function Post({
   post,
@@ -42,8 +43,10 @@ export function Post({
   focus?: CommentFocus | null;
 }) {
   const name = shownName(post.person);
-  // Right end of the icon row: the bookmark, or on your own post how many saved it.
-  const rowEnd = mine ? (
+  const isNote = post.kind === "note";
+  // Right end of the icon row: the bookmark, or on your own post how many saved
+  // it. Text posts can't be saved.
+  const rowEnd = isNote ? null : mine ? (
     <SaveCount saves={post.saves} />
   ) : (
     <SavePlateButton mealId={post.id} saved={post.savedByMe} saves={post.saves} />
@@ -74,15 +77,19 @@ export function Post({
               {post.tagged && post.tagged.length > 0 && <TaggedWith people={post.tagged} />}
             </p>
             <p className="text-sm text-gray-500">
-              {post.hall ? (
+              {isNote ? null : post.hall ? (
                 <Link href={`/dining/${post.hall.slug}`} className="hover:underline">
                   {placeName(post.hall.slug, post.dishes.map((dish) => dish.source?.tab), post.hall.name)}
                 </Link>
               ) : (
                 "A dining hall"
               )}
-              <MealWhen meal={post.meal} eatenOn={post.eatenOn} at={post.at} now={now} />
-              {" · "}
+              {!isNote && (
+                <>
+                  <MealWhen meal={post.meal} eatenOn={post.eatenOn} at={post.at} now={now} />
+                  {" · "}
+                </>
+              )}
               <time dateTime={post.at}>{timeAgo(post.at, now)}</time>
             </p>
           </div>
@@ -91,7 +98,7 @@ export function Post({
           {post.ranking ? (
             <SerifScore score={post.ranking.score} sentiment={post.ranking.sentiment} />
           ) : (
-            mine && (
+            mine && !isNote && (
               <Link
                 href={`/rank?meal=${post.id}`}
                 className="shrink-0 text-sm text-foreground underline decoration-gray-300 underline-offset-4 hover:decoration-foreground"
@@ -102,13 +109,18 @@ export function Post({
           )}
         </div>
 
+        {/* A text post leads with its text, like a tweet. */}
+        {isNote && post.caption && (
+          <p className="mt-1 break-words whitespace-pre-line text-[16px] leading-relaxed">{post.caption}</p>
+        )}
+
         {post.photoPath && (
           // Every photo shows in the same square frame, cropped to fit: upright
           // and sideways phone photos both keep the plate in the middle.
           <div className="relative mt-4 aspect-square w-full max-w-sm overflow-hidden rounded-[14px] bg-gray-100">
             <Image
               src={mealPhotoSrc(post.photoPath)}
-              alt={`${name}'s meal${post.hall ? ` at ${placeName(post.hall.slug, post.dishes.map((dish) => dish.source?.tab), post.hall.name)}` : ""}`}
+              alt={isNote ? `${name}'s photo` : `${name}'s meal${post.hall ? ` at ${placeName(post.hall.slug, post.dishes.map((dish) => dish.source?.tab), post.hall.name)}` : ""}`}
               fill
               sizes="(max-width: 480px) calc(100vw - 84px), 384px"
               className="object-cover"
@@ -146,7 +158,7 @@ export function Post({
           </div>
         )}
 
-        {post.caption && (
+        {!isNote && post.caption && (
           <p className="mt-3 break-words whitespace-pre-line text-[15px] leading-relaxed text-gray-600">{post.caption}</p>
         )}
 
