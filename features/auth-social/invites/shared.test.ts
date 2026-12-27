@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { NextRequest } from "next/server";
 import { GET } from "../../../app/auth/invite/[code]/route";
-import { inviteEmailText, inviteReturnPath, normalizeInviteEmail, referralUrl, validReferralCode, winterInvitesLeft } from "./shared";
+import { inviteEmailText, inviteReturnPath, normalizeInviteEmail, referralUrl, winterInvitesLeft } from "./shared";
+import { validReferralCode } from "@slopkins/core/invites/code";
 
 test("winter skin unlocks at three sends or referrals, or immediately for developers", () => {
   const progress = { is_developer: false, invite_emails_sent_count: 0, referral_count: 0 };

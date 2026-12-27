@@ -1,13 +1,13 @@
 import { appendFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
-import { addDays, menuSnapshotDays, todayISO, weekStart } from "@/lib/dates";
-import { halls, type Hall } from "@/lib/halls";
+import { addDays, menuSnapshotDays, todayISO, weekStart } from "@slopkins/core/dates";
+import { halls, type Hall } from "@slopkins/core/halls";
 import { weekUrl } from "@/lib/menu-parse";
 import { ambiguousIds, makeSnapshotTab, MENU_PAYLOAD_VERSION, readMenuWeek } from "@/lib/menu-snapshot";
 import { fetchSquareCatalog } from "@/lib/square-catalog";
 import { stuceDishes } from "@/lib/stuce-menu";
 import { UNSCANNED_STUCE_TABS } from "@/features/plate-scan/flag";
-import type { FullDish } from "@/lib/menu-parse";
+import type { FullDish } from "@slopkins/core/menu-types";
 import { MODEL } from "@/features/plate-scan/model";
 import { dishCandidates, unambiguousDishes } from "@/features/plate-scan/candidates";
 import { PROMPT_VERSION } from "@/features/plate-scan/prompts";

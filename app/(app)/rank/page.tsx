@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import RankMeal, { RankDraft } from "@/features/ranking/components/RankMeal";
-import { getMeal, getRankedPlates } from "@/features/ranking/queries";
+import { getMeal, getRankedPlates } from "@slopkins/core/ranking/queries";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { button } from "@/lib/ui";
 

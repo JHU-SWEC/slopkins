@@ -2,7 +2,7 @@ import Link from "next/link";
 import { PlateThumb } from "./list-row";
 import { SerifScore } from "./serif-score";
 import { listBox } from "./styles";
-import type { TodayPlate } from "../queries";
+import type { TodayPlate } from "@slopkins/core/ranking/queries";
 
 /**
  * Plates ranked today, newest first, in the same rows as the rest of

@@ -20,7 +20,7 @@
 import { existsSync } from "node:fs";
 import { readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
-import type { MenuDish } from "@/lib/menu-parse";
+import type { MenuDish } from "@slopkins/core/menu-types";
 import { buildCandidates, dishCandidates, unambiguousDishes, type Group } from "@/features/plate-scan/candidates";
 import { decodeEmbedding } from "@/features/plate-scan/codec";
 import { GRID_LAYOUT, OVERVIEW_CROPS } from "@/features/plate-scan/crops";

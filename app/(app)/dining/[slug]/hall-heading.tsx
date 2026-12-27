@@ -1,6 +1,7 @@
+import { friendsLine } from "@slopkins/core/dining/friends";
 import Link from "next/link";
 import { Avatar } from "@/features/auth-social/profile/avatar";
-import { friendsLine, type Friend } from "@/features/dining/hall-summaries";
+import type { Friend } from "@/features/dining/hall-summaries";
 import { HallTabs } from "./hall-tabs";
 
 /**
@@ -37,7 +38,7 @@ export function HallFriends({ friends }: { friends: Friend[] }) {
           </span>
         ))}
       </span>
-      <span>{friendsLine(friends)}</span>
+      <span>{friendsLine(friends.map((friend) => friend.name))}</span>
     </div>
   );
 }

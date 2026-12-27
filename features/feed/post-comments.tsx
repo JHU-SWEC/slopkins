@@ -1,17 +1,19 @@
 "use client";
 
+import { splitMentions } from "@slopkins/core/feed/text";
 import Link from "next/link";
 import { useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { PageControls, usePagedList } from "@/lib/use-paged-list";
-import type { CommentFocus } from "./pages";
-import { timeAgo } from "@/features/auth-social/activity/shared";
-import { shownName } from "@/features/auth-social/profile/shared";
+import type { CommentFocus } from "@slopkins/core/feed/pages";
+import { timeAgo } from "@slopkins/core/activity/time";
+import { shownName } from "@slopkins/core/profile/shared";
 import { addComment, deleteComment, setCommentLiked } from "./actions";
 import { ReportDialog } from "@/features/auth-social/safety/report-dialog";
 import { MentionInput } from "./mention-input";
 import { useConfirmed } from "./use-confirmed";
 import { ActionSlot } from "./action-count";
-import type { FeedComment } from "./queries";
+import type { FeedComment } from "@slopkins/core/feed/queries";
+import { LikeIcon } from "@/lib/icons";
 
 const SHOWN = 2;
 const MAX_COMMENT = 500;
@@ -515,29 +517,17 @@ function CommentRow({
   );
 }
 
-/** Same rule as add_comment: "@name" at the start or after a non-name character. */
-const MENTION = /(^|[^A-Za-z0-9_@])@([A-Za-z0-9_]{3,20})(?![A-Za-z0-9_])/g;
-
 // The comment's text, with each @mention of a real account linked to their profile.
 function CommentText({ body, mentions }: { body: string; mentions: string[] }) {
-  if (mentions.length === 0) return body;
-  const known = new Set(mentions);
-  const parts: React.ReactNode[] = [];
-  let from = 0;
-  for (const match of body.matchAll(MENTION)) {
-    const username = match[2].toLowerCase();
-    if (!known.has(username)) continue;
-    const at = match.index + match[1].length;
-    parts.push(body.slice(from, at));
-    parts.push(
-      <Link key={at} href={`/u/${username}`} className="font-semibold text-brand hover:underline">
-        @{match[2]}
-      </Link>,
-    );
-    from = at + 1 + match[2].length;
-  }
-  parts.push(body.slice(from));
-  return parts;
+  return splitMentions(body, mentions).map(({ text, username }, index) =>
+    username ? (
+      <Link key={index} href={`/u/${username}`} className="font-semibold text-brand hover:underline">
+        {text}
+      </Link>
+    ) : (
+      text
+    ),
+  );
 }
 
 /**
@@ -641,18 +631,7 @@ function CommentLike({ commentId, liked, likes }: { commentId: number; liked: bo
           shown.liked ? "text-rose-500" : "text-gray-300 hover:text-gray-500"
         }`}
       >
-        <svg
-          viewBox="0 0 24 24"
-          fill={shown.liked ? "currentColor" : "none"}
-          stroke="currentColor"
-          strokeWidth={2}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-          className="size-3.5"
-        >
-          <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-        </svg>
+        <LikeIcon filled={shown.liked} className="size-3.5" strokeWidth={2} />
       </button>
       {error && (
         <span role="alert" className="sr-only">

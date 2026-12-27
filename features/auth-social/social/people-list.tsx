@@ -2,9 +2,10 @@ import Link from "next/link";
 import { EmptyState, type EmptyAction } from "@/lib/ui";
 import { DeveloperBadge } from "../profile/developer-badge";
 import { Avatar } from "../profile/avatar";
-import { avatarSrc, shownName } from "../profile/shared";
+import { avatarSrc } from "../profile/shared";
+import { shownName } from "@slopkins/core/profile/shared";
 import { FollowButton } from "./follow-button";
-import type { Person } from "./queries";
+import type { Person } from "@slopkins/core/social/queries";
 
 // A list of people: photo, name, @username, and a Follow button.
 // Used for followers, following, and search results.

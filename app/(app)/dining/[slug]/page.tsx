@@ -1,18 +1,17 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { getHall, halls, type Hall } from "@/lib/halls";
-import { addDays, canLogOn, formatDay, menuDays, pickMenuDate, todayISO } from "@/lib/dates";
-import { servingNowIndex } from "@/lib/hours";
-import { freshLeveringMenu, getMenus, listMenus, type MenuTab } from "@/lib/menus";
+import { getHall, halls, type Hall } from "@slopkins/core/halls";
+import { addDays, canLogOn, formatDay, menuDays, pickMenuDate, todayISO } from "@slopkins/core/dates";
+import { servingNowIndex } from "@slopkins/core/hours";
+import { freshLeveringMenu, getMenus, listMenus, withoutMacros } from "@/lib/menus";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { PendingMealsList } from "@/features/ranking/components/PendingMeals";
 import {
   getDishScoresByFoodId,
-  getFavoriteFoodIds,
+  getListFoodIds,
   getMealsWithPendingDishes,
-  getWantToTryFoodIds,
-} from "@/features/ranking/queries";
+} from "@slopkins/core/ranking/queries";
 import { DayMenu, type MenuDay } from "./day-switcher";
 import { HallFriends, HallHeading } from "./hall-heading";
 import { MenuPicker } from "./menu-picker";
@@ -20,7 +19,7 @@ import { extendedScanTabEnabled, plateScanEnabled } from "@/features/plate-scan/
 import { plateBuilderEnabled } from "@/features/plate-builder/flag";
 import { getFriendsByHall } from "@/features/dining/hall-summaries";
 import { RawMeatAlerts } from "@/features/dining/raw-meat/alert-list";
-import { getMyRawMeatReports, getRawMeatAlerts } from "@/features/dining/raw-meat/queries";
+import { countByDish, getMyRawMeatReports, getRawMeatAlerts } from "@slopkins/core/dining/raw-meat";
 
 // Cache Components needs at least one param to prerender.
 export function generateStaticParams() {
@@ -82,8 +81,8 @@ async function HallMenu({
         ? getDishScoresByFoodId(supabase, tabs.flatMap((t) => t.dishes.map((dish) => dish.id))).catch(() => ({}))
         : {},
     ),
-    user ? getWantToTryFoodIds(supabase, user.id).catch(() => null) : null,
-    user ? getFavoriteFoodIds(supabase, user.id).catch(() => null) : null,
+    user ? getListFoodIds(supabase, user.id, "want-to-try").catch(() => null) : null,
+    user ? getListFoodIds(supabase, user.id, "favorites").catch(() => null) : null,
     // Plates saved before ranking was required, still waiting (usually none).
     user && isToday ? getMealsWithPendingDishes(supabase, user.id).catch(() => []) : [],
     // Raw meat reports at this hall on this day (public), and which ones are yours.
@@ -94,8 +93,6 @@ async function HallMenu({
       : [],
     user && isToday ? getMyRawMeatReports(supabase, user.id, hall.slug, date).catch(() => []) : [],
   ]);
-  const rawMeatCounts: Record<number, number> = {};
-  for (const alert of rawMeatAlerts) rawMeatCounts[alert.foodId] = (rawMeatCounts[alert.foodId] ?? 0) + alert.reportCount;
 
   // The halls show at once; today's friends stream in without holding up the menu.
   const header = (
@@ -152,7 +149,6 @@ async function HallMenu({
         signedIn={!!user}
         canLog={canLogOn(date, today)}
         isToday={isToday}
-        future={date > today}
         date={date}
         savedFoodIds={savedFoodIds}
         favoriteFoodIds={favoriteFoodIds}
@@ -162,7 +158,7 @@ async function HallMenu({
           extendedScanTabEnabled(hall.slug, tab.menuTypeSlug)).map((tab) => tab.menuTypeSlug) : []}
         canBuildPlate={plateBuilderEnabled}
         captureScanFixtures={process.env.VERCEL_ENV !== "production" && process.env.PLATE_SCAN_CAPTURE_FIXTURES === "1"}
-        rawMeat={{ counts: rawMeatCounts, mine: myRawMeat }}
+        rawMeat={{ counts: countByDish(rawMeatAlerts), mine: myRawMeat }}
       />
     </>
   );
@@ -173,21 +169,6 @@ async function FriendsHere({ hall }: { hall: Hall }) {
   await connection();
   const byHall = await getFriendsByHall().catch(() => null);
   return <HallFriends friends={byHall?.get(hall.slug) ?? []} />;
-}
-
-// Signed-out visitors get names, stations and tags only; the macros never
-// reach their browser.
-function withoutMacros(tabs: MenuTab[]): MenuTab[] {
-  return tabs.map((tab) => ({
-    ...tab,
-    dishes: tab.dishes.map((dish) => ({
-      ...dish,
-      calories: null,
-      nutrition: Object.fromEntries(Object.keys(dish.nutrition).map((key) => [key, null])) as MenuTab["dishes"][number]["nutrition"],
-      servingSize: null,
-      servingGrams: null,
-    })),
-  }));
 }
 
 // Last week, this week and next week. Every day up to today can be logged;

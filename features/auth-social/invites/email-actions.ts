@@ -4,7 +4,8 @@ import { createHmac } from "node:crypto";
 import { refresh } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
-import { isPlaceholderUsername } from "@/features/auth-social/profile/shared";
+import { isPlaceholderUsername } from "@slopkins/core/profile/shared";
+import { sendEmail } from "@/lib/email";
 import { getInviteEmailConfig } from "./email-config";
 import { INVITE_EMAIL_SUBJECT, inviteEmailText, normalizeInviteEmail, referralUrl } from "./shared";
 
@@ -42,16 +43,12 @@ export async function sendInviteEmail(
   if (error) return { message: "Email invites are unavailable. You can still share your link." };
   if (!reservation) return { message: "This invite can’t be sent right now. You can still share your link." };
 
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${config.apiKey}`,
-      "Content-Type": "application/json",
-      "Idempotency-Key": `friend-invite/${reservation}`,
-    },
-    body: JSON.stringify({ from: config.from, to: [email], subject: INVITE_EMAIL_SUBJECT, text: body }),
-    signal: AbortSignal.timeout(5000),
-  }).catch(() => null);
+  const response = await sendEmail({
+    to: email,
+    subject: INVITE_EMAIL_SUBJECT,
+    text: body,
+    key: `friend-invite/${reservation}`,
+  });
 
   if (response?.ok) {
     const recordSent = () => admin.rpc("record_friend_invite_email_sent", { p_reservation: reservation });

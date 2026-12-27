@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { useDismiss } from "@/lib/use-dismiss";
-import { addDays, formatDay, weekStart } from "@/lib/dates";
+import { addDays, formatDay, weekStart } from "@slopkins/core/dates";
+import { ChevronDownIcon } from "@/lib/icons";
 
 export type MenuDay = {
   date: string; // YYYY-MM-DD
@@ -64,9 +65,7 @@ export function DayMenu({ days, date, onLeave }: { days: MenuDay[]; date: string
         }`}
       >
         {pending && picked ? `Loading ${picked.label}…` : current.label}
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-3.5">
-          <path d="m4 6 4 4 4-4" />
-        </svg>
+        <ChevronDownIcon />
       </button>
       {open && (
         <div

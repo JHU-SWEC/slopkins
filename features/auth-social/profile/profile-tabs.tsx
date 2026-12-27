@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
+import type { ProfileTab } from "@slopkins/core/profile/queries";
+
+export type { ProfileTab };
 
 const TABS = [
   { id: "activity", label: "Activity" },
   { id: "rankings", label: "Rankings" },
   { id: "want-to-try", label: "Want to Try" },
-] as const;
-
-export type ProfileTab = (typeof TABS)[number]["id"];
+] as const satisfies { id: ProfileTab; label: string }[];
 
 export function ProfileTabs({ active, path, children }: { active: ProfileTab; path: string; children: ReactNode }) {
   const router = useRouter();

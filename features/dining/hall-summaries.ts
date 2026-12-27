@@ -1,11 +1,12 @@
 import "server-only";
+import { getFriendsByHall as readFriendsByHall } from "@slopkins/core/dining/friends";
 import { cache } from "react";
 import { connection } from "next/server";
-import { avatarSrc, shownName } from "@/features/auth-social/profile/shared";
+import { avatarSrc } from "@/features/auth-social/profile/shared";
+import { shownName } from "@slopkins/core/profile/shared";
 import { topPicks } from "@/features/dining/serving-now";
 import { CLOSED, hallStatus } from "@/features/dining/hall-status";
-import { todayISO } from "@/lib/dates";
-import { halls, type HallSlug } from "@/lib/halls";
+import { halls, type HallSlug } from "@slopkins/core/halls";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 
 export type Friend = { id: string; name: string; avatar: string | null };
@@ -61,51 +62,17 @@ export const getHallSummaries = cache(async (): Promise<HallSummary[]> => {
   return summaries;
 });
 
-/**
- * Halls by slug, each with the people you follow who logged a meal there today.
- * Deduplicated per request. Calls connection(): render in Suspense.
- */
+/** getFriendsByHall for whoever is signed in. Deduplicated per request. Calls connection(): render in Suspense. */
 export const getFriendsByHall = cache(async (): Promise<Map<string, Friend[]>> => {
   await connection();
   const supabase = await createClient();
   const user = await getSignedInUser(supabase).then(({ data }) => data.user);
   if (!user) return new Map();
-
-  const { data: follows } = await supabase.from("follows").select("followee_id").eq("follower_id", user.id);
-  const ids = (follows ?? []).map((f) => f.followee_id);
-  if (ids.length === 0) return new Map();
-
-  const { data } = await supabase
-    .from("meals")
-    .select("user_id, created_at, dining_halls(slug), profiles(username, display_name, avatar_url)")
-    .eq("eaten_on", todayISO())
-    .in("user_id", ids)
-    .order("created_at", { ascending: false });
-  // Both embeds are to-one (meals' foreign keys); the untyped client reads them as arrays.
-  const meals = (data ?? []) as unknown as {
-    user_id: string;
-    dining_halls: { slug: string } | null;
-    profiles: { username: string; display_name: string | null; avatar_url: string | null } | null;
-  }[];
-
-  const byHall = new Map<string, Friend[]>();
-  for (const meal of meals) {
-    const slug = meal.dining_halls?.slug;
-    const profile = meal.profiles;
-    if (!slug || !profile) continue;
-    const list = byHall.get(slug) ?? [];
-    if (list.some((f) => f.id === meal.user_id)) continue;
-    list.push({ id: meal.user_id, name: shownName(profile), avatar: avatarSrc(profile.avatar_url) });
-    byHall.set(slug, list);
-  }
-  return byHall;
+  const byHall = await readFriendsByHall(supabase, user.id);
+  return new Map(
+    [...byHall].map(([slug, friends]) => [
+      slug,
+      friends.map((friend) => ({ id: friend.id, name: shownName(friend), avatar: avatarSrc(friend.avatar_url) })),
+    ]),
+  );
 });
-
-/** "Maya ate here today", "Maya and 2 more friends ate here today". */
-export function friendsLine(friends: Friend[]) {
-  if (friends.length === 0) return "";
-  const first = friends[0].name;
-  if (friends.length === 1) return `${first} ate here today`;
-  const more = friends.length - 1;
-  return `${first} and ${more} more friend${more === 1 ? "" : "s"} ate here today`;
-}

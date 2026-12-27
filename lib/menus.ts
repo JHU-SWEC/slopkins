@@ -2,31 +2,14 @@
 // Server-only: Nutrislice doesn't allow browser requests (no CORS).
 import "server-only";
 import { cacheLife } from "next/cache";
-import { todayISO, weekStart } from "@/lib/dates";
-import { getHall, type Hall, type HallMenu } from "@/lib/halls";
-import { parseWeek, weekUrl, type DishDetails, type FullDish, type MenuDish, type NutrisliceWeek } from "@/lib/menu-parse";
+import { todayISO, weekStart } from "@slopkins/core/dates";
+import { getHall, type Hall } from "@slopkins/core/halls";
+import { parseWeek, weekUrl, type NutrisliceWeek } from "@/lib/menu-parse";
+import type { DishDetails, FullDish, MenuTab } from "@slopkins/core/menu-types";
 import { stuceDishes } from "@/lib/stuce-menu";
 import { fetchSquareCatalog } from "@/lib/square-catalog";
 import { ambiguousIds, isSnapshotTabs, makeSnapshotTab, MENU_PAYLOAD_VERSION, readMenuWeek, staplesOf } from "@/lib/menu-snapshot";
 import { createAdminClient } from "@/lib/supabase/admin";
-
-export type { DishDetails, FullDish, MenuDish, Nutrition } from "@/lib/menu-parse";
-
-export type MenuTab<Dish extends MenuDish = MenuDish> = {
-  label: string;
-  meal: HallMenu["meal"];
-  menuTypeSlug: string;
-  dishes: Dish[];
-  /**
-   * Food ids served every day this week at this meal: the salad bar, cereal,
-   * yogurt. The menu tucks them under "Always here" so the day's real dishes
-   * stand out. Empty when nearly all of it never changes (Levering's kitchens).
-   */
-  staples: number[];
-  ambiguousFoodIds?: number[];
-  ambiguityScope?: "hall-date";
-  fetchedAt?: number;
-};
 
 export function freshLeveringMenu(tabs: readonly MenuTab[], asOf = Date.now()) {
   return tabs.length > 0 && tabs.every((tab) =>
@@ -46,7 +29,7 @@ export async function getFreshLeveringMenus(hall: Hall, date: string, loaded: Me
  */
 export async function getMenus(hall: Hall, date: string): Promise<MenuTab<FullDish>[]> {
   if (hall.source === "square") return getSquareMenus(hall);
-  if (hall.source === "transact") return getStuceMenus(hall);
+  if (hall.source === "transact") return fixedMenus(hall, stuceDishes);
   if (process.env.MENU_SNAPSHOTS_ENABLED !== "1") return getLiveMenus(hall, date, false);
 
   const isToday = date === todayISO();
@@ -131,35 +114,25 @@ export async function getNotificationMenu(hall: Hall, date: string, asOf: number
 }
 
 /**
- * The BLC cafe's tabs. Its Square store has one fixed menu, the same on
- * every date, so there are no snapshots and no staples ("Always here" would be
- * everything). Cached like a Nutrislice week, in case the cafe edits it.
+ * The BLC cafe's tabs, from its Square store. Cached like a Nutrislice week,
+ * in case the cafe edits it.
  */
-async function getSquareMenus(hall: Hall): Promise<MenuTab<FullDish>[]> {
+async function getSquareMenus(hall: Hall) {
   const { dishes, fetchedAt } = await getSquareDishes();
-  const conflicts = ambiguousIds(Object.values(dishes).flatMap((rows) => rows.map(({ id, name }) => ({ foodId: id, name }))));
-  return hall.menus.map((menu) => ({
-    label: menu.label,
-    meal: menu.meal,
-    menuTypeSlug: menu.menuTypeSlug,
-    dishes: dishes[menu.menuTypeSlug] ?? [],
-    staples: [],
-    ambiguousFoodIds: conflicts,
-    fetchedAt,
-  }));
+  return fixedMenus(hall, (menuTypeSlug) => dishes[menuTypeSlug] ?? []).map((tab) => ({ ...tab, fetchedAt }));
 }
 
-/** The student center's stalls: fixed menus kept in code, the same every day. */
-function getStuceMenus(hall: Hall): MenuTab<FullDish>[] {
-  const tabs = hall.menus.map((menu) => ({
-    label: menu.label,
-    meal: menu.meal,
-    menuTypeSlug: menu.menuTypeSlug,
-    dishes: stuceDishes(menu.menuTypeSlug),
-    staples: [],
+/**
+ * Tabs for a hall whose menu is the same every day (the cafe, the student
+ * center's stalls): no snapshots, and no staples, since "Always here" would be
+ * everything.
+ */
+function fixedMenus(hall: Hall, dishesOf: (menuTypeSlug: string) => FullDish[]): MenuTab<FullDish>[] {
+  const tabs = hall.menus.map(({ label, meal, menuTypeSlug }) => ({
+    label, meal, menuTypeSlug, dishes: dishesOf(menuTypeSlug), staples: [],
   }));
-  const conflicts = ambiguousIds(tabs.flatMap((tab) => tab.dishes.map(({ id, name }) => ({ foodId: id, name }))));
-  return tabs.map((tab) => ({ ...tab, ambiguousFoodIds: conflicts }));
+  const ambiguousFoodIds = ambiguousIds(tabs.flatMap((tab) => tab.dishes.map(({ id, name }) => ({ foodId: id, name }))));
+  return tabs.map((tab) => ({ ...tab, ambiguousFoodIds }));
 }
 
 async function getSquareDishes() {
@@ -169,19 +142,26 @@ async function getSquareDishes() {
   return { fetchedAt: Date.parse(fetchedAt), dishes: Object.fromEntries(dishes) };
 }
 
-/**
- * Every day's dishes for one menu, Sunday to Saturday, keyed by YYYY-MM-DD.
- * Nutrislice only serves whole weeks (about 5 MB, 1-1.5 s per menu), so the
- * week is cached by its Sunday: every day and every visitor that week share
- * one fetch. Only the parsed dishes are kept, not the raw response.
- * Failed fetches throw, and errors aren't cached, so the next visit retries.
- */
 /** The menu for the browser's list: each dish without its label details. */
 export function listMenus(tabs: MenuTab<FullDish>[]): MenuTab[] {
   return tabs.map((tab) => ({
     ...tab,
     // eslint-disable-next-line @typescript-eslint/no-unused-vars -- pulled out to drop it
     dishes: tab.dishes.map(({ ingredients, ingredientsLabel, ...dish }) => dish),
+  }));
+}
+
+/** The menu for signed-out visitors: names, stations and tags only; the macros never reach them. */
+export function withoutMacros(tabs: MenuTab[]): MenuTab[] {
+  return tabs.map((tab) => ({
+    ...tab,
+    dishes: tab.dishes.map((dish) => ({
+      ...dish,
+      calories: null,
+      nutrition: Object.fromEntries(Object.keys(dish.nutrition).map((key) => [key, null])) as MenuTab["dishes"][number]["nutrition"],
+      servingSize: null,
+      servingGrams: null,
+    })),
   }));
 }
 
@@ -194,6 +174,13 @@ export async function getDishDetails(hall: Hall, date: string, foodId: number): 
   return null;
 }
 
+/**
+ * Every day's dishes for one menu, Sunday to Saturday, keyed by YYYY-MM-DD.
+ * Nutrislice only serves whole weeks (about 5 MB, 1-1.5 s per menu), so the
+ * week is cached by its Sunday: every day and every visitor that week share
+ * one fetch. Only the parsed dishes are kept, not the raw response.
+ * Failed fetches throw, and errors aren't cached, so the next visit retries.
+ */
 async function getWeek(
   schoolSlug: string,
   menuTypeSlug: string,

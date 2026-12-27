@@ -1,12 +1,12 @@
 import "server-only";
+import { emailSender, sendEmail, TEAM_EMAIL } from "@/lib/email";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getInviteAppUrl } from "../invites/shared";
-import { reasonLabel, type ReportTarget } from "./shared";
+import { reasonLabel, type ReportTarget } from "@slopkins/core/safety/reasons";
 
 // Emails each new report to the team so nobody has to keep checking the
 // table. Uses the same Resend account and sender as friend invites. Without
 // them (e.g. on localhost) the report is still saved; only the email is skipped.
-const TEAM_EMAIL = process.env.SAFETY_REPORTS_EMAIL || "jhuswec@gmail.com";
 
 export async function emailReport(report: {
   id: number;
@@ -15,9 +15,7 @@ export async function emailReport(report: {
   details: string | null;
   reporterId: string;
 }) {
-  const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.FRIEND_INVITE_FROM;
-  if (!apiKey || !from || !process.env.SUPABASE_SECRET_KEY) {
+  if (!emailSender() || !process.env.SUPABASE_SECRET_KEY) {
     console.warn("[safety] report saved, but email isn't set up here (RESEND_API_KEY, FRIEND_INVITE_FROM)");
     return;
   }
@@ -64,11 +62,11 @@ export async function emailReport(report: {
     .filter((line) => line !== null)
     .join("\n");
 
-  const response = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", "Idempotency-Key": `report/${report.id}` },
-    body: JSON.stringify({ from, to: [TEAM_EMAIL], subject: `Slopkins report: ${what} (${reasonLabel(report.reason)})`, text }),
-    signal: AbortSignal.timeout(5000),
-  }).catch(() => null);
+  const response = await sendEmail({
+    to: process.env.SAFETY_REPORTS_EMAIL || TEAM_EMAIL,
+    subject: `Slopkins report: ${what} (${reasonLabel(report.reason)})`,
+    text,
+    key: `report/${report.id}`,
+  });
   if (!response?.ok) console.error("[safety] couldn't email report", report.id, response?.status);
 }

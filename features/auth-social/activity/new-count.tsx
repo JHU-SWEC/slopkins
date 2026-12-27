@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
-import { todayISO } from "@/lib/dates";
+import { todayISO } from "@slopkins/core/dates";
 import { createClient } from "@/lib/supabase/client";
-import type { ActivityBadgeData, ActivityCountSource, ActivityWatermarks } from "./page-types";
+import type { ActivityBadgeData, ActivityCountSource, ActivityWatermarks } from "@slopkins/core/activity/types";
 
 type Source = "social" | "favorites";
 const sources = ["social", "favorites"] as const;

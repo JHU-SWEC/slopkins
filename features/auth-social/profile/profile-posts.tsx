@@ -1,5 +1,5 @@
 import { PagedPosts } from "@/features/feed/paged-posts";
-import type { PostPage } from "@/features/feed/pages";
+import type { PostPage } from "@slopkins/core/feed/pages";
 import { EmptyState } from "@/lib/ui";
 
 /**

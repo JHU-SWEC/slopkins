@@ -1,16 +1,10 @@
-import { connection } from "next/server";
-import { getOlderActivity } from "@/features/auth-social/activity/pages";
-import { paginationErrorResponse, paginationResponse } from "@/lib/pagination";
-import { createClient, getSignedInUser } from "@/lib/supabase/server";
+import { getOlderActivity } from "@slopkins/core/activity/social";
+import { PaginationError } from "@slopkins/core/pagination";
+import { listRoute } from "@/lib/pagination";
 
-export async function GET(request: Request) {
-  await connection();
-  try {
-    const supabase = await createClient();
-    const { data: { user } } = await getSignedInUser(supabase);
-    if (!user) return paginationResponse({ error: "Sign in to load notifications." }, 401);
-    return paginationResponse(await getOlderActivity(supabase, user.id, new URL(request.url).searchParams.get("cursor") ?? ""));
-  } catch (error) {
-    return paginationErrorResponse(error);
-  }
+export function GET(request: Request) {
+  return listRoute(request, ({ supabase, userId, query }) => {
+    if (!userId) throw new PaginationError(401, "Sign in to load notifications.");
+    return getOlderActivity(supabase, userId, query.get("cursor") ?? "");
+  });
 }

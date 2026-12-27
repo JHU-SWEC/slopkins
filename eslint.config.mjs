@@ -21,6 +21,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // ONNX Runtime files copied by scripts/copy-ort.mjs.
     "public/ort/**",
+    // The iPhone app has its own lint config.
+    "apps/**",
   ]),
   // Plate scanner: Transformers.js (several MB) only in its worker and the
   // scripts, and nothing there imports server-only lib/menus. In flat config
@@ -33,6 +35,21 @@ const eslintConfig = defineConfig([
     files: ["features/plate-scan/**"],
     ignores: ["features/plate-scan/worker.ts"],
     rules: { "no-restricted-imports": ["error", { patterns: [...TRANSFORMERS, ...MENUS] }] },
+  },
+  // Shared by the website and the iPhone app, so nothing that only one has.
+  {
+    files: ["packages/core/src/**"],
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [
+        { group: ["react", "react-*", "next", "next/*", "expo", "expo-*", "server-only", "node:*", "@/*"], message: "packages/core is plain TypeScript for both the website and the app." },
+      ] }],
+      "no-restricted-globals": ["error",
+        { name: "process", message: "Pass settings in as arguments; the app has no process.env at run time." },
+        { name: "Buffer", message: "Phones don't have Buffer." },
+        { name: "window", message: "Phones don't have window." },
+        { name: "document", message: "Phones don't have document." },
+      ],
+    },
   },
   {
     files: ["features/plate-scan/worker.ts", "scripts/**"],

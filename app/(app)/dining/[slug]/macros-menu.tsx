@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useDismiss } from "@/lib/use-dismiss";
+import { ChevronDownIcon } from "@/lib/icons";
 
 /**
  * Macros, as one quiet word like the day picker ("Today ▾"): a setting, so it
@@ -52,9 +53,7 @@ export function MacrosMenu<K extends string>({
         className="-my-3 flex items-center gap-1 py-3 text-sm text-foreground transition hover:opacity-70"
       >
         Macros
-        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-3.5">
-          <path d="m4 6 4 4 4-4" />
-        </svg>
+        <ChevronDownIcon />
       </button>
       {open && (
         <div

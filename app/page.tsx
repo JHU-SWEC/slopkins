@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { BestRightNow } from "@/features/dining/best-right-now";
-import { GoogleSignInButton } from "@/features/auth-social/google-sign-in-button";
+import { AppleSignInButton, GoogleSignInButton } from "@/features/auth-social/sign-in-buttons";
 import { INVITE_DESCRIPTION } from "@/features/auth-social/invites/shared";
 import { createClient } from "@/lib/supabase/server";
 import { Logo } from "./(app)/logo";
@@ -41,8 +41,10 @@ async function SignInContent() {
           {INVITE_DESCRIPTION}
         </p>
 
-        <div className="mt-10">
+        <div className="mt-10 space-y-3">
           <GoogleSignInButton />
+          {/* Only once Apple's sign-in for websites is set up (README). */}
+          {process.env.APPLE_SERVICES_ID && <AppleSignInButton />}
         </div>
         <Link href="/dining" className="mt-5 inline-block text-[15px] text-gray-500 transition hover:text-foreground">
           Just browse the menus
@@ -56,6 +58,10 @@ async function SignInContent() {
         <p className="mt-3">
           <Link href="/privacy" className="text-[13px] text-gray-400 transition hover:text-foreground">
             Privacy policy
+          </Link>
+          <span aria-hidden="true" className="mx-2 text-[13px] text-gray-400">·</span>
+          <Link href="/terms" className="text-[13px] text-gray-400 transition hover:text-foreground">
+            Terms
           </Link>
         </p>
       </footer>

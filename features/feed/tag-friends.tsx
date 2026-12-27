@@ -2,12 +2,11 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Avatar } from "@/features/auth-social/profile/avatar";
-import { avatarSrc, shownName } from "@/features/auth-social/profile/shared";
-import type { TaggedPerson } from "./queries";
-
-/** Same cap as log_meal and set_meal_tags. */
-export const MAX_TAGS = 10;
-const DEBOUNCE_MS = 120;
+import { avatarSrc } from "@/features/auth-social/profile/shared";
+import { shownName } from "@slopkins/core/profile/shared";
+import type { TaggedPerson } from "@slopkins/core/feed/queries";
+import { MAX_TAGS } from "@slopkins/core/feed/writes";
+import { PeopleList, usePeopleSearch } from "./people-search";
 
 /**
  * Who you ate with: the people picked so far, each with ×, then a search box.
@@ -27,18 +26,13 @@ export function TagFriends({
   const [query, setQuery] = useState("");
   // Opened from "Tag friends", focused already: show suggestions right away.
   const [open, setOpen] = useState(autoFocus);
-  const [found, setFound] = useState<TaggedPerson[]>([]);
-  const [active, setActive] = useState(0);
-  const cache = useRef(new Map<string, TaggedPerson[]>());
-  const latest = useRef("");
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const { found, active, setActive, search, moveWithArrows } = usePeopleSearch();
   const input = useRef<HTMLInputElement>(null);
   const listId = useId();
 
   const field = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
 
-  useEffect(() => () => clearTimeout(timer.current), []);
   // Whether a mouse button or finger is down, for closeAfterPress.
   const pressing = useRef(false);
   useEffect(() => {
@@ -105,28 +99,7 @@ export function TagFriends({
   const showing = open && suggestions.length > 0;
   const full = tagged.length >= MAX_TAGS;
 
-  function lookUp(text: string) {
-    const q = text.trim().replace(/^@/, "").toLowerCase();
-    latest.current = q;
-    setActive(0);
-    clearTimeout(timer.current);
-    const cached = cache.current.get(q);
-    if (cached) {
-      setFound(cached);
-      return;
-    }
-    timer.current = setTimeout(async () => {
-      try {
-        const response = await fetch(`/mentions?q=${encodeURIComponent(q)}`);
-        if (!response.ok) return;
-        const people = (await response.json()) as TaggedPerson[];
-        cache.current.set(q, people);
-        if (latest.current === q) setFound(people);
-      } catch {
-        // No suggestions this time; typing again retries.
-      }
-    }, q ? DEBOUNCE_MS : 0);
-  }
+  const lookUp = (text: string) => search(text.trim().replace(/^@/, "").toLowerCase());
 
   /**
    * Hides the suggestions when the field loses focus. If a press caused it
@@ -154,11 +127,8 @@ export function TagFriends({
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
-    if (showing && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
-      event.preventDefault();
-      const step = event.key === "ArrowDown" ? 1 : -1;
-      setActive((at) => (at + step + suggestions.length) % suggestions.length);
-    } else if (showing && event.key === "Enter") {
+    if (showing && moveWithArrows(event, suggestions.length)) return;
+    if (showing && event.key === "Enter") {
       event.preventDefault();
       pick(suggestions[Math.min(active, suggestions.length - 1)]);
     } else if (event.key === "Backspace" && !query && tagged.length > 0) {
@@ -214,43 +184,19 @@ export function TagFriends({
             className="w-full rounded-full border border-gray-300 bg-background py-2.5 pl-10 pr-4 text-[15px] placeholder:text-gray-400 focus:border-slopkins-blue focus:outline-none focus:ring-2 focus:ring-slopkins-blue/15"
           />
           {showing && (
-            <ul
+            <PeopleList
               id={listId}
-              role="listbox"
-              aria-label="People to tag"
               ref={list}
+              label="People to tag"
+              people={suggestions}
+              active={active}
+              onActive={setActive}
+              onPick={pick}
               // In the flow, not floating: the page (or dialog) grows and
               // scrolls instead of the list being cut off or covering what's
               // below. Capped so it scrolls itself on short screens.
               className="mt-2 max-h-[min(20rem,45dvh)] w-full max-w-sm overflow-y-auto overscroll-contain rounded-xl bg-white py-1 ring-1 ring-black/5 dark:ring-white/10"
-            >
-              {suggestions.map((person, index) => (
-                <li
-                  key={person.id}
-                  id={`${listId}-${index}`}
-                  role="option"
-                  aria-selected={index === active}
-                  // pointerdown, not click: the field keeps focus (and the
-                  // keyboard stays up on phones) to tag the next person.
-                  onPointerDown={(event) => {
-                    event.preventDefault();
-                    pick(person);
-                  }}
-                  onPointerEnter={() => setActive(index)}
-                  className={`flex cursor-pointer items-center gap-2 px-3 py-2 text-sm ${
-                    index === active ? "bg-gray-100" : ""
-                  }`}
-                >
-                  <Avatar src={avatarSrc(person.avatar_url)} name={shownName(person)} size={28} />
-                  <span className="min-w-0">
-                    <span className="block truncate font-semibold text-gray-900">{shownName(person)}</span>
-                    {person.display_name?.trim() && (
-                      <span className="block truncate text-xs text-gray-500">@{person.username}</span>
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            />
           )}
         </div>
       )}

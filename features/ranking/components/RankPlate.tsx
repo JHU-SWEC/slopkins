@@ -3,17 +3,17 @@
 import Image, { getImageProps } from "next/image";
 import { startTransition, useEffect, useState, ViewTransition } from "react";
 import {
-  SENTIMENT_ORDER,
   applyAnswer,
   beginSearch,
   getMaxComparisons,
   getNextComparison,
   getSentimentGroup,
-} from "../insertion";
-import { mealTitle, plateName } from "../format";
+  SENTIMENT_ORDER,
+} from "@slopkins/core/ranking/insertion";
+import { mealTitle, plateName } from "@slopkins/core/ranking/format";
 import { mealPhotoSrc } from "../photo";
-import type { MealWithDishes, RankPlateInput, RankedPlate, Sentiment } from "../types";
-import { formatDay, todayISO } from "@/lib/dates";
+import type { MealWithDishes, RankedPlate, RankPlateInput, Sentiment } from "@slopkins/core/ranking/types";
+import { formatDay, todayISO } from "@slopkins/core/dates";
 import { button } from "@/lib/ui";
 import { SENTIMENT_LABELS } from "./styles";
 
@@ -94,7 +94,7 @@ export function RankPlate({
   /** Saves as soon as the plate's spot is known. */
   function finishIfPlaced(s: Sentiment, given: Answer[]) {
     const { range, opponent } = searchState(s, given);
-    if (!opponent) onRank({ sentiment: s, position: range.low, comment: null });
+    if (!opponent) onRank({ sentiment: s, position: range.low });
   }
 
   // Preload the photos that could show next: on the verdict step, each
@@ -262,7 +262,7 @@ export function RankPlate({
         <div className="mt-8 w-full max-w-xs">
           <button
             type="button"
-            onClick={() => onRank({ sentiment, position: range.low, comment: null })}
+            onClick={() => onRank({ sentiment, position: range.low })}
             className={button("primary", { full: true })}
           >
             Try again
@@ -345,16 +345,8 @@ function TopBar({
 }
 
 /** A plate's photo as a small rounded square; nothing without one. */
-export function Thumb({
-  path,
-  preview,
-  size = "sm",
-}: {
-  path: string | null;
-  preview?: string | null;
-  size?: "sm" | "lg";
-}) {
-  const box = size === "lg" ? "size-[84px] rounded-[14px]" : "size-10 rounded-[10px]";
+function Thumb({ path, preview }: { path: string | null; preview?: string | null }) {
+  const box = "size-10 rounded-[10px]";
   if (preview) {
     // A local blob: URL while it uploads, so a plain img.
     // eslint-disable-next-line @next/next/no-img-element

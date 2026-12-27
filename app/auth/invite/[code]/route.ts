@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { REFERRAL_COOKIE, validReferralCode } from "@/features/auth-social/invites/shared";
+import { REFERRAL_COOKIE } from "@/features/auth-social/invites/shared";
+import { validReferralCode } from "@slopkins/core/invites/code";
 
 export async function GET(_request: NextRequest, { params }: RouteContext<"/auth/invite/[code]">) {
   const { code } = await params;

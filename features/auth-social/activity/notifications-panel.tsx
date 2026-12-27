@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { EmptyState, PAGE_TITLE } from "@/lib/ui";
-import { PagedActivity, type ActivityDisplay } from "./paged-activity";
+import { ActivitySkeleton, PagedActivity, SignedOutActivity, type ActivityDisplay } from "./paged-activity";
 
 type Loaded =
   | { signedIn: false }
@@ -77,29 +77,14 @@ export function NotificationsPanel({ onClose }: { onClose: () => void }) {
           {failed ? (
             <EmptyState>Couldn&apos;t load notifications. Try again in a bit.</EmptyState>
           ) : !data ? (
-            <Skeleton />
+            <ActivitySkeleton />
           ) : !data.signedIn ? (
-            <EmptyState action={{ label: "Log in", href: "/login" }}>
-              Log in to see who followed you and who liked, commented on or bookmarked your posts.
-            </EmptyState>
+            <SignedOutActivity />
           ) : (
             <PagedActivity visit={data.visit} preview />
           )}
         </div>
       </aside>
     </>
-  );
-}
-
-function Skeleton() {
-  return (
-    <div className="animate-pulse space-y-4" aria-label="Loading notifications">
-      {[0, 1, 2, 3, 4].map((i) => (
-        <div key={i} className="flex items-center gap-3">
-          <div className="size-11 rounded-full bg-gray-100 dark:bg-white/10" />
-          <div className="h-4 flex-1 rounded bg-gray-100 dark:bg-white/10" />
-        </div>
-      ))}
-    </div>
   );
 }

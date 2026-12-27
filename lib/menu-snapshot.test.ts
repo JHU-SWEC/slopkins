@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addDays, menuSnapshotDays, weekStart } from "./dates";
+import { addDays, menuSnapshotDays, weekStart } from "@slopkins/core/dates";
 import { makeSnapshotTab, readMenuWeek } from "./menu-snapshot";
 
 const sunday = "2026-11-29";

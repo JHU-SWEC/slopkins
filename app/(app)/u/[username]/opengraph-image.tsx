@@ -1,8 +1,9 @@
 import { ImageResponse } from "next/og";
-import { getBasicProfile } from "@/features/auth-social/profile/queries";
-import { avatarSrc, shownName } from "@/features/auth-social/profile/shared";
-import { monthBlocks } from "@/features/ranking/eatmap-data";
-import { getEatmap } from "@/features/ranking/pages";
+import { getBasicProfile } from "@slopkins/core/profile/queries";
+import { avatarSrc } from "@/features/auth-social/profile/shared";
+import { shownName } from "@slopkins/core/profile/shared";
+import { monthBlocks } from "@slopkins/core/ranking/eatmap-data";
+import { getEatmap } from "@slopkins/core/ranking/pages";
 import { createClient } from "@/lib/supabase/server";
 
 // The picture that shows when someone pastes a profile link into Messages,

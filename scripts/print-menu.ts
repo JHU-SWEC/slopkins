@@ -2,7 +2,7 @@
 //   npx tsx scripts/print-menu.ts ffc lunch 2026-12-01
 // Flags: [main] entrée, [bar] build-your-own station (one label is enough),
 // [skip] never counted, [condiment] dropped from suggestions.
-import { todayISO } from "@/lib/dates";
+import { todayISO } from "@slopkins/core/dates";
 import { isComposite, isCondiment, SKIP_STATIONS } from "@/features/plate-scan/names";
 import { fetchWeek, findMenu, mealMenus } from "./plate-scan/menus";
 

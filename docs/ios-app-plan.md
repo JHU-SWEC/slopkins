@@ -287,7 +287,7 @@ The website already works well on phones, and most people will keep using it the
 | Change | What could break | Rule |
 | --- | --- | --- |
 | Text filter | Old posts that contain a blocked word couldn't be deleted, and lists holding an old ranking note couldn't be re-ranked | Check a field only when its text changes |
-| Text filter on names | A new account whose name is refused would stay hidden for good | On `SK001`, `giveDefaultUsername` falls back to "diner" and a number |
+| Text filter on names | A new account whose name is refused would stay hidden for good | On `SK001`, `giveDefaultUsername` falls back to "diner", with a number if that's taken |
 | New `log_meal` parameter | Two versions side by side make the website's call ambiguous, so logging stops | Drop the old version in the same migration, and give the new parameter a default |
 | `above` and `below` in place of `position` | The website, including open tabs, sends `position` | The Server Action keeps accepting `position` and looks up the two neighbors itself; the web rank screens don't change |
 | Push triggers | An error in one would undo the comment, like or follow that fired it | Catch every error inside the trigger; a push may be lost, the comment may not |
@@ -372,7 +372,7 @@ On the web, `proxy.ts` calls `giveDefaultUsername` on the first visit, and the a
 Two cases need care with Apple:
 
 - Pass in the name Apple sent, because it isn't in the account's metadata.
-- Don't build a username from an Apple private-relay address, which is random characters. Fall back to "diner" and a number, then offer Edit profile.
+- Don't build a username from an Apple private-relay address, which is random characters. Fall back to "diner", with a number if that's taken, then offer Edit profile.
 
 ### Avoiding duplicate accounts
 

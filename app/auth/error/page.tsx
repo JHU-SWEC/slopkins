@@ -8,7 +8,7 @@ export default function AuthErrorPage() {
       <div className="w-full max-w-sm rounded-2xl border-t-8 border-heritage-blue bg-white p-8 shadow-xl shadow-heritage-blue/30 dark:border-spirit-blue dark:shadow-black/40">
         <h1 className="text-2xl font-bold">Sign-in didn&apos;t finish</h1>
         <p className="mt-2 text-heritage-blue/80 dark:text-white/70">
-          You may have closed the Google window, or the link expired. Give it another try.
+          You may have closed the Google or Apple window, or the link expired. Give it another try.
         </p>
         <Link
           href="/login"

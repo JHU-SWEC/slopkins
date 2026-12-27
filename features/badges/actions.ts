@@ -2,8 +2,8 @@
 
 import { refresh } from "next/cache";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
-import { MAX_FEATURED } from "./badges";
-import { getBadges } from "./queries";
+import { MAX_FEATURED } from "@slopkins/core/badges/badges";
+import { getBadges } from "@slopkins/core/badges/queries";
 
 /** Show (show = true) or hide one of your earned badges on your profile. */
 export async function setBadgeFeatured(badgeId: string, show: boolean): Promise<{ error?: string }> {

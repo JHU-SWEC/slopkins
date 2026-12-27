@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useId, useRef, useState, useTransition } from "react";
 import { button } from "@/lib/ui";
 import { acknowledgeProfileSkin, dismissInvitePrompt } from "./actions";
 import { InviteLinkActions } from "./invite-link-actions";
 import { INVITE_SHARE_HINT } from "./shared";
+import { useModal } from "@/lib/dialog";
 
 export function FeedInvites({ welcome, invitesLeft, showUnlock, emailAvailable, referralCode, appUrl }: {
   welcome: boolean;
@@ -22,18 +23,9 @@ export function FeedInvites({ welcome, invitesLeft, showUnlock, emailAvailable, 
   const unlocking = showUnlock && !unlockDismissed;
   const dialogOpen = open || unlocking;
   const trigger = useRef<HTMLButtonElement>(null);
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const dialogRef = useModal(dialogOpen);
   const titleId = useId();
   const descriptionId = useId();
-
-  useEffect(() => {
-    if (!dialogOpen) return;
-    const dialog = dialogRef.current;
-    if (dialog && !dialog.open) dialog.showModal();
-    return () => {
-      if (dialog?.open) dialog.close();
-    };
-  }, [dialogOpen]);
 
   function close() {
     if (saving) return;

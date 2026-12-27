@@ -1,4 +1,4 @@
-# Lint and typecheck every pull request, and main after each merge.
+# Lint, typecheck and test every pull request, and main after each merge.
 name: Check
 
 on:
@@ -28,8 +28,43 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
-      # tsc needs the route types that Next generates.
-      - run: npx next typegen
+      # Generates the route types that tsc needs, then checks the website,
+      # packages/core and the iPhone app.
+      - run: npm run typecheck
         if: ${{ !cancelled() }}
-      - run: npx tsc --noEmit
+      - run: npm test
         if: ${{ !cancelled() }}
+
+  # The SQL tests (supabase/tests) and the /api/v1 tests (tests/api), against a
+  # throwaway Supabase on the runner. No secrets: its keys are made up on start.
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ONNXRUNTIME_NODE_INSTALL: skip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --workspace=packages/core --include-workspace-root
+      - run: npx supabase@2 start -x studio,imgproxy,realtime,edge-runtime,logflare,vector,postgres-meta,supavisor,mailpit
+      - run: npx supabase@2 test db
+      - name: Point the website at it
+        run: |
+          npx supabase@2 status -o env > keys.env
+          source keys.env && rm keys.env
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY"
+            echo "SUPABASE_SECRET_KEY=$SECRET_KEY"
+            echo "MENU_SNAPSHOTS_ENABLED=1"
+            echo "PUSH_WEBHOOK_SECRET=only-for-this-run"
+          } > .env.local
+      - run: npm run build
+      - name: Test /api/v1
+        run: |
+          npx next start &
+          timeout 30 bash -c 'until curl -sf localhost:3000/api/v1/config; do sleep 0.5; done'
+          npm run test:api

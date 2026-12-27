@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { SerifScore } from "@/features/ranking/components/serif-score";
 import { listBox } from "@/features/ranking/components/styles";
-import { bandOf } from "@/features/ranking/score";
-import { getHall } from "@/lib/halls";
-import type { DishListing } from "./queries";
+import { bandOf } from "@slopkins/core/ranking/score";
+import { getHall } from "@slopkins/core/halls";
+import type { DishListing } from "@slopkins/core/dining/queries";
 
 /**
  * Dishes as hairline-split rows, like Slop of the Week: name in the serif,
@@ -38,8 +38,8 @@ function plates(n: number) {
   return n === 0 ? "Not ranked yet" : n === 1 ? "1 plate" : `${n} plates`;
 }
 
-/** A row's layout; a link when it has somewhere to go. */
-function Row({ href, children }: { href?: string; children: React.ReactNode }) {
+/** A row's layout (here and in Slop of the Week); a link when it has somewhere to go. */
+export function Row({ href, children }: { href?: string; children: React.ReactNode }) {
   const className = "flex items-center gap-3 px-4 py-3.5";
   return href ? (
     <Link href={href} className={`${className} transition hover:bg-gray-50`}>

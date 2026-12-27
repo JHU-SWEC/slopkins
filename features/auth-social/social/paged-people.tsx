@@ -2,11 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import type { Page } from "@/lib/pagination";
+import type { Page } from "@slopkins/core/pagination";
 import type { EmptyAction } from "@/lib/ui";
 import { PageControls, usePagedList } from "@/lib/use-paged-list";
 import { PeopleList } from "./people-list";
-import type { Person } from "./queries";
+import type { Person } from "@slopkins/core/social/queries";
 
 const personKey = (person: Person) => person.id;
 

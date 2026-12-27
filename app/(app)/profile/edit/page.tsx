@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
-import {
-  getBasicProfile,
-  getProfileDetails,
-} from "@/features/auth-social/profile/queries";
+import { getBasicProfile, getProfileDetails } from "@slopkins/core/profile/queries";
 import { EditProfileForm } from "@/features/auth-social/profile/edit-profile-form";
 import { ProfileMessage } from "@/features/auth-social/profile/profile-shell";
-import { isPlaceholderUsername, suggestUsername } from "@/features/auth-social/profile/shared";
+import { usernameIdeas } from "@slopkins/core/profile/onboarding";
+import { isPlaceholderUsername } from "@slopkins/core/profile/shared";
 import { connection } from "next/server";
 import { PAGE_TITLE } from "@/lib/ui";
 
@@ -22,6 +21,12 @@ export default function EditProfilePage() {
       <Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-gray-100" />}>
         <EditProfile />
       </Suspense>
+      <Link
+        href="/profile/delete"
+        className="mt-12 inline-block text-sm text-gray-500 transition hover:text-red-700 dark:hover:text-red-300"
+      >
+        Delete account
+      </Link>
     </>
   );
 }
@@ -59,7 +64,7 @@ async function EditProfile() {
   const suggested = {
     displayName: suggestedName,
     username: isPlaceholderUsername(basic.username)
-      ? suggestUsername(basic.display_name ?? suggestedName, user.email) || null
+      ? usernameIdeas(basic.display_name ?? suggestedName ?? "", user.email)[0]
       : null,
   };
 

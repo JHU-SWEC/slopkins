@@ -1,0 +1,19 @@
+# Signed out: the menus are open to everyone, and nothing personal shows.
+appId: ${APP_ID}
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- assertVisible: "Continue with Google"
+- assertVisible: "Privacy policy"
+- tapOn: "Just browse the menus"
+- assertVisible: "Menus"
+- tapOn: "FFC.*"
+- assertVisible: "Search dishes|Nothing posted.*"
+- launchApp
+- tapOn: "Just browse the menus"
+- tapOn: "Home"
+- assertVisible: "Log in to see what your friends are eating."
+- tapOn: "Settings"
+- assertVisible: "Email the team.*"
+- assertNotVisible: "Delete account"

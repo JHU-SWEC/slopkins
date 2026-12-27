@@ -1,5 +1,5 @@
 // Same building blocks as the dining and feed pages.
-import type { Sentiment } from "../types";
+import type { Sentiment } from "@slopkins/core/ranking/types";
 
 export const SENTIMENT_LABELS: Record<Sentiment, { heading: string; prompt: string }> = {
   liked: { heading: "Liked", prompt: "Loved it" },

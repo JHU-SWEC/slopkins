@@ -1,6 +1,6 @@
 import { RARITIES, rarityOf } from "../rarity";
-import { formatScore } from "../score";
-import type { Sentiment } from "../types";
+import { formatScore } from "@slopkins/core/ranking/score";
+import type { Sentiment } from "@slopkins/core/ranking/types";
 import { SENTIMENT_STYLES } from "./styles";
 
 /**

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { getBadges } from "./queries";
+import { getBadges } from "@slopkins/core/badges/queries";
 import { BadgeRow } from "./profile-badges";
 
 const SHOWN = 3;

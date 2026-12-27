@@ -1,6 +1,8 @@
 // Parsing Nutrislice menus into dishes. Pure and Node-safe, so scripts can use
 // it too; lib/menus.ts does the cached fetching for the app.
 
+import type { FullDish, Nutrition } from "@slopkins/core/menu-types";
+
 const NUTRISLICE = "https://hopkinsdining.api.nutrislice.com/menu/api";
 
 /** The Nutrislice URL for one menu's week, starting on a YYYY-MM-DD Sunday. */
@@ -8,50 +10,6 @@ export function weekUrl(schoolSlug: string, menuTypeSlug: string, sunday: string
   const [y, m, d] = sunday.split("-");
   return `${NUTRISLICE}/weeks/school/${schoolSlug}/menu-type/${menuTypeSlug}/${y}/${m}/${d}/`;
 }
-
-// Nutrition per serving. null means Nutrislice doesn't list that value.
-export type Nutrition = {
-  calories: number | null;
-  fat: number | null; // g
-  saturatedFat: number | null; // g
-  transFat: number | null; // g
-  cholesterol: number | null; // mg
-  sodium: number | null; // mg
-  carbs: number | null; // g
-  fiber: number | null; // g
-  sugar: number | null; // g
-  addedSugar: number | null; // g
-  protein: number | null; // g
-  vitaminD: number | null; // mcg
-  calcium: number | null; // mg
-  iron: number | null; // mg
-  potassium: number | null; // mg
-};
-
-// What the menu list needs for every dish: names, calories, sorting by macros,
-// and the meal cart's totals (which sum the whole label, so all of Nutrition).
-export type MenuDish = {
-  id: number;
-  name: string;
-  station: string;
-  calories: number | null;
-  nutrition: Nutrition;
-  servingSize: string | null; // e.g. "4 oz"
-  servingGrams: number | null; // serving weight, for comparing per 100 g
-  tags: string[]; // e.g. "Vegan", "Contains Milk"
-  isMain: boolean; // an entrée rather than a side, topping or drink; see isMainDish
-  price?: string; // e.g. "$3.50–$4.75"; only the BLC cafe lists prices (lib/square-menu.ts)
-};
-
-// Only shown at the bottom of a dish's nutrition label, so it's left out of
-// the menu sent to the browser (over a third of it) and fetched when a label
-// opens. At the bottom, it fills in without moving anything above it.
-export type DishDetails = {
-  ingredients: string | null;
-  ingredientsLabel?: string; // heading over them, when not "Ingredients" (the BLC bagel's "Toppings")
-};
-
-export type FullDish = MenuDish & DishDetails;
 
 // Only the Nutrislice fields we use.
 export type NutrisliceWeek = {

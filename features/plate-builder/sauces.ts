@@ -1,7 +1,7 @@
 // Sauces for "Build me a plate": never a dish on a built plate themselves, but
 // suggested with the dishes they go with, from what's on the same menu. Never
 // a sauce the menu doesn't list.
-import type { MenuDish } from "@/lib/menu-parse";
+import type { MenuDish } from "@slopkins/core/menu-types";
 
 // The sauce word ends the name ("Ranch Dressing", "Medium Salsa") or, the way
 // Nutrislice lists some, starts it ("Sauce Hot Tabasco", "Mayonnaise Chipotle").

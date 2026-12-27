@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { listBox } from "@/features/ranking/components/styles";
 import { Avatar } from "../profile/avatar";
-import { avatarSrc, shownName } from "../profile/shared";
-import type { LeaderboardEntry } from "./queries";
+import { avatarSrc } from "../profile/shared";
+import { shownName } from "@slopkins/core/profile/shared";
+import type { LeaderboardEntry } from "@slopkins/core/social/queries";
 
 /**
  * The leaderboard as hairline-split rows, like Slop of the Week: place,

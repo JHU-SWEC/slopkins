@@ -1,19 +1,8 @@
-// Meal photos live in Supabase Storage's public "meal-photos" bucket, at
-// "<user id>/<timestamp>.jpg". meals.photo_path holds that path.
-
-export const MEAL_PHOTO_BUCKET = "meal-photos";
-export const MAX_MEAL_PHOTO_BYTES = 5 * 1024 * 1024; // same limit as the bucket
-
-/** What logAndRankMealAction accepts as a photo path. */
-export const MEAL_PHOTO_PATH = /^[0-9a-f-]{36}\/\d+\.(jpg|png|webp)$/;
-
-// Phone photos are 3–12 MB; this keeps uploads around 200–400 KB.
-const LONGEST_SIDE = 1600;
-const QUALITY = 0.82;
+import { LONGEST_SIDE, mealPhotoSrc as mealPhotoSrcAt, QUALITY } from "@slopkins/core/ranking/photo";
 
 /** Public URL for a stored meal photo. */
 export function mealPhotoSrc(path: string): string {
-  return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${MEAL_PHOTO_BUCKET}/${path}`;
+  return mealPhotoSrcAt(process.env.NEXT_PUBLIC_SUPABASE_URL!, path);
 }
 
 /**

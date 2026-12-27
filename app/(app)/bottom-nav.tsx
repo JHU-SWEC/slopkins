@@ -13,6 +13,7 @@ import { startTour } from "@/features/tour/Tour";
 import { Logo } from "./logo";
 import { useMealLogGuide } from "./meal-log-guide";
 import { MenuIcon, SettingsMenu } from "./settings-menu";
+import { scrollBehavior } from "@/lib/scroll";
 
 // Outline icons, 24×24, stroked in the tab's text color.
 const tabs: { href: string; label: string; laptopOnly?: boolean; icon: React.ReactNode }[] = [
@@ -85,8 +86,7 @@ function scrollToTopIfHere(pathname: string | undefined, href: string) {
   return (event: React.MouseEvent) => {
     if (pathname !== href) return;
     event.preventDefault();
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
   };
 }
 

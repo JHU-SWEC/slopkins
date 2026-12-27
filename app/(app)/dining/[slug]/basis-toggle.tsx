@@ -1,6 +1,6 @@
 "use client";
 
-import type { Basis } from "@/lib/nutrition";
+import type { Basis } from "@slopkins/core/nutrition";
 
 // Per serving, or scaled to 100 g so different serving sizes compare fairly.
 // Two pills, the chosen one in ink, like the Macros pill on the menu.

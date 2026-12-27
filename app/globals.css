@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* The iPhone app has its own styles. */
+@source not "../apps";
 
 /* `dark:` follows the toggle (data-theme on <html>), not the OS setting. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
@@ -276,14 +278,6 @@ body {
 }
 @keyframes vt-fade {
   from {
-    opacity: 0;
-  }
-}
-
-/* The scan sheet rising from the plate bar (motion-safe only, see ScanSheet). */
-@keyframes sheet-up {
-  from {
-    transform: translateY(24px);
     opacity: 0;
   }
 }

@@ -33,7 +33,7 @@ export type VisionDtype = "q4" | "q8";
 export const VISION_DTYPE: VisionDtype = "q4";
 
 /** ONNX Runtime's plain WASM build, copied into public/ by scripts/copy-ort.mjs. */
-export const ORT_VERSION: string = ort.version;
+const ORT_VERSION: string = ort.version;
 export const ORT_WASM_PATHS = {
   mjs: `/ort/${ORT_VERSION}/ort-wasm-simd-threaded.mjs`,
   wasm: `/ort/${ORT_VERSION}/ort-wasm-simd-threaded.wasm`,
