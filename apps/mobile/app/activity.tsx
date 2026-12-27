@@ -1,3 +1,4 @@
+import { postName } from "@slopkins/core/feed/text";
 import { timeAgo } from "@slopkins/core/activity/time";
 import type { ActivityItem, FavoriteOnMenuItem, PostRef } from "@slopkins/core/activity/types";
 import { shownName } from "@slopkins/core/profile/shared";
@@ -71,18 +72,17 @@ function List() {
   );
 }
 
-/** "lunch at FFC" */
-const postName = ({ meal, hall }: PostRef) => `${meal ?? "meal"}${hall ? ` at ${hall.name}` : ""}`;
+const nameOf = ({ meal, hall }: PostRef) => postName({ meal, hall: hall?.name ?? null });
 
 function sentence(item: SocialItem): string {
   switch (item.kind) {
     case "follow": return "started following you.";
-    case "comment": return `commented on your ${postName(item.post)}: “${item.body}”`;
+    case "comment": return `commented on your ${nameOf(item.post)}: “${item.body}”`;
     case "reply": return `replied to your comment: “${item.body}”`;
     case "mention": return `mentioned you in a comment: “${item.body}”`;
-    case "tag": return `tagged you in their ${postName(item.post)}.`;
-    case "like": return `liked your ${postName(item.post)}.`;
-    case "save": return `bookmarked your ${postName(item.post)}.`;
+    case "tag": return `tagged you in their ${nameOf(item.post)}.`;
+    case "like": return `liked your ${nameOf(item.post)}.`;
+    case "save": return `bookmarked your ${nameOf(item.post)}.`;
   }
 }
 

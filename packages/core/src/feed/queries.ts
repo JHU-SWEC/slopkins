@@ -36,9 +36,11 @@ export type FeedComment = {
   likedByMe: boolean;
 };
 
-/** One logged meal on the feed. `at` is an ISO timestamp. */
+/** One post on the feed: a logged meal or a text post. `at` is an ISO timestamp. */
 export type FeedPost = {
   id: number;
+  /** "note" is a text post: text, maybe a photo, and no hall, dishes or ranking. Missing until the text_posts migration is in. */
+  kind?: "plate" | "note";
   at: string;
   /** The day the meal was eaten (YYYY-MM-DD, Baltimore time); earlier than `at`'s day when logged late. */
   eatenOn?: string;

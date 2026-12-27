@@ -14,6 +14,9 @@ test("each kind says who did what and opens the right screen", () => {
   assert.deepEqual(pushMessage(push({ kind: "like", commentId: null, body: null, meal: null })), {
     title: "Maya Chen", body: "Liked your meal at FFC", data: { path: "/post/12" },
   });
+  // A text post has no hall.
+  assert.equal(pushMessage(push({ kind: "like", commentId: null, body: null, meal: null, hall: null })).body, "Liked your post");
+  assert.equal(pushMessage(push({ meal: null, hall: null })).title, "Maya Chen commented on your post");
   assert.deepEqual(pushMessage(push({ kind: "follow", mealId: null, commentId: null, meal: null, hall: null, body: null })), {
     title: "Maya Chen", body: "Started following you", data: { path: "/u/maya" },
   });

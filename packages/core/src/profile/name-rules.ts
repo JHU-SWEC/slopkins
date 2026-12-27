@@ -20,33 +20,40 @@ const matcher = new RegExpMatcher({
 // (e.g. "ass" in "class", "tit" in "title", "cum" in "document"). These are
 // still blocked as standalone words, just not when buried inside a longer word.
 // Found by checking every term against the macOS English dictionary.
-const ALSO_INSIDE_NORMAL_WORDS = new Set([
+export const ALSO_INSIDE_NORMAL_WORDS: ReadonlySet<string> = new Set([
   "abo", "anal", "anus", "arse", "ass", "bastard", "boob", "cock", "cuck", "cum",
   "cunt", "dick", "ejaculate", "hooker", "orgy", "penis", "piss", "porn", "prick",
   "rape", "scat", "semen", "sex", "shit", "slut", "spastic", "tit", "turd", "twat",
   "vagina", "wank",
 ]);
 
-// Every other term is blocked anywhere in a name, even glued to other text
-// ("xx" + term + "99").
-const BLOCKED_ANYWHERE: string[] = (() => {
+/** Every term on the `obscenity` list, once. */
+export function listedTerms(): string[] {
   const terms = new Set<string>();
   englishDataset.removePhrasesIf((phrase) => {
     const word = phrase.metadata?.originalWord;
-    if (word && !ALSO_INSIDE_NORMAL_WORDS.has(word)) terms.add(word);
+    if (word) terms.add(word);
     return false; // only reading the list, not changing it
   });
-  return [...terms].filter((term) => term.length >= 3);
-})();
+  return [...terms];
+}
+
+// Every other term is blocked anywhere in a name, even glued to other text
+// ("xx" + term + "99"). Letters only, like the squashed name it's compared
+// with: a few terms are two words.
+const BLOCKED_ANYWHERE = listedTerms()
+  .filter((term) => !ALSO_INSIDE_NORMAL_WORDS.has(term))
+  .map((term) => term.toLowerCase().replace(/[^a-z]/g, ""))
+  .filter((term) => term.length >= 3);
 
 // Names that could pass for staff or an official account.
-// Also in the database (scripts/seed-blocked-terms.ts), for whole names.
+// The database refuses them too (safety/blocked-terms.ts).
 export const RESERVED_EXACT: ReadonlySet<string> = new Set([
   "admin", "administrator", "mod", "moderator", "moderators", "slopkins", "support",
   "help", "official", "staff", "team", "security", "system", "root", "jhu",
   "hopkins", "johnshopkins", "jhuofficial", "null", "undefined", "anonymous",
 ]);
-const RESERVED_ANYWHERE = ["slopkins", "admin", "moderator", "official"];
+export const RESERVED_ANYWHERE = ["slopkins", "admin", "moderator", "official"];
 
 // Undo number/symbol swaps people use to sneak words past filters.
 const LOOKALIKES: Record<string, string> = {
@@ -66,7 +73,7 @@ function squash(text: string): string {
 
 // Ordinary words (lots of them food) that contain a blocked term by accident.
 // They're removed before checking, so "cumin_lover" is fine.
-const ALWAYS_ALLOWED = ["cumin", "shiitake", "shitake", "assort", "scunthorpe", "cockscomb"];
+export const ALWAYS_ALLOWED = ["cumin", "shiitake", "shitake", "assort", "scunthorpe", "cockscomb"];
 
 function isOffensive(rawText: string): boolean {
   let text = rawText.toLowerCase();

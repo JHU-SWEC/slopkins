@@ -134,7 +134,7 @@ test("bad meals are refused with a reason", async () => {
 });
 
 test("blocked words are 422 and save nothing", async () => {
-  const term = `zq${crypto.randomUUID().replaceAll("-", "").slice(0, 8)}`;
+  const term = "zqvxcaption";
   await admin.from("blocked_terms").insert({ term });
   try {
     const reply = await send(user, meal({ caption: `so ${term}!` }));

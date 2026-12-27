@@ -106,13 +106,14 @@ Pipeline: log a meal (`log_meal`), then rank the plate as a whole (`rank_plate`)
 
 ### `meals`
 
-One visit to one hall. The feed can read these.
+One visit to one hall (`kind` `plate`), or a text post (`note`): text, maybe a photo, and no hall, dishes or ranking, made by `create_text_post`. Filter on `dining_hall_id is not null` when you only want meals. The feed can read these.
 
 | column         | type             | notes                                        |
 | -------------- | ---------------- | -------------------------------------------- |
 | id             | bigint           | PK                                           |
 | user_id        | uuid             | FK `profiles`                                |
-| dining_hall_id | bigint           | FK `dining_halls`                            |
+| kind           | text             | `plate` (default) or `note`                  |
+| dining_hall_id | bigint           | FK `dining_halls`, null only on a `note`     |
 | meal           | `meal_type` enum | nullable, null for Levering kitchens         |
 | eaten_on       | date             | not null, defaults to today in New York time |
 | caption        | text             | nullable, at most 500 characters; set by `log_meal` |

@@ -6,6 +6,7 @@ import { FeedInvites } from "@/features/auth-social/invites/feed-invites";
 import { getInviteEmailConfig } from "@/features/auth-social/invites/email-config";
 import { getInviteAppUrl, INVITE_PROMPT_COOKIE, winterInvitesLeft } from "@/features/auth-social/invites/shared";
 import { PagedPosts } from "@/features/feed/paged-posts";
+import { PostComposer } from "@/features/feed/post-composer";
 import { getPostPage } from "@slopkins/core/feed/pages";
 import { Logo } from "../logo";
 import { BadgeProgress } from "@/features/badges/badge-progress";
@@ -14,7 +15,8 @@ import { EmptyState, PAGE_TITLE } from "@/lib/ui";
 
 export const metadata: Metadata = { title: "Feed · Slopkins" };
 
-// /feed — meals logged by you and the people you follow, with their scores.
+// /feed — meals logged by you and the people you follow, with their
+// scores, and text posts, written in the box at the top.
 export default function FeedPage() {
   return (
     <>
@@ -51,6 +53,7 @@ async function Feed() {
 
   return (
     <>
+      <PostComposer />
       <Suspense>
         <FeedReferral supabase={supabase} userId={user.id} />
       </Suspense>

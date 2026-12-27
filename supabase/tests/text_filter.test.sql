@@ -1,11 +1,13 @@
 -- npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(34);
 
-insert into public.blocked_terms (term, names_only) values
-  ('badword', false), ('two words', false), ('zreserved', true)
-on conflict do nothing;
+delete from public.blocked_terms;
+insert into public.blocked_terms (term, match) values
+  ('badword', 'word'), ('two words', 'word'), ('vileword', 'anywhere'), ('zreserved', 'name_exact'), ('zofficial', 'name_anywhere'),
+  ('vilewordberry', 'allow'), ('arroz badword', 'allow');
+select throws_ok($$insert into public.blocked_terms (term) values ('w0rd')$$, '23514', null, 'a term that could never match is refused');
 insert into auth.users (id, email) values
   ('a0000000-0000-0000-0000-00000000000a', 'a@example.com'),
   ('b0000000-0000-0000-0000-00000000000b', 'b@example.com');
@@ -46,6 +48,21 @@ select throws_ok($$update public.profiles set display_name = 'Z Reserved'$$, 'SK
 select lives_ok($$update public.profiles set display_name = 'Zreserved Fan'$$, 'reserved word inside a longer name passes');
 select lives_ok($$select public.add_comment((select meal from t), 'zreserved badwordy class cumin')$$, 'reserved words and lookalikes pass in comments');
 
+-- How each kind of term matches
+select throws_ok($$select public.add_comment((select meal from t), E'B\u00e4dw\u00f6rd')$$, 'SK001', null, 'accents do not hide a word');
+select throws_ok($$select public.add_comment((select meal from t), 'badword99')$$, 'SK001', null, 'digits do not hide a word');
+select throws_ok($$select public.add_comment((select meal from t), 'you vilewords')$$, 'SK001', null, 'an "anywhere" term is found inside a word');
+select lives_ok($$select public.add_comment((select meal from t), 'badwords')$$, 'a "word" term is not');
+select lives_ok($$select public.add_comment((select meal from t), 'Arroz-Badword with a vilewordberry')$$, 'allowed dishes pass');
+select throws_ok($$select public.add_comment((select meal from t), 'vilewordberry vileword')$$, 'SK001', null, 'an allowed dish does not cover for a blocked word');
+select lives_ok($$select public.add_comment((select meal from t), E'cr\u00e8me br\u00fbl\u00e9e, \u5bff\u53f8 and 100%')$$, 'accents, other alphabets and symbols pass');
+select throws_ok($$update public.profiles set username = 'xx_zofficial_xx'$$, 'SK001', null, 'a "name_anywhere" term is refused inside a name');
+select lives_ok($$select public.add_comment((select meal from t), 'zofficial')$$, 'and passes in a comment');
+
+-- Text posts
+select throws_ok($$select public.create_text_post('so badword')$$, 'SK001', null, 'text post refused');
+select lives_ok($$select public.create_text_post('so good')$$, 'text post passes');
+
 -- Old text doesn't get in the way
 select lives_ok($$select public.rank_plate((select other from t), 'liked', 0)$$, 're-rank beside an old note');
 select lives_ok($$select public.rank_plate((select meal from t), 'fine', 0)$$, 'move the plate with the old note');
@@ -60,5 +77,10 @@ reset role;
 set local role anon;
 select throws_ok('select * from public.blocked_terms', '42501', null, 'visitors cannot read the list');
 reset role;
+
+-- A placeholder name made of blocked letters still signs up.
+insert into public.blocked_terms (term, match) values ('abc', 'anywhere');
+select lives_ok($$insert into auth.users (id, email) values ('abcabcab-cabc-abca-bcab-cabcabcabcab', 'c@example.com')$$, 'a new account always gets its placeholder');
+select matches((select username from public.profiles where id = 'abcabcab-cabc-abca-bcab-cabcabcabcab'), '^user_.*abc', 'made of those letters');
 select * from finish();
 rollback;
