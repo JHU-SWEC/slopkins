@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 // Where people (and Google's brand verification) read what we collect and why.
 // Linked from the home page. Keep it in step with the app: when a feature starts
 // storing something new, add it here and update the date.
-const UPDATED = "December 8, 2026";
+const UPDATED = "December 27, 2026";
 // Where privacy questions and account deletion requests go.
 const CONTACT_EMAIL = "jhuswec@gmail.com";
 
@@ -39,7 +39,7 @@ export default function PrivacyPolicy() {
           </li>
           <li>
             <b>Your profile:</b> your username, display name, profile photo, and the dining halls you&apos;ve marked as
-            visited or want to try.
+            visited or want to try. If you add them, your grade, major and bio.
           </li>
           <li>
             <b>What you post and do:</b> the meals you log (dishes, photos, captions, ratings and rankings), comments,
@@ -64,6 +64,10 @@ export default function PrivacyPolicy() {
             address, only a scrambled code made from it, so the same person isn&apos;t emailed over and over.
           </li>
           <li>
+            <b>Feedback:</b> what you write in &ldquo;Send feedback&rdquo;, the page you sent it from, and your
+            account if you&apos;re signed in. Only the Slopkins team reads it.
+          </li>
+          <li>
             <b>Cookies and browser storage:</b> to keep you signed in and to remember settings like dark mode.
           </li>
         </ul>
@@ -72,7 +76,7 @@ export default function PrivacyPolicy() {
       <Section title="What other people can see">
         <p>
           Slopkins is social, so most of what you share is public, including to people who aren&apos;t signed in:
-          your username, display name and profile photo, the meals you post (with their photos, captions and
+          your username, display name, profile photo, grade, major and bio, the meals you post (with their photos, captions and
           ratings), your comments and likes, your rankings, your Want to Try list, the dining halls on your profile, and
           who you follow.
         </p>
@@ -134,7 +138,11 @@ export default function PrivacyPolicy() {
 
       <Section title="Changes and questions">
         <p>
-          If we change this policy, we&apos;ll update the date at the top. Questions? Email{" "}
+          The rules for what you can post are in our{" "}
+          <Link href="/terms" className="underline underline-offset-2">
+            Terms of Use
+          </Link>
+          . If we change this policy, we&apos;ll update the date at the top. Questions? Email{" "}
           <a href={`mailto:${CONTACT_EMAIL}`} className="underline underline-offset-2">
             {CONTACT_EMAIL}
           </a>

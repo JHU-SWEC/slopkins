@@ -57,6 +57,10 @@ async function SignInContent() {
           <Link href="/privacy" className="text-[13px] text-gray-400 transition hover:text-foreground">
             Privacy policy
           </Link>
+          <span className="text-[13px] text-gray-300" aria-hidden="true"> · </span>
+          <Link href="/terms" className="text-[13px] text-gray-400 transition hover:text-foreground">
+            Terms
+          </Link>
         </p>
       </footer>
     </div>
