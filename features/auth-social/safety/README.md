@@ -37,6 +37,15 @@ where r.status = 'open'
 order by r.created_at desc;
 ```
 
+## Text filter
+
+The database refuses blocked words in posts, comments, ranking notes and profiles, so the website and the iPhone app follow the same rule (`20261223120000_text_filter.sql`, with the matching in `20261227140000_text_filter_matching.sql`).
+
+- **The words** are in `blocked_terms`, which users can't read. They're built in `packages/core/src/safety/blocked-terms.ts` and saved by `scripts/seed-blocked-terms.ts`; until that runs, nothing is refused.
+- **A word that's wrongly refused:** add it to `WORDS_ALLOWED` or `FOOD_ALLOWED` there and run the script again.
+- **Old posts** aren't affected: text is checked only when it changes.
+- Spelling tricks and photos get through. Reports are the backstop.
+
 ## Email setup
 
 The report email uses the same Resend account and sender as friend invites (`RESEND_API_KEY`, `FRIEND_INVITE_FROM`). Set `SAFETY_REPORTS_EMAIL` to send reports somewhere other than jhuswec@gmail.com. Without these (e.g. on localhost) reports are still saved; only the email is skipped.

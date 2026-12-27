@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 // Where people (and Google's brand verification) read what we collect and why.
 // Linked from the home page. Keep it in step with the app: when a feature starts
 // storing something new, add it here and update the date.
-const UPDATED = "December 23, 2026";
+const UPDATED = "December 27, 2026";
 
 export default function PrivacyPolicy() {
   return (
@@ -44,7 +44,7 @@ export default function PrivacyPolicy() {
             visited or want to try. Your grade, major and bio too, if you add them.
           </li>
           <li>
-            <b>What you post and do:</b> the meals you log (dishes, photos, captions, ratings and rankings), comments,
+            <b>What you post and do:</b> the meals you log (dishes, photos, captions, ratings and rankings), text posts, comments,
             likes, @mentions, who you follow, and the dishes you save to Want to Try or Favorites.
           </li>
           <li>
@@ -64,6 +64,10 @@ export default function PrivacyPolicy() {
           <li>
             <b>Friend invites by email:</b> we send the invite for you. We don&apos;t keep your friend&apos;s email
             address, only a scrambled code made from it, so the same person isn&apos;t emailed over and over.
+          </li>
+          <li>
+            <b>Feedback:</b> what you write in &ldquo;Send feedback&rdquo;, the page you sent it from, and your account
+            if you&apos;re signed in. Only the Slopkins team reads it.
           </li>
           <li>
             <b>Cookies and browser storage:</b> to keep you signed in and to remember settings like dark mode.

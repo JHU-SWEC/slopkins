@@ -44,18 +44,18 @@ export type Database = {
       blocked_terms: {
         Row: {
           created_at: string
-          names_only: boolean
+          match: string
           term: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
-          names_only?: boolean
+          match?: string
           term: string
         }
         Update: {
           created_at?: string
-          names_only?: boolean
+          match?: string
           term?: string
         }
         Relationships: []
