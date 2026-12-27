@@ -1,6 +1,6 @@
 // The eatmap's layout and data, shared by the profile's map (a client
 // component) and the profile link preview image (rendered on the server).
-import { addDays, formatDay } from "@/lib/dates";
+import { addDays, formatDay } from "../dates";
 import type { RankedPlate } from "./types";
 
 /** How many months the map shows, this one included. */

@@ -275,5 +275,5 @@ No table. Query `rankings` joined with `follows` where `follower_id = auth.uid()
 
 1. Write the migration in `supabase/migrations/`.
 2. Test it locally with `supabase db reset`.
-3. Regenerate types with `supabase gen types typescript --local > lib/supabase/database.types.ts`.
+3. Regenerate types with `supabase gen types typescript --local > packages/core/src/database.types.ts`.
 4. Open a PR. Don't apply migrations to the remote project by hand.

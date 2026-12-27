@@ -16,6 +16,7 @@ import { SENTIMENT_ORDER } from "./insertion";
 import { MEAL_PHOTO_PATH } from "./photo";
 import { getRankedPlates } from "./queries";
 import type { RankPlateInput, RankedPlate, Sentiment } from "./types";
+import { BLOCKED_TEXT_MESSAGE, isBlockedText } from "@/lib/text-filter";
 
 export type ActionResult = { error?: string };
 
@@ -247,6 +248,7 @@ export async function logAndRankMealAction(input: {
   });
   if (error || typeof mealId !== "number") {
     console.error("[ranking] log_meal failed", error);
+    if (isBlockedText(error)) return { error: `Your caption or title: ${BLOCKED_TEXT_MESSAGE}` };
     return { error: "Couldn't save your meal. Please try again." };
   }
 
@@ -356,6 +358,7 @@ export async function rankPlateAction(input: RankPlateInput): Promise<ActionResu
   });
   if (error) {
     console.error("[ranking] rank_plate failed", error);
+    if (isBlockedText(error)) return { error: `Your note: ${BLOCKED_TEXT_MESSAGE}` };
     return { error: "Couldn't save that ranking. Please try again." };
   }
 

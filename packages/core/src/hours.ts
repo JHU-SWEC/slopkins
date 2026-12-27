@@ -1,4 +1,4 @@
-import type { HallMenu, HallSlug } from "@/lib/halls";
+import type { HallMenu, HallSlug } from "./halls";
 
 /*
  * When each hall serves, from Hopkins Dining's hours page

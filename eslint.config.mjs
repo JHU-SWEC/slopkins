@@ -38,6 +38,18 @@ const eslintConfig = defineConfig([
     files: ["features/plate-scan/worker.ts", "scripts/**"],
     rules: { "no-restricted-imports": ["error", { patterns: MENUS }] },
   },
+  // packages/core runs on the website and in the iOS app: plain TypeScript only.
+  {
+    files: ["packages/core/**"],
+    rules: {
+      "no-restricted-imports": ["error", {
+        patterns: [
+          { group: ["@/*", "react", "react-*", "react/*", "next", "next/*", "expo", "expo-*", "@supabase/*"], message: "packages/core is plain TypeScript shared with the iOS app: no web paths, React, Next, Expo or Supabase clients." },
+        ],
+      }],
+      "no-restricted-properties": ["error", { object: "process", property: "env", message: "packages/core can't read env vars; pass values in as arguments." }],
+    },
+  },
 ]);
 
 export default eslintConfig;

@@ -1,8 +1,8 @@
 // Field names are snake_case so these types match Supabase rows.
 // See supabase/migrations/20261118120000_meal_logging_and_ranking.sql.
 
-import type { HallSlug } from "@/lib/halls";
-import type { Database } from "@/lib/supabase/database.types";
+import type { HallSlug } from "../halls";
+import type { Database } from "../database.types";
 
 type Enums = Database["public"]["Enums"];
 

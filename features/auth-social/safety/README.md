@@ -39,3 +39,25 @@ order by r.created_at desc;
 ## Email setup
 
 The report email uses the same Resend account and sender as friend invites (`RESEND_API_KEY`, `FRIEND_INVITE_FROM`). Set `SAFETY_REPORTS_EMAIL` to send reports somewhere other than jhuswec@gmail.com. Without these (e.g. on localhost) reports are still saved; only the email is skipped.
+
+## Text filter
+
+The database refuses blocked words in captions, custom titles, comments,
+ranking notes, usernames, display names, majors and bios
+(`supabase/migrations/20261227120000_text_filter.sql`), so every client gets
+the same rule.
+
+- **The words** are in `private.blocked_terms`, which nobody can read through
+  the API. `npx tsx --env-file=.env.local scripts/seed-blocked-terms.ts --write`
+  fills it from the `obscenity` list and the reserved names in
+  `packages/core/src/name-rules.ts`, plus food words to allow ("fagioli",
+  "negroni"). Until it's run, the filter lets everything through.
+- **Matching:** terms that appear inside ordinary words match only as whole
+  words ("class" passes); the rest match anywhere. Reserved names ("admin")
+  apply to usernames and display names only.
+- **Old content:** a field is checked only when its text changes, so old posts
+  can still be deleted, re-ranked and edited.
+- **Errors:** a refusal raises SQLSTATE `SK001`; actions show
+  `BLOCKED_TEXT_MESSAGE` via `isBlockedText` (`lib/text-filter.ts`). A new
+  account whose Google name is refused is named "diner…" instead.
+- Spelling tricks ("b.a.d") and photos get through; reports are the backstop.

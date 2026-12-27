@@ -33,7 +33,8 @@ const BLOCKED_ANYWHERE: string[] = (() => {
   const terms = new Set<string>();
   englishDataset.removePhrasesIf((phrase) => {
     const word = phrase.metadata?.originalWord;
-    if (word && !ALSO_INSIDE_NORMAL_WORDS.has(word)) terms.add(word);
+    // Letters only, like the squashed text it's compared with (a few terms are two words).
+    if (word && !ALSO_INSIDE_NORMAL_WORDS.has(word)) terms.add(word.toLowerCase().replace(/[^a-z]/g, ""));
     return false; // only reading the list, not changing it
   });
   return [...terms].filter((term) => term.length >= 3);
@@ -97,4 +98,37 @@ export function nameProblem(text: string, kind: "username" | "display name"): st
     return `That ${kind} is reserved. Please choose something else.`;
   }
   return null;
+}
+
+/**
+ * The database text filter's word list (private.blocked_terms, see
+ * supabase/migrations/*_text_filter.sql), built from the same lists as above
+ * so the words never appear in the repo. scripts/seed-blocked-terms.ts sends it.
+ */
+// Food words and dishes that contain a blocked term, allowed in posts and
+// comments (the database list only; names stay strict). Found by checking the
+// list against dish names and the macOS dictionary.
+const FOOD_ALLOWED = [
+  "fagioli", "fagiolo", "negroni", "arroz negro", "mole negro", "frijoles negros", "negra modelo", "negro modelo", "spotted dick",
+];
+
+export function textFilterTerms(): { term: string; match: "word" | "anywhere" | "name_exact" | "name_anywhere" | "allow" }[] {
+  const clean = (text: string) => text.toLowerCase().replace(/[^a-z]+/g, " ").trim();
+  const words = new Set<string>();
+  englishDataset.removePhrasesIf((phrase) => {
+    const word = phrase.metadata?.originalWord;
+    if (word) words.add(word);
+    return false; // only reading the list, not changing it
+  });
+  return [
+    // Terms found inside ordinary words, and very short ones, only as whole words.
+    ...[...words].map((word) => ({
+      term: clean(word),
+      match: ALSO_INSIDE_NORMAL_WORDS.has(word) || clean(word).length < 3 ? ("word" as const) : ("anywhere" as const),
+    })),
+    // The "anywhere" rule already covers the whole name.
+    ...[...RESERVED_EXACT].filter((term) => !RESERVED_ANYWHERE.includes(term)).map((term) => ({ term, match: "name_exact" as const })),
+    ...RESERVED_ANYWHERE.map((term) => ({ term, match: "name_anywhere" as const })),
+    ...[...ALWAYS_ALLOWED, ...FOOD_ALLOWED].map((term) => ({ term, match: "allow" as const })),
+  ].filter(({ term }) => term.length > 0);
 }

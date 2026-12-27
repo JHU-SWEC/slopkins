@@ -1659,6 +1659,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      replace_blocked_terms: { Args: { p_terms: Json }; Returns: number }
       remove_meal_photo: { Args: { p_meal_id: number }; Returns: undefined }
       save_plate_scan_vector: {
         Args: { p_scan: string; p_token: string; p_vector: Json }

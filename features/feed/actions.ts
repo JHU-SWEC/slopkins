@@ -6,6 +6,7 @@
 import { refresh } from "next/cache";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import type { FeedComment, FeedPost } from "./queries";
+import { BLOCKED_TEXT_MESSAGE, isBlockedText } from "@/lib/text-filter";
 
 export type PostPatch = Partial<Pick<FeedPost, "caption" | "photoPath" | "tagged" | "likedByMe" | "likes" | "savedByMe" | "saves">>;
 export type ActionResult = { error?: string; patch?: PostPatch; deleted?: true };
@@ -61,6 +62,7 @@ export async function editPostAction(
     const { error } = await supabase.rpc("set_meal_caption", { p_meal_id: mealId, p_caption: notes });
     if (error) {
       console.error("[feed] set_meal_caption failed", error);
+      if (isBlockedText(error)) return { error: BLOCKED_TEXT_MESSAGE };
       return { error: "Couldn't save your notes. Please try again." };
     }
     // Match set_meal_caption's SQL btrim behavior.
@@ -167,6 +169,7 @@ export async function addComment(mealId: number, body: string, parentId?: number
     console.error("[feed] add_comment failed", error);
     // Raised by add_comment when the comment you're replying to was just deleted.
     if (error.message.includes("Comment not found")) return { error: "That comment was deleted." };
+    if (isBlockedText(error)) return { error: BLOCKED_TEXT_MESSAGE };
     return { error: "Couldn't post your comment. Please try again." };
   }
   const { data } = await supabase.rpc("get_comment_focus", { p_meal: mealId, p_comment: commentId });

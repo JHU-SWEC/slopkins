@@ -1,4 +1,4 @@
-import { placeName, type HallSlug } from "@/lib/halls";
+import { placeName, type HallSlug } from "../halls";
 import type { MealType } from "./types";
 
 /** "FFC · Lunch", just "Levering" for kitchens without a meal, "Mo's Place, Student Center" at the student center. */
