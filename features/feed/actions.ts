@@ -46,6 +46,7 @@ export async function createTextPostAction(body: string, photoPath: string | nul
   const { error } = await supabase.rpc("create_text_post", { p_body: body, p_photo_path: photoPath });
   if (error) {
     console.error("[feed] create_text_post failed", error);
+    if (isBlockedText(error)) return { error: BLOCKED_TEXT_MESSAGE };
     return { error: "Couldn't post that. Please try again." };
   }
   refresh();
