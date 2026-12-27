@@ -5,6 +5,7 @@
 // timestamp and the app hides the post, photo, or comment.
 import { refresh } from "next/cache";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
+import { MEAL_PHOTO_PATH } from "@/features/ranking/photo";
 import type { FeedComment, FeedPost } from "./queries";
 import { BLOCKED_TEXT_MESSAGE, isBlockedText } from "@/lib/text-filter";
 
@@ -21,6 +22,35 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function isId(value: unknown): value is number {
   return Number.isInteger(value) && (value as number) > 0;
+}
+
+/**
+ * Posts to the feed without logging a meal: some text (up to 500 characters)
+ * and an optional photo, already uploaded to the meal-photos bucket by the
+ * browser. Followers see it on their feed like a meal post.
+ */
+export async function createTextPostAction(body: string, photoPath: string | null): Promise<{ error?: string }> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await getSignedInUser(supabase);
+  if (!user) return { error: "Log in to post." };
+  if (typeof body !== "string" || body.length > MAX_NOTES) {
+    return { error: `Posts must be ${MAX_NOTES} characters or fewer.` };
+  }
+  if (photoPath !== null && (typeof photoPath !== "string" || !MEAL_PHOTO_PATH.test(photoPath) || !photoPath.startsWith(`${user.id}/`))) {
+    return { error: "That photo couldn't be used. Try adding it again." };
+  }
+  if (!body.trim() && !photoPath) return { error: "Write something or add a photo." };
+
+  const { error } = await supabase.rpc("create_text_post", { p_body: body, p_photo_path: photoPath });
+  if (error) {
+    console.error("[feed] create_text_post failed", error);
+    if (isBlockedText(error)) return { error: BLOCKED_TEXT_MESSAGE };
+    return { error: "Couldn't post that. Please try again." };
+  }
+  refresh();
+  return {};
 }
 
 /** Hides the whole post. Rankings made from it stay on your list. */

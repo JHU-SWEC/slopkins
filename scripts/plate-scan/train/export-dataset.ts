@@ -177,12 +177,14 @@ const MEAL_SELECT = "id, created_at, eaten_on, meal, photo_path, photo_deleted_a
 async function fetchMeals(supabase: Client, scanned: number[]) {
   const withPhoto = await paged((from, to) => supabase.from("meals").select(MEAL_SELECT)
     .not("photo_path", "is", null).is("photo_deleted_at", null).is("deleted_at", null)
+    .not("dining_hall_id", "is", null) // text posts (no hall) aren't labeled plates
     .order("id").range(from, to));
   const seen = new Set(withPhoto.map((meal) => meal.id));
   const rest = scanned.filter((id) => !seen.has(id));
   const meals = [...withPhoto];
   for (let i = 0; i < rest.length; i += 100) {
-    const { data, error } = await supabase.from("meals").select(MEAL_SELECT).in("id", rest.slice(i, i + 100)).is("deleted_at", null);
+    const { data, error } = await supabase.from("meals").select(MEAL_SELECT).in("id", rest.slice(i, i + 100)).is("deleted_at", null)
+      .not("dining_hall_id", "is", null); // text posts, though a scan can't link to one
     if (error) throw new Error(`Reading meals failed: ${error.message}`);
     meals.push(...data);
   }

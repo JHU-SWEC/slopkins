@@ -43,6 +43,9 @@ export function EditPostDialog({ post, now, onClose }: { post: FeedPost; now: nu
   const notesChanged = draft.trim() !== (notes ?? "");
   const tagsChanged = tagged.map((person) => person.id).join() !== (post.tagged ?? []).map((person) => person.id).join();
   const changed = notesChanged || removePhoto || tagsChanged;
+  // A text post needs some text or a photo left.
+  const isNote = post.kind === "note";
+  const empty = isNote && !draft.trim() && (!photoPath || removePhoto);
 
   function close() {
     if (!saving) onClose();
@@ -50,6 +53,7 @@ export function EditPostDialog({ post, now, onClose }: { post: FeedPost; now: nu
 
   function save() {
     if (!changed) return onClose();
+    if (empty) return setError("Write something or keep the photo.");
     setError(null);
     startSaving(async () => {
       const result = await editPostAction(mealId, {
@@ -96,9 +100,13 @@ export function EditPostDialog({ post, now, onClose }: { post: FeedPost; now: nu
         <div className="space-y-4 overflow-y-auto px-5 py-4">
           {/* Where and when, like the post's header. */}
           <p className="text-sm text-gray-500">
-            <span className="font-semibold">{hall ? placeName(hall.slug, dishes.map((dish) => dish.source?.tab), hall.name) : "A dining hall"}</span>
-            {meal && <span className="capitalize"> · {meal}</span>}
-            {" · "}
+            {!isNote && (
+              <>
+                <span className="font-semibold">{hall ? placeName(hall.slug, dishes.map((dish) => dish.source?.tab), hall.name) : "A dining hall"}</span>
+                {meal && <span className="capitalize"> · {meal}</span>}
+                {" · "}
+              </>
+            )}
             <time dateTime={post.at}>{timeAgo(post.at, now)}</time>
           </p>
 
@@ -137,7 +145,7 @@ export function EditPostDialog({ post, now, onClose }: { post: FeedPost; now: nu
 
           <div>
             <label htmlFor={`edit-notes-${mealId}`} className="block text-sm font-semibold">
-              Notes
+              {isNote ? "Post" : "Notes"}
             </label>
             <textarea
               id={`edit-notes-${mealId}`}
@@ -148,7 +156,7 @@ export function EditPostDialog({ post, now, onClose }: { post: FeedPost; now: nu
               onKeyDown={(e) => {
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) save();
               }}
-              placeholder="What did you think?"
+              placeholder={isNote ? "What's on your mind?" : "What did you think?"}
               className="mt-1 block w-full resize-none rounded-xl border border-gray-200 bg-white px-3 py-2 text-base text-gray-900 placeholder:text-gray-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/30 sm:text-sm"
             />
             {/* Only near the limit; the box itself stops at MAX_NOTES. */}
@@ -159,12 +167,14 @@ export function EditPostDialog({ post, now, onClose }: { post: FeedPost; now: nu
             )}
           </div>
 
-          <div>
-            <p className="text-sm font-semibold">Ate with</p>
-            <div className="mt-1">
-              <TagFriends tagged={tagged} onChange={setTagged} />
+          {!isNote && (
+            <div>
+              <p className="text-sm font-semibold">Ate with</p>
+              <div className="mt-1">
+                <TagFriends tagged={tagged} onChange={setTagged} />
+              </div>
             </div>
-          </div>
+          )}
 
           {/* What was on the plate (not editable yet). */}
           {dishes.length > 0 && (
@@ -199,7 +209,7 @@ export function EditPostDialog({ post, now, onClose }: { post: FeedPost; now: nu
           <button
             type="button"
             onClick={save}
-            disabled={saving || !changed}
+            disabled={saving || !changed || empty}
             className={button("primary", { size: "sm" })}
           >
             {saving ? "Saving…" : "Save"}

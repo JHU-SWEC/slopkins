@@ -645,9 +645,10 @@ export type Database = {
           created_at: string
           custom_title: string | null
           deleted_at: string | null
-          dining_hall_id: number
+          dining_hall_id: number | null
           eaten_on: string
           id: number
+          kind: string
           meal: Database["public"]["Enums"]["meal_type"] | null
           photo_deleted_at: string | null
           photo_path: string | null
@@ -660,9 +661,10 @@ export type Database = {
           created_at?: string
           custom_title?: string | null
           deleted_at?: string | null
-          dining_hall_id: number
+          dining_hall_id?: number | null
           eaten_on?: string
           id?: never
+          kind?: string
           meal?: Database["public"]["Enums"]["meal_type"] | null
           photo_deleted_at?: string | null
           photo_path?: string | null
@@ -674,9 +676,10 @@ export type Database = {
           created_at?: string
           custom_title?: string | null
           deleted_at?: string | null
-          dining_hall_id?: number
+          dining_hall_id?: number | null
           eaten_on?: string
           id?: never
+          kind?: string
           meal?: Database["public"]["Enums"]["meal_type"] | null
           photo_deleted_at?: string | null
           photo_path?: string | null
@@ -1455,6 +1458,10 @@ export type Database = {
         Returns: number
       }
       count_profile_plates: { Args: { p_profile: string }; Returns: number }
+      create_text_post: {
+        Args: { p_body: string; p_photo_path?: string }
+        Returns: number
+      }
       get_activity_page: {
         Args: {
           p_as_of: string

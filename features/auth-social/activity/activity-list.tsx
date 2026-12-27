@@ -217,7 +217,8 @@ function Quote({ body }: { body: string }) {
 function PostName({ post }: { post: PostRef }) {
   return (
     <>
-      {post.meal ?? "meal"}
+      {/* A text post has no hall or meal type. */}
+      {post.meal ?? (post.hall ? "meal" : "post")}
       {post.hall && (
         <>
           {" "}
