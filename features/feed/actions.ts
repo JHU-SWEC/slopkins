@@ -25,6 +25,11 @@ async function asUser<Result extends ActionResult>(
   return result;
 }
 
+/** Posts some text and maybe a photo, without logging a meal. */
+export async function createTextPostAction(body: string, photoPath: string | null): Promise<ActionResult> {
+  return asUser("Log in to post.", (caller) => writes.createTextPost(caller, body, photoPath));
+}
+
 /** Hides the whole post. Rankings made from it stay on your list. */
 export async function deletePostAction(mealId: number): Promise<ActionResult> {
   return asUser("Log in first.", (caller) => writes.deletePost(caller, mealId));

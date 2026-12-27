@@ -34,12 +34,15 @@ function Form({ post, onDone }: { post: FeedPost; onDone: () => void }) {
     ...(ids(tagged).join() !== ids(post.tagged ?? []).join() && { tagged: ids(tagged) }),
     ...(removePhoto && { removePhoto }),
   };
+  const isNote = post.kind === "note";
+  // A text post needs some text or a photo left.
+  const empty = isNote && !notes.trim() && (!post.photoPath || removePhoto);
 
   return (
     <>
       {post.photoPath && (
         <View style={{ gap: 10, alignItems: "flex-start" }}>
-          <Image source={photoUrl(post.photoPath)} accessibilityLabel="Your meal photo" contentFit="cover"
+          <Image source={photoUrl(post.photoPath)} accessibilityLabel="Your photo" contentFit="cover"
             style={[styles.photo, { backgroundColor: colors.gray100 }, removePhoto && { opacity: 0.3 }]} />
           {removePhoto && <Txt size="small" color="gray500">The photo will be removed when you save.</Txt>}
           <LinkText size="small" color={removePhoto ? "foreground" : "danger"} onPress={() => setRemovePhoto(!removePhoto)}>
@@ -49,14 +52,15 @@ function Form({ post, onDone }: { post: FeedPost; onDone: () => void }) {
       )}
       <View>
         <TextInput value={notes} onChangeText={setNotes} maxLength={MAX_NOTES} multiline scrollEnabled={false}
-          placeholder="Add a caption…" placeholderTextColor={colors.gray500} accessibilityLabel="Caption"
+          placeholder={isNote ? "What's on your mind?" : "Add a caption…"} placeholderTextColor={colors.gray500}
+          accessibilityLabel={isNote ? "Post" : "Caption"}
           style={[styles.field, { borderColor: colors.gray200, color: colors.foreground }]} />
         {/* Only near the limit; the box itself stops there. */}
         {notes.length >= MAX_NOTES - 50 && <Txt size="tiny" color="gray500">{MAX_NOTES - notes.length} left</Txt>}
-        <TagFriends tagged={tagged} onChange={setTagged} />
+        {!isNote && <TagFriends tagged={tagged} onChange={setTagged} />}
       </View>
       {edit.error && <Txt size="small" color="danger" accessibilityLiveRegion="polite">{messageOf(edit.error)}</Txt>}
-      <Button label="Save" busy={edit.isPending} disabled={Object.keys(changes).length === 0}
+      <Button label="Save" busy={edit.isPending} disabled={empty || Object.keys(changes).length === 0}
         onPress={() => edit.mutate(changes, { onSuccess: onDone })} />
     </>
   );

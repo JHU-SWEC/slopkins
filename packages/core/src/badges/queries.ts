@@ -12,6 +12,7 @@ export async function getBadges(supabase: SupabaseClient, userId: string) {
       .from("meals")
       .select("meal_dishes(dishes(name))")
       .eq("user_id", userId)
+      .not("dining_hall_id", "is", null) // text posts aren't meals
       .order("eaten_on")
       .order("created_at")
       .returns<{ meal_dishes: { dishes: { name: string } | null }[] }[]>(),

@@ -17,6 +17,11 @@ export function mealWhen({ meal, eatenOn, at }: { meal: string | null; eatenOn?:
   return name ? `${name} on ${day}` : day;
 }
 
+/** What a post is called in a sentence: "lunch at FFC", "meal at Levering", or "post" for a text post, which has no hall. */
+export function postName({ meal, hall }: { meal: string | null; hall: string | null }): string {
+  return hall ? `${meal ?? "meal"} at ${hall}` : meal ?? "post";
+}
+
 /** Same rule as add_comment: "@name" at the start or after a non-name character. */
 const MENTION = /(^|[^A-Za-z0-9_@])@([A-Za-z0-9_]{3,20})(?![A-Za-z0-9_])/g;
 

@@ -24,7 +24,8 @@ import { EditPost } from "./edit-post";
 /**
  * One logged meal: who, where, photo, dishes and score, then likes, comments
  * and saves. A list shows its last two comments and opens the post for the
- * rest; the post's own page passes `onComment` and shows them all itself.
+ * rest; the post's own page passes `onComment` and shows them all itself. A
+ * text post has no hall, dishes, score or saves.
  */
 export const Post = memo(function Post({ post, now, onComment }: { post: FeedPost; now: number; onComment?: () => void }) {
   const colors = useColors();
@@ -32,6 +33,7 @@ export const Post = memo(function Post({ post, now, onComment }: { post: FeedPos
   const [allItems, setAllItems] = useState(false);
   const { person, hall, dishes } = post;
   const name = shownName(person);
+  const isNote = post.kind === "note";
   const place = hall ? placeName(hall.slug, dishes.map((dish) => dish.source?.tab), hall.name) : "A dining hall";
   const when = mealWhen(post, now);
   const title = post.customTitle || (dishes.length > 0 ? plateTitle(dishes, post.meal) : null);
@@ -48,16 +50,17 @@ export const Post = memo(function Post({ post, now, onComment }: { post: FeedPos
               {!!post.tagged?.length && <With people={post.tagged} />}
             </Txt>
             <Txt size="small" color="gray500">
-              {hall ? <Link href={`/dining/${hall.slug}`}>{place}</Link> : place}
-              {when && ` · ${when}`} · {timeAgo(post.at, now)}
+              {!isNote && (hall ? <Link href={`/dining/${hall.slug}`}>{place}</Link> : place)}
+              {when && ` · ${when}`}{!isNote && " · "}{timeAgo(post.at, now)}
             </Txt>
           </View>
           {post.ranking && <Score score={post.ranking.score} sentiment={post.ranking.sentiment} size={24} />}
         </View>
 
+        {isNote && post.caption && <Txt style={styles.note}>{post.caption}</Txt>}
         {post.photoPath && (
           <Image source={photoUrl(post.photoPath)} recyclingKey={post.photoPath} contentFit="cover" transition={150}
-            accessible accessibilityLabel={`${name}'s meal${hall ? ` at ${place}` : ""}`}
+            accessible accessibilityLabel={isNote ? `${name}'s photo` : `${name}'s meal${hall ? ` at ${place}` : ""}`}
             style={[styles.photo, { backgroundColor: colors.gray100 }]} />
         )}
 
@@ -73,7 +76,7 @@ export const Post = memo(function Post({ post, now, onComment }: { post: FeedPos
             {allItems && dishes.map((dish) => <Txt key={dish.id} size="small" color="gray600" style={{ paddingTop: 4 }}>{dish.name}</Txt>)}
           </View>
         )}
-        {post.caption && <Txt color="gray600" style={styles.caption}>{post.caption}</Txt>}
+        {!isNote && post.caption && <Txt color="gray600" style={styles.caption}>{post.caption}</Txt>}
 
         {viewer && <Actions post={post} mine={person.id === viewer} onComment={onComment ?? (() => openPost(true))} />}
         {viewer && !onComment && <LastComments post={post} onOpen={() => openPost()} />}
@@ -135,8 +138,8 @@ function Actions({ post, mine, onComment }: { post: FeedPost; mine: boolean; onC
       <Action icon="comment" count={comments} label="Add a comment" noun="comment" onPress={onComment} />
       <IconButton label="Post options" onPress={menu}><Icon name="dots" size={22} color={colors.gray500} /></IconButton>
       <View style={{ flex: 1 }} />
-      {/* You can't save your own post, so yours only says how many people did. */}
-      {(!mine || post.saves > 0) && (
+      {/* You can't save a text post, or your own post: yours only says how many people did. */}
+      {post.kind !== "note" && (!mine || post.saves > 0) && (
         <Action icon="bookmark" count={post.saves} noun="save" disabled={mine}
           label={mine ? "Saved" : post.savedByMe ? "Remove from Want to Try" : "Save plate to Want to Try"}
           color={post.savedByMe ? colors.accent : undefined} onPress={() => save.mutate(!post.savedByMe)} />
@@ -194,6 +197,7 @@ const styles = StyleSheet.create({
   photo: { width: "100%", maxWidth: 400, aspectRatio: 1, borderRadius: 14, marginTop: 6 },
   title: { fontSize: 19, lineHeight: 23, letterSpacing: -0.2, marginTop: 2 },
   allItems: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start" },
+  note: { fontSize: 16, lineHeight: 24 },
   caption: { fontSize: 15, lineHeight: 22 },
   actions: { flexDirection: "row", alignItems: "center", gap: 12, marginLeft: -8 },
   action: { flexDirection: "row", alignItems: "center", gap: 6, minWidth: 44, minHeight: 44, paddingHorizontal: 8 },

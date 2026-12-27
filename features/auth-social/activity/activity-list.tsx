@@ -1,3 +1,4 @@
+import { postName } from "@slopkins/core/feed/text";
 import Image from "next/image";
 import Link from "next/link";
 import type { ActivityItem, FavoriteOnMenuItem, PostRef } from "@slopkins/core/activity/types";
@@ -66,8 +67,8 @@ function Row({ item, highlighted, now }: { item: ActivityItem; highlighted: bool
         <Link
           // Comment notifications open the post scrolled to that comment.
           href={`/post/${post.id}${"commentId" in item ? `?comment=${item.commentId}` : ""}`}
-          aria-label={`Open ${item.kind === "reply" || item.kind === "mention" ? "the" : item.kind === "tag" ? "their" : "your"} ${post.meal ?? "meal"}${
-            post.hall ? ` at ${post.hall.name}` : ""
+          aria-label={`Open ${item.kind === "reply" || item.kind === "mention" ? "the" : item.kind === "tag" ? "their" : "your"} ${
+            postName({ meal: post.meal, hall: post.hall?.name ?? null })
           }`}
           className="absolute inset-0 rounded-2xl"
         />
@@ -213,11 +214,11 @@ function Quote({ body }: { body: string }) {
   return <span className="italic text-gray-500 dark:text-white/60">{body}</span>;
 }
 
-/** "lunch at FFC". Plain text: the whole row already opens the post. */
+/** "lunch at FFC", or "post" for a text post. Plain text: the whole row already opens the post. */
 function PostName({ post }: { post: PostRef }) {
   return (
     <>
-      {post.meal ?? "meal"}
+      {post.meal ?? (post.hall ? "meal" : "post")}
       {post.hall && (
         <>
           {" "}

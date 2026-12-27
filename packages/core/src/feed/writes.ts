@@ -5,6 +5,7 @@
 // comment is hidden.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isUuid } from "../page-cursor";
+import { MEAL_PHOTO_PATH } from "../ranking/photo";
 import { blockedTextMessage, isBlockedText } from "../safety/text-filter";
 import type { FeedComment, FeedPost } from "./queries";
 
@@ -25,6 +26,27 @@ const byName = (person: { display_name: string | null; username: string }) => pe
 
 function isId(value: unknown): value is number {
   return Number.isInteger(value) && (value as number) > 0;
+}
+
+/** The database refuses to leave a text post with neither text nor a photo (meals_kind_shape). */
+const isEmptyPost = (error: { code?: string } | null) => error?.code === "23514";
+const EMPTY_POST = "A post needs some text or a photo.";
+
+/** Posts some text, and maybe a photo already in the meal-photos bucket, without logging a meal. */
+export async function createTextPost({ supabase, userId }: Caller, body: string, photoPath: string | null): Promise<PostResult> {
+  if (typeof body !== "string" || body.length > MAX_NOTES) return { error: `Posts must be ${MAX_NOTES} characters or fewer.` };
+  if (photoPath !== null && (typeof photoPath !== "string" || !MEAL_PHOTO_PATH.test(photoPath) || !photoPath.startsWith(`${userId}/`))) {
+    return { error: "That photo couldn't be used. Try adding it again." };
+  }
+  if (!body.trim() && !photoPath) return { error: EMPTY_POST };
+  const { error } = await supabase.rpc("create_text_post", { p_body: body, p_photo_path: photoPath ?? undefined });
+  if (isBlockedText(error)) return { error: blockedTextMessage("Your post") };
+  if (error?.code === "SK003") return { error: "That's the most you can post in a day. Try again tomorrow." };
+  if (error) {
+    console.error("[feed] create_text_post failed", error);
+    return { error: "Couldn't post that. Please try again." };
+  }
+  return {};
 }
 
 /** Hides the whole post. Rankings made from it stay on your list. */
@@ -58,7 +80,8 @@ export async function editPost({ supabase }: Caller, mealId: number, changes: Po
   const patch: PostPatch = {};
   if (notes !== undefined) {
     const { error } = await supabase.rpc("set_meal_caption", { p_meal_id: mealId, p_caption: notes });
-    if (isBlockedText(error)) return { error: blockedTextMessage("Your caption") };
+    if (isBlockedText(error)) return { error: blockedTextMessage("What you wrote") };
+    if (isEmptyPost(error)) return { error: EMPTY_POST };
     if (error) {
       console.error("[feed] set_meal_caption failed", error);
       return { error: "Couldn't save your notes. Please try again." };
@@ -83,6 +106,7 @@ export async function editPost({ supabase }: Caller, mealId: number, changes: Po
   }
   if (removePhoto === true) {
     const { error } = await supabase.rpc("remove_meal_photo", { p_meal_id: mealId });
+    if (isEmptyPost(error)) return { error: EMPTY_POST, patch };
     if (error) {
       console.error("[feed] remove_meal_photo failed", error);
       return { error: "Couldn't remove the photo. Please try again.", patch };

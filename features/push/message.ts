@@ -1,4 +1,5 @@
 // The words and the link of a push. No imports from Next or Supabase, so it's easy to test.
+import { postName } from "@slopkins/core/feed/text";
 
 /** What claim_notification() returns for a row that should be sent. */
 export type PushToSend = {
@@ -19,7 +20,7 @@ const MAX_BODY = 180;
 
 /** What shows on the phone, and `path`: the screen in the app it opens. */
 export function pushMessage(push: PushToSend): { title: string; body: string; data: { path: string } } {
-  const post = `${push.meal ?? "meal"}${push.hall ? ` at ${push.hall}` : ""}`;
+  const post = postName(push);
   const comment = push.body?.replace(/\s+/g, " ").trim() ?? "";
   // By character, not by code unit, so an emoji is never cut in half.
   const letters = [...comment];
