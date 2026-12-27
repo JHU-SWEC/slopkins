@@ -18,7 +18,15 @@ import type {
 } from "./types";
 
 const DISH_COLUMNS = "id, name, calories, rankable";
-const MEAL_COLUMNS = `id, user_id, meal, created_at, eaten_on, photo_path, plate_title_sources, hall:dining_halls(slug), meal_dishes(dish_id, rank_status, dish:dishes(${DISH_COLUMNS}))`;
+const MEAL_COLUMNS = `id, user_id, meal, created_at, eaten_on, photo_path, photo_deleted_at, plate_title_sources, hall:dining_halls(slug), meal_dishes(dish_id, rank_status, dish:dishes(${DISH_COLUMNS}))`;
+
+/**
+ * A meal's photo path, or null once its owner removed the photo
+ * (remove_meal_photo keeps the file and sets photo_deleted_at).
+ */
+function shownPhoto(meal: { photo_path: string | null; photo_deleted_at: string | null }): string | null {
+  return meal.photo_deleted_at ? null : meal.photo_path;
+}
 
 type DishRow = { id: number; name: string; calories: number | string | null; rankable: boolean };
 
@@ -70,7 +78,7 @@ export async function getRankedPlates(supabase: SupabaseClient, userId: string):
   const { data } = await supabase
     .from("plate_rankings")
     .select(
-      "meal_id, sentiment, score, comment, meal:meals!inner(meal, eaten_on, created_at, photo_path, plate_title_sources, hall:dining_halls(slug), meal_dishes(dish:dishes(name)))",
+      "meal_id, sentiment, score, comment, meal:meals!inner(meal, eaten_on, created_at, photo_path, photo_deleted_at, plate_title_sources, hall:dining_halls(slug), meal_dishes(dish:dishes(name)))",
     )
     .eq("user_id", userId)
     .order("score", { ascending: false });
@@ -86,6 +94,7 @@ export async function getRankedPlates(supabase: SupabaseClient, userId: string):
       eaten_on: string;
       created_at: string;
       photo_path: string | null;
+      photo_deleted_at: string | null;
       plate_title_sources: unknown;
       hall: unknown;
       meal_dishes: { dish: unknown }[];
@@ -105,7 +114,7 @@ export async function getRankedPlates(supabase: SupabaseClient, userId: string):
         created_at: meal.created_at,
         eaten_on: meal.eaten_on,
         dish_names: (meal.meal_dishes ?? []).flatMap((md) => one<{ name: string }>(md.dish)?.name ?? []),
-        photo_path: meal.photo_path,
+        photo_path: shownPhoto(meal),
         tabs: sourceTabs(meal.plate_title_sources),
       },
     ];
@@ -119,6 +128,7 @@ type MealRow = {
   created_at: string;
   eaten_on: string;
   photo_path: string | null;
+  photo_deleted_at: string | null;
   plate_title_sources: unknown;
   hall: unknown;
   meal_dishes: { dish_id: number; rank_status: MealDish["rank_status"]; dish: unknown }[];
@@ -140,7 +150,7 @@ async function toMeals(supabase: SupabaseClient, rows: MealRow[]): Promise<MealW
         meal: row.meal,
         created_at: row.created_at,
         eaten_on: row.eaten_on,
-        photo_path: row.photo_path,
+        photo_path: shownPhoto(row),
         tabs: sourceTabs(row.plate_title_sources),
         dishes: row.meal_dishes.flatMap((md) => {
           const dish = dishes.get(md.dish_id);
@@ -280,7 +290,7 @@ export async function getRankedToday(supabase: SupabaseClient, limit = 5): Promi
   const { data, error } = await supabase
     .from("plate_rankings")
     .select(
-      "score, sentiment, created_at, meals!inner(id, meal, photo_path, custom_title, plate_title_sources, hall:dining_halls(slug), meal_dishes(dish:dishes(id, name)), profile:profiles!meals_user_id_fkey!inner(username, display_name))",
+      "score, sentiment, created_at, meals!inner(id, meal, photo_path, photo_deleted_at, custom_title, plate_title_sources, hall:dining_halls(slug), meal_dishes(dish:dishes(id, name)), profile:profiles!meals_user_id_fkey!inner(username, display_name))",
     )
     .gte("created_at", startOfDay(todayISO()))
     .order("created_at", { ascending: false })
@@ -294,6 +304,7 @@ export async function getRankedToday(supabase: SupabaseClient, limit = 5): Promi
       id: number;
       meal: MealType | null;
       photo_path: string | null;
+      photo_deleted_at: string | null;
       custom_title: string | null;
       plate_title_sources: unknown;
       hall: unknown;
@@ -320,7 +331,7 @@ export async function getRankedToday(supabase: SupabaseClient, limit = 5): Promi
         sentiment,
         title: meal.custom_title || plateTitle(dishes, meal.meal),
         detail: `${shownName(profile)} · ${where}`,
-        photo_path: meal.photo_path,
+        photo_path: shownPhoto(meal),
       },
     ];
   });

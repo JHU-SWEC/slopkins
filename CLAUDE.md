@@ -12,17 +12,18 @@ Slopkins is a Beli-style app for JHU meal-plan students: rank dining hall plates
 npm run dev            # http://localhost:3000 (needs .env.local, see README)
 npx tsc --noEmit       # typecheck
 npm run lint           # eslint (next core-web-vitals + typescript)
+npm test               # unit tests (node:test via tsx), also run in CI
 npm run build
 ```
 
-There is no test suite. Run typecheck, lint and build before opening a PR.
+Run typecheck, lint, tests and build before opening a PR.
 
 Database:
 
 ```bash
 npx supabase@2 migration new <name>     # new file in supabase/migrations/
 supabase db reset                       # apply migrations locally
-supabase gen types typescript --local > lib/supabase/database.types.ts
+supabase gen types typescript --local > packages/core/src/database.types.ts
 ```
 
 ## Rules
@@ -32,14 +33,15 @@ supabase gen types typescript --local > lib/supabase/database.types.ts
   - Pages that read the user/cookies call `await connection()` first and wrap dynamic parts in `<Suspense>`.
   - Server Actions call `refresh()` from `next/cache` after writes.
   - Only `lib/menus.ts` uses `"use cache"` + `cacheLife("hours")` (Nutrislice weeks, the Square cafe menu).
-- **Migrations:** never edit one that has already been applied; write a new one. Commit the regenerated `lib/supabase/database.types.ts` in the same PR. Don't change schema in the Supabase dashboard, and don't push migrations to the shared project except from `main` after merge. Every table has RLS with policies.
+- **Migrations:** never edit one that has already been applied; write a new one. Commit the regenerated `packages/core/src/database.types.ts` (re-exported from `lib/supabase/database.types.ts`) in the same PR. Don't change schema in the Supabase dashboard, and don't push migrations to the shared project except from `main` after merge. Every table has RLS with policies.
 - Branch off `main` and open a PR; don't push to `main`.
-- `features/ranking/score.ts` (`SCORE_RANGES`, `sentimentScore`) is mirrored by the SQL function `public.sentiment_score`. Change both together.
+- `features/ranking/score.ts` (`SCORE_RANGES`, `sentimentScore`; the code is in `packages/core/src/ranking/score.ts`) is mirrored by the SQL function `public.sentiment_score`. Change both together.
 - Server-only secrets must never use the `NEXT_PUBLIC_` prefix.
+- **Text filter:** the database refuses blocked words in captions, titles, comments, ranking notes and profile text with SQLSTATE `SK001` (`private.blocked_terms`, seeded by `scripts/seed-blocked-terms.ts`). Turn it into a message with `isBlockedText` from `lib/text-filter.ts`.
 
 ## Architecture
 
-**Layout.** `app/` holds routes only; logic lives in `features/<area>/` (`ranking`, `feed`, `auth-social`, `tour`, `dining`) with a consistent split: `queries.ts` (server reads), `actions.ts` (`"use server"` writes, return `{ error? }`), plus components. Shared code is in `lib/`. `app/(app)/` is the shell with bottom nav/sidebar; it does **no** auth check — each page decides what signed-out visitors see.
+**Layout.** `app/` holds routes only; logic lives in `features/<area>/` (`ranking`, `feed`, `auth-social`, `tour`, `dining`) with a consistent split: `queries.ts` (server reads), `actions.ts` (`"use server"` writes, return `{ error? }`), plus components. Shared code is in `lib/`. Plain TypeScript the iOS app will share (halls, hours, dates, database types, ranking logic, plate titles, name rules) lives in `packages/core` (npm workspace `@slopkins/core`); the old paths are one-line re-exports, so keep importing those. Core may not import React, Next, `@/` paths or `process.env` (ESLint enforces it). `app/(app)/` is the shell with bottom nav/sidebar; it does **no** auth check — each page decides what signed-out visitors see.
 
 **Supabase clients** (`lib/supabase/`):
 - `server.ts` — `createClient()` for Server Components/Actions/Route Handlers. Use `getSignedInUser(supabase)` to get the user: it verifies the JWT locally via `getClaims()` (no network call). Use `auth.getUser()` only when live account data is needed.

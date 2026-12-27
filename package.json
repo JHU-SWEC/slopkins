@@ -2,17 +2,23 @@
   "name": "slopkins",
   "version": "0.1.0",
   "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "tsx --test 'features/**/*.test.ts' 'lib/**/*.test.ts' 'packages/**/*.test.ts'",
     "postinstall": "node scripts/copy-ort.mjs"
   },
   "dependencies": {
     "@huggingface/transformers": "4.3.2",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.118.0",
+    "@slopkins/core": "*",
     "next": "16.4.6",
     "obscenity": "0.4.6",
     "parse5": "8.1.1",

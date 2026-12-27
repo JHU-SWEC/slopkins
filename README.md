@@ -87,7 +87,7 @@ proxy.ts                refreshes the Supabase session; gives new accounts a use
 
 - Branch off `main` and open a PR. Don't push straight to `main`.
 - **Database changes:**
-  - Create each change with `npx supabase@2 migration new <name>` on your branch, and include the regenerated `lib/supabase/database.types.ts` in the same PR.
+  - Create each change with `npx supabase@2 migration new <name>` on your branch, and include the regenerated `packages/core/src/database.types.ts` in the same PR.
   - Migrations are pushed to the shared Supabase project only from `main`, after merge.
   - Never edit a migration that has already been applied. Write a new one.
   - Don't change the schema in the Supabase dashboard.

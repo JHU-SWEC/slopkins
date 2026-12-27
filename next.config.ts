@@ -12,6 +12,8 @@ function supabaseImageHosts(): string[] {
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
+  // Shared TypeScript in packages/core, compiled with the app.
+  transpilePackages: ["@slopkins/core"],
   partialPrefetching: true,
   // Keeps the dev indicator off the bottom nav and the theme toggle.
   devIndicators: { position: "top-left" },

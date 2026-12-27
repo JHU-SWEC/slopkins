@@ -6,6 +6,7 @@ import {
   suggestUsername,
 } from "@/features/auth-social/profile/shared";
 import type { Database } from "./database.types";
+import { isBlockedText } from "@/lib/text-filter";
 
 export function getOnboardingProfile(supabase: SupabaseClient<Database>, userId: string) {
   return supabase.from("profiles").select("username, display_name").eq("id", userId).maybeSingle();
@@ -43,6 +44,23 @@ export async function giveDefaultUsername(
     "diner";
   const displayName = realName && !nameProblem(realName, "display name") ? realName : base;
 
+  const result = await claimUsername(supabase, user.id, base, displayName, referralCode);
+  // The database's text filter refused the name (SK001): name the account
+  // "diner…" rather than leave it hidden. It can be changed in Edit profile.
+  if (result === "blocked") {
+    const fallback = await claimUsername(supabase, user.id, "diner", "diner", referralCode);
+    return fallback === "blocked" ? { named: false, justNamed: false } : fallback;
+  }
+  return result;
+}
+
+async function claimUsername(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  base: string,
+  displayName: string,
+  referralCode: string | null,
+): Promise<{ named: boolean; justNamed: boolean } | "blocked"> {
   // Names already taken that start with the base, so the first try usually works.
   const escaped = base.replace(/_/g, "\\_");
   const { data: taken } = await supabase.from("profiles").select("username").like("username", `${escaped}%`);
@@ -55,10 +73,11 @@ export async function giveDefaultUsername(
       p_referral_code: referralCode,
     });
     if (error?.code === "23505") continue; // someone took it a moment ago
+    if (isBlockedText(error)) return "blocked";
     if (error) return { named: false, justNamed: false };
     if (completed) return { named: true, justNamed: true };
     // Already named, e.g. by another request at the same moment.
-    const { data: profile } = await getOnboardingProfile(supabase, user.id);
+    const { data: profile } = await getOnboardingProfile(supabase, userId);
     return { named: hasChosenUsername(profile), justNamed: false };
   }
   return { named: false, justNamed: false };
