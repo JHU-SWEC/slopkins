@@ -42,20 +42,47 @@ export async function asUser(request: Request, handler: (user: TokenUser) => Pro
   return guarded(request, () => handler(user));
 }
 
-/** 500 with the usual shape instead of Next's error page. The log has no user id or post text. */
+/** 500 with the usual shape instead of Next's error page (413 for a body over readJson's limit). The log has no user id or post text. */
 export async function guarded(request: Request, handler: () => Promise<Response>) {
   try {
     return await handler();
   } catch (error) {
+    if (error instanceof BodyTooLarge) return apiError(fail("too_large", "That request is too big."));
     console.error("[api]", request.method, new URL(request.url).pathname, error instanceof Error ? error.message : "unknown error");
     return apiError(fail("failed", "Something went wrong. Please try again."));
   }
 }
 
-/** The request's JSON object, or null if it isn't one. */
-export async function readJson(request: Request): Promise<Record<string, unknown> | null> {
+/** Largest body readJson takes unless a route says otherwise. Reports and saved dishes need well under 1 KB. */
+export const MAX_BODY_BYTES = 8 * 1024;
+
+class BodyTooLarge extends Error {}
+
+/**
+ * The request's JSON object, or null if it isn't one. A body over `maxBytes`
+ * throws, and guarded() answers 413: it stops reading there, so a huge or
+ * endless chunked body (no Content-Length) is never held in memory.
+ */
+export async function readJson(request: Request, maxBytes = MAX_BODY_BYTES): Promise<Record<string, unknown> | null> {
+  if (Number(request.headers.get("content-length")) > maxBytes) throw new BodyTooLarge();
+  let text = "";
+  if (request.body) {
+    const reader = request.body.getReader();
+    const decoder = new TextDecoder();
+    for (let size = 0; ; ) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        await reader.cancel().catch(() => {});
+        throw new BodyTooLarge();
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    text += decoder.decode();
+  }
   try {
-    const body: unknown = await request.json();
+    const body: unknown = JSON.parse(text);
     return body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : null;
   } catch {
     return null;

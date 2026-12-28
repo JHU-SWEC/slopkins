@@ -22,11 +22,14 @@ function isSaveMeal(body: Record<string, unknown> | null): body is ApiSaveMeal &
   );
 }
 
+/** Up to 50 dishes with their stations, a 500-character caption and 10 tags fit in well under this. */
+const MAX_MEAL_BYTES = 32 * 1024;
+
 // POST /api/v1/meals: log and rank a meal in one step. Safe to send again with
 // the same clientId when the reply was lost.
 export async function POST(request: Request) {
   return asUser(request, async ({ supabase, userId }) => {
-    const body = await readJson(request);
+    const body = await readJson(request, MAX_MEAL_BYTES);
     if (!isSaveMeal(body)) return apiError(fail("bad_request", "Couldn't read that meal."));
     const result = await logAndRankMeal({ supabase, userId }, {
       clientId: body.clientId,

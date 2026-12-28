@@ -19,6 +19,8 @@ export const API_ERRORS = {
   list_changed: 409,
   /** This draft was saved before, and the post has since been deleted: drop the draft. */
   already_saved: 409,
+  /** The request body is over the route's limit. */
+  too_large: 413,
   blocked_text: 422,
   too_many: 429,
   failed: 500,
