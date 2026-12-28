@@ -5,6 +5,7 @@ import type { User } from "@supabase/supabase-js";
 import * as Apple from "expo-apple-authentication";
 import * as Crypto from "expo-crypto";
 import * as WebBrowser from "expo-web-browser";
+import { forgetInvite } from "./invite";
 import { codeFromCallback, usesSha256 } from "./oauth-url";
 import { unregisterPhone } from "./push";
 import { forgetEverything } from "./saved";
@@ -129,5 +130,6 @@ export async function signOut() {
   // Works offline too: the saved session goes even if Supabase can't be told.
   await endLocalSession();
   // Never throws, so the button can't stay on "Logging out…".
-  await Promise.allSettled([forgetEverything(), forgetAppleName()]);
+  // A held invite was this account's to use: the next one starts without it.
+  await Promise.allSettled([forgetEverything(), forgetAppleName(), forgetInvite()]);
 }

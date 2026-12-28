@@ -7,12 +7,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { Welcome } from "@/components/welcome";
+import { SUPABASE_KEY, SUPABASE_URL } from "./env";
 import { forgetInvite, readInvite } from "./invite";
+import { clientAs, tryNaming, type NamingResult } from "./naming";
 import { useSession } from "./session";
 import { forgetAppleName, savedAppleName } from "./sign-in";
 import { supabase } from "./supabase";
-
-type Result = "waiting" | "named" | "just-named";
 
 export function NameAccount() {
   const { user } = useSession();
@@ -21,7 +21,7 @@ export function NameAccount() {
 
   useEffect(() => {
     if (!user) return;
-    let result: Result = "waiting";
+    let result: NamingResult = "waiting";
     let busy = false;
     let gone = false;
 
@@ -29,24 +29,30 @@ export function NameAccount() {
       if (busy || result !== "waiting" || !user) return;
       busy = true;
       try {
-        const { data: profile, error } = await getOnboardingProfile(supabase, user.id);
-        if (error || !profile) return;
-        if (hasChosenUsername(profile)) {
-          result = "named";
-        } else {
-          const appleName = await savedAppleName(user);
-          const { named, justNamed } = await giveDefaultUsername(
-            supabase,
-            { id: user.id, email: user.email, user_metadata: appleName ? { full_name: appleName } : user.user_metadata },
-            await readInvite(),
-          );
-          if (!named) return;
-          result = justNamed ? "just-named" : "named";
-          void queries.invalidateQueries();
-          if (justNamed && !gone) setWelcome(user.id);
-        }
-        // An invite only counts while a new account is being named.
-        await Promise.all([forgetAppleName(), forgetInvite()]);
+        const { data: { session } } = await supabase.auth.getSession();
+        if (gone || session?.user.id !== user.id) return;
+        // Every request of this try goes as this account, even if they sign out halfway (naming.ts).
+        const asThem = clientAs(SUPABASE_URL, SUPABASE_KEY, session.access_token);
+        result = await tryNaming({
+          hasUsername: async () => {
+            const { data: profile, error } = await getOnboardingProfile(asThem, user.id);
+            return error || !profile ? null : hasChosenUsername(profile);
+          },
+          name: async () => {
+            const appleName = await savedAppleName(user);
+            return giveDefaultUsername(
+              asThem,
+              { id: user.id, email: user.email, user_metadata: appleName ? { full_name: appleName } : user.user_metadata },
+              await readInvite(),
+            );
+          },
+          // An invite only counts while a new account is being named.
+          forgetHeld: () => Promise.all([forgetAppleName(), forgetInvite()]),
+          current: () => !gone,
+        });
+        if (result !== "just-named" || gone) return;
+        void queries.invalidateQueries();
+        setWelcome(user.id);
       } catch {
         // Offline: the next launch or return to the app tries again.
       } finally {
