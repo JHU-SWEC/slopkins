@@ -26,6 +26,8 @@ export const API_ERRORS = {
   failed: 500,
   menu_unavailable: 502,
   not_set_up: 503,
+  /** Supabase Auth couldn't be reached to check the login. Not signed out: try again. */
+  auth_unavailable: 503,
 } as const;
 
 export type ApiErrorCode = keyof typeof API_ERRORS;

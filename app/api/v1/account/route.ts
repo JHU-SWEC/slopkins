@@ -1,7 +1,7 @@
 import { deleteAccount } from "@/features/auth-social/delete-account/delete-account";
 import { signedInRecently } from "@/features/auth-social/delete-account/recent";
 import { apiError, asUser, fail, privateJson, readJson } from "@/lib/api";
-import { createPublicClient } from "@/lib/supabase/token";
+import { AuthUnavailable, createPublicClient, isAuthOutage } from "@/lib/supabase/token";
 
 // DELETE /api/v1/account: delete your account and everything in it.
 // Body, for people who use Sign in with Apple: { appleCode } from the sign-in
@@ -12,6 +12,7 @@ export async function DELETE(request: Request) {
     // knows about sign-outs. The account to delete comes only from here.
     const auth = createPublicClient().auth;
     const [{ data, error }, checked] = await Promise.all([auth.getUser(token), auth.getClaims(token)]);
+    if (isAuthOutage(error) || isAuthOutage(checked.error)) throw new AuthUnavailable();
     if (error || !data.user) return apiError(fail("unauthorized", "Log in again."));
     if (!signedInRecently(checked.data?.claims)) {
       return apiError(fail("sign_in_again", "Sign in again to delete your account."));

@@ -1,6 +1,6 @@
 import "server-only";
 import { API_ERRORS, type ApiErrorBody, type ApiErrorCode } from "@slopkins/core/api/types";
-import { getTokenUser, type TokenUser } from "@/lib/supabase/token";
+import { AuthUnavailable, getTokenUser, type TokenUser } from "@/lib/supabase/token";
 
 // Shared by the /api/v1 routes. No CORS headers on purpose: only the app calls them.
 
@@ -35,11 +35,16 @@ export function publicJson(body: unknown) {
   return Response.json(body, { headers: PUBLIC });
 }
 
-/** Runs a route for a signed-in user: 401 without a valid token, 500 (with no details) if it throws. */
+/**
+ * Runs a route for a signed-in user: 401 without a valid token, 503 if
+ * Supabase Auth can't check it, 500 (with no details) if it throws.
+ */
 export async function asUser(request: Request, handler: (user: TokenUser) => Promise<Response>) {
-  const user = await getTokenUser(request);
-  if (!user) return apiError(fail("unauthorized", "Log in to do that."));
-  return guarded(request, () => handler(user));
+  return guarded(request, async () => {
+    const user = await getTokenUser(request);
+    if (!user) return apiError(fail("unauthorized", "Log in to do that."));
+    return handler(user);
+  });
 }
 
 /** 500 with the usual shape instead of Next's error page (413 for a body over readJson's limit). The log has no user id or post text. */
@@ -48,6 +53,7 @@ export async function guarded(request: Request, handler: () => Promise<Response>
     return await handler();
   } catch (error) {
     if (error instanceof BodyTooLarge) return apiError(fail("too_large", "That request is too big."));
+    if (error instanceof AuthUnavailable) return apiError(fail("auth_unavailable", "Couldn't check your login right now. Try again in a bit."));
     console.error("[api]", request.method, new URL(request.url).pathname, error instanceof Error ? error.message : "unknown error");
     return apiError(fail("failed", "Something went wrong. Please try again."));
   }
