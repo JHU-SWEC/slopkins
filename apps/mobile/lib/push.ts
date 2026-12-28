@@ -56,8 +56,15 @@ export async function registerPhone(): Promise<void> {
 export async function unregisterPhone(): Promise<void> {
   const token = await AsyncStorage.getItem(TOKEN_KEY).catch(() => null);
   if (!token) return;
-  const { error } = await supabase.rpc("unregister_push_token", { p_token: token });
-  if (!error) await AsyncStorage.removeItem(TOKEN_KEY).catch(() => {});
+  // Signing out waits for this, so a network that never answers mustn't hold it up.
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), 5_000);
+  try {
+    const { error } = await supabase.rpc("unregister_push_token", { p_token: token }).abortSignal(stop.signal);
+    if (!error) await AsyncStorage.removeItem(TOKEN_KEY).catch(() => {});
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**

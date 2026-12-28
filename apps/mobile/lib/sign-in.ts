@@ -128,6 +128,6 @@ export async function signOut() {
   await unregisterPhone().catch(() => {});
   // Works offline too: the saved session goes even if Supabase can't be told.
   await endLocalSession();
-  await forgetEverything();
-  await forgetAppleName();
+  // Never throws, so the button can't stay on "Logging out…".
+  await Promise.allSettled([forgetEverything(), forgetAppleName()]);
 }
