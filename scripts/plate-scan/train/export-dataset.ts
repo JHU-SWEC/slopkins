@@ -183,7 +183,8 @@ async function fetchMeals(supabase: Client, scanned: number[]) {
   const rest = scanned.filter((id) => !seen.has(id));
   const meals = [...withPhoto];
   for (let i = 0; i < rest.length; i += 100) {
-    const { data, error } = await supabase.from("meals").select(MEAL_SELECT).in("id", rest.slice(i, i + 100)).is("deleted_at", null);
+    const { data, error } = await supabase.from("meals").select(MEAL_SELECT).in("id", rest.slice(i, i + 100)).is("deleted_at", null)
+      .not("dining_hall_id", "is", null); // text posts, though a scan can't link to one
     if (error) throw new Error(`Reading meals failed: ${error.message}`);
     meals.push(...data);
   }
