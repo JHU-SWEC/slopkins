@@ -184,6 +184,10 @@ export type Database = {
           meal_id: number | null
           profile_id: string | null
           reason: string
+          reported_body: string | null
+          reported_kind: string
+          reported_user_id: string
+          reported_username: string | null
           reporter_id: string | null
           status: string
         }
@@ -196,6 +200,10 @@ export type Database = {
           meal_id?: number | null
           profile_id?: string | null
           reason: string
+          reported_body?: string | null
+          reported_kind: string
+          reported_user_id: string
+          reported_username?: string | null
           reporter_id?: string | null
           status?: string
         }
@@ -207,6 +215,10 @@ export type Database = {
           meal_id?: number | null
           profile_id?: string | null
           reason?: string
+          reported_body?: string | null
+          reported_kind?: string
+          reported_user_id?: string
+          reported_username?: string | null
           reporter_id?: string | null
           status?: string
         }

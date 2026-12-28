@@ -33,7 +33,7 @@ async function logMeal(user: TestUser, photoPath?: string) {
   return body.mealId as number;
 }
 
-test("deletes the account, its photos and its posts; keeps the reports it sent", async () => {
+test("deletes the account, its photos and its posts; keeps the reports it sent and the ones about it", async () => {
   const me = await newUser(uniqueName());
   const photo = `${me.id}/1766500000000.jpg`;
   await upload(me, "meal-photos", photo);
@@ -58,6 +58,8 @@ test("deletes the account, its photos and its posts; keeps the reports it sent",
   assert.deepEqual(await files("avatars", me.id), []);
   assert.deepEqual((await admin.from("content_reports").select("reporter_id").eq("meal_id", theirs)).data, [{ reporter_id: null }]);
   assert.equal((await admin.from("content_reports").select("id").eq("meal_id", mealId)).data!.length, 0);
+  assert.deepEqual((await admin.from("content_reports").select("reporter_id, reported_kind").eq("reported_user_id", me.id)).data,
+    [{ reporter_id: other.id, reported_kind: "meal" }]);
   assert.deepEqual((await admin.from("feedback").select("user_id").eq("body", `bye ${me.id}`)).data, [{ user_id: null }]);
 
   // The old token can't write, or delete again.
