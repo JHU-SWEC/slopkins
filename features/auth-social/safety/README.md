@@ -13,7 +13,7 @@ Signed-out visitors aren't affected, since everything they see is public.
 - The feed, comments, notifications and follow lists all read through security-invoker RPCs, so the **select policies** hide blocked and reported content everywhere at once. Each table's `anon` policy is unchanged; the `authenticated` one adds the block and report filters.
 - Triggers on `follows` and `meal_comments` stop following or commenting across a block, including through `add_comment`.
 - Deleting an account keeps the reports that person sent, with `reporter_id` cleared. Reports about their own posts and profile go with the content.
-- `report_content` allows 20 reports per person per day.
+- `report_content` allows 20 reports per person per day. It takes a per-person lock before counting (so many calls at once can't all get in) and counts before looking up the target.
 
 ## Handling a report
 
