@@ -117,6 +117,8 @@ test("bad meals are refused with a reason", async () => {
     [meal({ foodIds: ["x"] as unknown as number[] }), 400, "bad_request"],
     [meal({ dishSources: { 1: "x" } as unknown as ApiSaveMeal["dishSources"] }), 400, "bad_request"],
     [meal({ caption: 5 as unknown as string }), 400, "bad_request"],
+    [meal({ caption: "yum\u0000" }), 400, "bad_request"],
+    [meal({ customTitle: "half an emoji \ud83d" }), 400, "bad_request"],
     [meal({ sentiment: "loved" as "liked" }), 400, "bad_request"],
     [meal({ serviceDate: addDays(today, 1) }), 400, "bad_request"],
     [meal({ serviceDate: addDays(weekStart(today), -8) }), 400, "bad_request"],
@@ -169,6 +171,11 @@ test("30 meals a day, however they're written", async () => {
   const mine = { ...row, user_id: other.id };
   assert.ok((await other.db.from("meals").insert({ ...mine, eaten_on: "2026-01-01" })).error);
   assert.ok((await other.db.from("meals").insert({ ...mine, photo_path: `${me.id}/1.jpg` })).error);
+  // A meal for someone else is RLS's to refuse, without saying their day is full.
+  assert.equal((await other.db.from("meals").insert(row)).error?.code, "42501");
+  // And nobody hard-deletes a meal to make room.
+  await me.db.from("meals").delete().eq("user_id", me.id);
+  assert.equal((await admin.from("meals").select("id").eq("user_id", me.id)).data!.length, 30);
 });
 
 test("the website's old calls still work: log_meal, then rank_plate by position", async () => {

@@ -19,11 +19,15 @@ export const API_ERRORS = {
   list_changed: 409,
   /** This draft was saved before, and the post has since been deleted: drop the draft. */
   already_saved: 409,
+  /** The request body is over the route's limit. */
+  too_large: 413,
   blocked_text: 422,
   too_many: 429,
   failed: 500,
   menu_unavailable: 502,
   not_set_up: 503,
+  /** Supabase Auth couldn't be reached to check the login. Not signed out: try again. */
+  auth_unavailable: 503,
 } as const;
 
 export type ApiErrorCode = keyof typeof API_ERRORS;

@@ -1,11 +1,9 @@
 import "server-only";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
+import type { Database } from "@slopkins/core/database.types";
 import { fail, type Failure } from "@/lib/api";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { appleConfig, revokeApple, type AppleGrant } from "./apple";
-
-/** Every bucket with a folder per user. */
-const BUCKETS = ["avatars", "meal-photos"];
 
 /**
  * Deletes an account and everything in it, for good. The website and
@@ -30,12 +28,10 @@ export async function deleteAccount(user: User, apple: { client: "app" | "web"; 
   }
 
   // Photos first: Supabase refuses to delete a user who still owns files.
-  for (const bucket of BUCKETS) {
-    const error = await emptyFolder(admin, bucket, user.id).catch((e: Error) => e);
-    if (error) {
-      console.error("[account] deleting photos failed", bucket, error.message);
-      return fail("failed", "Couldn't delete your account. Please try again.");
-    }
+  const filesError = await removeAccountFiles(admin, user.id).then(() => null, (e: Error) => e);
+  if (filesError) {
+    console.error("[account] deleting photos failed", filesError.message);
+    return fail("failed", "Couldn't delete your account. Please try again.");
   }
 
   // The user's rows go with it: they all cascade from profiles.
@@ -47,20 +43,29 @@ export async function deleteAccount(user: User, apple: { client: "app" | "web"; 
   return null;
 }
 
-/** Deletes every file in a folder and the folders inside it. */
-async function emptyFolder(admin: SupabaseClient, bucket: string, folder: string): Promise<void> {
-  const storage = admin.storage.from(bucket);
+/**
+ * Deletes every file in the account's folders in `avatars` and `meal-photos`,
+ * by the names account_files reads from the database, and returns how many.
+ * (Walking the folders with Storage's list broke on keys like "<id>//x.jpg".)
+ * Asks again until none are left, so a remove that took only some is never
+ * taken for done; throws if a round removes nothing.
+ */
+export async function removeAccountFiles(admin: SupabaseClient<Database>, userId: string, { batch = 1000 } = {}): Promise<number> {
+  let removed = 0;
   for (;;) {
-    const { data, error } = await storage.list(folder, { limit: 500 });
-    if (error) throw error;
-    if (data.length === 0) return;
-    // Folders come back without an id.
-    for (const item of data.filter((entry) => entry.id === null)) await emptyFolder(admin, bucket, `${folder}/${item.name}`);
-    const files = data.filter((entry) => entry.id !== null).map((entry) => `${folder}/${entry.name}`);
-    if (files.length) {
-      const removed = await storage.remove(files);
-      if (removed.error) throw removed.error;
-      if (removed.data.length === 0) throw new Error("Storage deleted nothing");
+    const { data, error } = await admin.rpc("account_files", { p_user: userId, p_limit: batch });
+    if (error) throw new Error(error.message);
+    const files = data ?? [];
+    if (files.length === 0) return removed;
+    let round = 0;
+    for (const bucket of new Set(files.map((file) => file.bucket_id))) {
+      const names = files.filter((file) => file.bucket_id === bucket).map((file) => file.name);
+      const result = await admin.storage.from(bucket).remove(names);
+      if (result.error) throw result.error;
+      round += result.data.length;
     }
+    // Otherwise the next round would ask for the same files forever.
+    if (round === 0) throw new Error(`Storage deleted none of ${files.length} files`);
+    removed += round;
   }
 }

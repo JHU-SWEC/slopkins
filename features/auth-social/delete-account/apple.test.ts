@@ -69,3 +69,16 @@ test("signedInRecently reads the sign-in, not a refresh", () => {
     assert.equal(signedInRecently(claims, now), false);
   }
 });
+
+test("signedInRecently counts only someone proving who they are", () => {
+  const now = Date.now();
+  const at = (method: string) => ({ method, timestamp: Math.floor(now / 1000) - 60 });
+  // Following an emailed link to change an address, accept an invite or reset
+  // a password isn't signing in again; nor is a third-party app's grant.
+  for (const method of ["email_change", "invite", "recovery", "anonymous", "oauth_provider/authorization_code", "token_refresh", "something_new"]) {
+    assert.equal(signedInRecently({ amr: [at(method)] }, now), false, method);
+  }
+  for (const method of ["oauth", "password", "otp", "magiclink", "sso/saml", "web3", "totp", "mfa/totp", "mfa/phone", "mfa/webauthn"]) {
+    assert.equal(signedInRecently({ amr: [at(method)] }, now), true, method);
+  }
+});

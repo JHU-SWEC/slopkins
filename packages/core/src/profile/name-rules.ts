@@ -90,18 +90,35 @@ function isReserved(text: string): boolean {
   return RESERVED_EXACT.has(letters) || RESERVED_ANYWHERE.some((word) => letters.includes(word));
 }
 
+// Characters that show nothing: zero-width ones and bidi controls. They can
+// split a word so the checks miss it, or (U+202E, right-to-left override)
+// make "nimda" show as "admin".
+const INVISIBLE = /[\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
+
+/** The text without zero-width characters and bidi controls. */
+export function withoutInvisible(text: string): string {
+  return text.replace(INVISIBLE, "");
+}
+
+/** Roughly how the text shows: each right-to-left override run reversed. */
+function asShown(text: string): string {
+  return text.replace(/\u202E([^\u202A-\u202E\u2066-\u2069]*)/g, (_, run: string) => Array.from(run).reverse().join(""));
+}
+
 /**
  * Why a username or display name isn't allowed, or null if it's fine.
- * The message never repeats the word back.
+ * The message never repeats the word back. Checks the text as typed and as
+ * it shows on screen, both without invisible characters.
  */
 export function nameProblem(text: string, kind: "username" | "display name"): string | null {
   if (!text.trim()) return null;
   // Auto-generated placeholders like "user_5acf5a3af2f7" are always fine.
   if (/^user_[0-9a-f]{12}$/.test(text)) return null;
-  if (isOffensive(text)) {
+  const forms = [text, withoutInvisible(text), withoutInvisible(asShown(text))];
+  if (forms.some(isOffensive)) {
     return `That ${kind} isn't allowed on Slopkins. Please choose something else.`;
   }
-  if (isReserved(text)) {
+  if (forms.some(isReserved)) {
     return `That ${kind} is reserved. Please choose something else.`;
   }
   return null;

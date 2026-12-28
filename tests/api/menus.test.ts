@@ -24,6 +24,15 @@ test("config and halls are public, cacheable, and set no cookies or CORS headers
   assert.deepEqual(body.halls.map((hall: { slug: string }) => hall.slug), ["ffc", "nolans", "levering", "blc", "stuce"]);
 });
 
+test("unknown paths are JSON 404s the app can read", async () => {
+  for (const [path, method] of [["/nope", "GET"], ["/halls/ffc/nope/deeper", "POST"], ["/v2/meals", "DELETE"]]) {
+    const { status, headers, body } = await api(path, { method });
+    assert.equal(status, 404, path);
+    assert.equal(body?.error.code, "not_found", path);
+    assert.match(headers.get("cache-control")!, /no-store/);
+  }
+});
+
 test("menus: nutrition only with a login, and only then uncached", async () => {
   const out = await api(`/halls/ffc/menus?date=${today}`);
   assert.equal(out.status, 200);
