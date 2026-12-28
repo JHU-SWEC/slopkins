@@ -11,6 +11,11 @@ export function fail(code: ApiErrorCode, error: string): Failure {
   return { error, code };
 }
 
+/** PostgREST refused the token: it expired, or was signed out, after the route checked it. */
+export function isLoginRefused(error: { code?: string } | null | undefined) {
+  return error?.code === "PGRST301" || error?.code === "PGRST303";
+}
+
 const PRIVATE = { "Cache-Control": "private, no-store" };
 /** The same for everyone, so Vercel can answer repeat requests for 30 seconds. */
 const PUBLIC = { "Cache-Control": "public, max-age=0, s-maxage=30, stale-while-revalidate=30", Vary: "Authorization" };

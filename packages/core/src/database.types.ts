@@ -1587,6 +1587,13 @@ export type Database = {
         }
         Returns: number
       }
+      my_meal_by_client_id: {
+        Args: { p_client_id: string }
+        Returns: {
+          deleted: boolean
+          meal_id: number
+        }[]
+      }
       photos_to_purge: {
         Args: { p_limit?: number }
         Returns: {

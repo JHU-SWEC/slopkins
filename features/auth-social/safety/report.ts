@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { after } from "next/server";
-import { fail, type Failure } from "@/lib/api";
+import { fail, isLoginRefused, type Failure } from "@/lib/api";
 import { emailReport } from "./report-email";
 import { MAX_REPORT_DETAILS, REPORT_REASONS, type ReportTarget } from "@slopkins/core/safety/reasons";
 import { isStorableText } from "@slopkins/core/text";
@@ -39,9 +39,8 @@ export async function reportContent(
     // The database's own messages are written for people (see report_content).
     if (error.code === "54000") return fail("too_many", error.message);
     if (error.code === "22023") return fail("bad_request", error.message);
-    // report_content's "Log in first.", or PostgREST refusing a token that
-    // expired or was signed out since the route checked it.
-    if (isLoginRefused(error)) return fail("unauthorized", "Log in again.");
+    // report_content's "Log in first.", or a token that expired since the route checked it.
+    if (error.code === "42501" || isLoginRefused(error)) return fail("unauthorized", "Log in again.");
     return fail("failed", "Couldn't send your report. Please try again.");
   }
 
@@ -56,5 +55,3 @@ export async function reportContent(
   }
   return null;
 }
-
-const isLoginRefused = (error: { code?: string }) => ["42501", "PGRST301", "PGRST303"].includes(error.code ?? "");
