@@ -1,11 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { nameProblem } from "./name-rules";
+import { nameProblem, withoutInvisible } from "./name-rules";
 import {
   DISPLAY_NAME_LIMIT,
   isPlaceholderUsername,
   USERNAME_PATTERN,
 } from "./shared";
 import { isBlockedText } from "../safety/text-filter";
+import { firstChars } from "../text";
 import type { Database } from "../database.types";
 
 export function getOnboardingProfile(supabase: SupabaseClient<Database>, userId: string) {
@@ -42,7 +43,7 @@ export async function giveDefaultUsername(
   referralCode: string | null,
 ): Promise<{ named: boolean; justNamed: boolean }> {
   const given = user.user_metadata?.full_name ?? user.user_metadata?.name;
-  const realName = typeof given === "string" ? given.trim().slice(0, DISPLAY_NAME_LIMIT) : "";
+  const realName = typeof given === "string" ? usableName(given) : "";
   const ideas = usernameIdeas(realName, user.email);
   const displayName = nameProblem(realName, "display name") ? "" : realName;
 
@@ -99,6 +100,17 @@ function* candidates(names: string[], taken: Set<string>) {
 }
 
 const FALLBACK = "diner";
+
+/**
+ * A Google or Apple name to show: without invisible characters, at most
+ * DISPLAY_NAME_LIMIT characters (never half an emoji), and "" for one that's
+ * only invisible characters or an email address (Apple can send the relay
+ * address as the name).
+ */
+function usableName(given: string) {
+  const name = firstChars(withoutInvisible(given).trim(), DISPLAY_NAME_LIMIT).trim();
+  return /^\S+@\S+$/.test(name) ? "" : name;
+}
 
 /** Usernames made from their name, or else their email, best first: janedoe, jane_doe, jdoe… Never with numbers. */
 export function usernameIdeas(realName: string, email?: string): string[] {
