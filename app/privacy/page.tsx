@@ -139,8 +139,8 @@ export default function PrivacyPolicy() {
             <ContactLink />.
           </li>
           <li>
-            A post, comment or photo you delete disappears from Slopkins right away. We delete the photo file within
-            about 30 days. The rest of a deleted post stays in our database, hidden, until you delete your account.
+            A post, comment or photo you delete disappears from Slopkins right away. We delete the photo file at the
+            first weekly cleanup after 30 days, so within 37 days. The rest of a deleted post stays in our database, hidden, until you delete your account.
           </li>
         </ul>
       </Section>

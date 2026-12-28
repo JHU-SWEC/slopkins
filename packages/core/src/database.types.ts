@@ -1564,6 +1564,13 @@ export type Database = {
       }
     }
     Functions: {
+      account_files: {
+        Args: { p_limit?: number; p_user: string }
+        Returns: {
+          bucket_id: string
+          name: string
+        }[]
+      }
       block_user: { Args: { p_user: string }; Returns: undefined }
       claim_notification: { Args: { p_id: number }; Returns: Json }
       create_text_post: {
