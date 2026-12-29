@@ -131,6 +131,7 @@ class Supabase:
         return None
 
     def select(self, table: str, params: dict) -> list[dict]:
+        """Every matching row, 1000 at a time. Give an "order" that is unique, or pages can skip or repeat rows."""
         rows: list[dict] = []
         while True:
             res = requests.get(
