@@ -40,6 +40,7 @@ export function EditPostDialog({ post, now, onClose }: { post: FeedPost; now: nu
   }
 
   function save() {
+    if (saving) return; // Ctrl/Cmd+Enter again must not send the edit twice
     if (!changed) return onClose();
     if (empty) return;
     setError(null);
