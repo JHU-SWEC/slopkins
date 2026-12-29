@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { startTransition, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import { logAndRankMealAction, rankPlateAction, rerankPlateAction, type ActionResult } from "../actions";
 import { clearDraft, draftAsMeal, parseDraft, readDraftRaw, type MealDraft } from "../draft";
@@ -141,6 +141,10 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
     if (!draft) return;
     setError(null);
     startSaving(async () => {
+      // A dropped connection rejects instead of answering. Show it here, where
+      // the plate can be saved again (the client id keeps that to one meal),
+      // rather than throwing away the answers on an error page. A redirect
+      // (signed out) also rejects, and must still go through.
       const response = await logAndRankMealAction({
         hallSlug: draft.hallSlug,
         menuTypeSlug: draft.menuTypeSlug,
@@ -155,6 +159,9 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
         sentiment: result.sentiment,
         position: result.position,
         clientId,
+      }).catch((caught): Awaited<ReturnType<typeof logAndRankMealAction>> => {
+        unstable_rethrow(caught);
+        return { error: "Couldn't reach Slopkins. Check your connection and try again." };
       });
       if (response.error || !response.mealId || !response.list) {
         setError(response.error ?? "Couldn't save your meal. Please try again.");
