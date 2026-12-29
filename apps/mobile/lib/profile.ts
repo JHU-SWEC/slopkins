@@ -14,6 +14,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { tell } from "./alerts";
 import { messageOf, orThrow } from "./api";
 import { usePages } from "./pages";
+import { reloadPeople } from "./reload";
 import { useViewerId } from "./session";
 import { supabase } from "./supabase";
 
@@ -88,6 +89,6 @@ export function useSaveProfile() {
     mutationFn: (edit: ProfileEdit) => orThrow(saveProfile({ supabase, userId: viewer! }, edit)),
     // Your name and photo are on posts and comments too. Runs after an error as
     // well: the name can save when the bio doesn't.
-    onSettled: () => queries.invalidateQueries(),
+    onSettled: () => reloadPeople(queries),
   });
 }
