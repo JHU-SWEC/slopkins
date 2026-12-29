@@ -14,6 +14,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { DayStrip } from "@/components/day-strip";
 import { DishSheet } from "@/components/dish-sheet";
 import { Icon } from "@/components/icon";
+import { toggled } from "@/components/plate-picks";
 import { RawMeatAlerts } from "@/components/raw-meat";
 import { Avatar, Button, Divider, Empty, IconButton, LinkText, Loading, LoadError, Score, Txt } from "@/components/ui";
 import { choose } from "@/lib/alerts";
@@ -126,8 +127,7 @@ function Menu({ hall, tabs, date, today, scores, refreshControl, top }: {
     tick();
     change(key, (current) => {
       const plate = current ?? newPlate(hall.slug, date, tab);
-      const dishes = isPicked(dish) ? plate.dishes.filter((pick) => pick.id !== dish.id) : [...plate.dishes, toPlateDish(dish, tab, knownStation)];
-      return { ...plate, dishes };
+      return { ...plate, dishes: toggled(plate.dishes, toPlateDish(dish, tab, knownStation)) };
     });
   }
   const rateOnceClosed = useRef(false);
