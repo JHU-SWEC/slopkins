@@ -249,11 +249,19 @@ export default function ScanPlate({
         if (current()) setProgress({ loaded, total });
       });
       scanner.current = worker;
-      const [embeddings, bitmap] = await Promise.all([
-        preflight ?? step(STEPS.dishes, fetchEmbeddings(expected, { batchSize: 80 })),
-        step(STEPS.photo, photoBitmap(file)),
-        step(STEPS.model, worker.load()),
-      ]);
+      const photo = step(STEPS.photo, photoBitmap(file));
+      let embeddings: Embeddings, bitmap: ImageBitmap;
+      try {
+        [embeddings, bitmap] = await Promise.all([
+          preflight ?? step(STEPS.dishes, fetchEmbeddings(expected, { batchSize: 80 })),
+          photo,
+          step(STEPS.model, worker.load()),
+        ]);
+      } catch (error) {
+        // The photo may still be decoding when another step fails: free it once it lands.
+        void photo.then((decoded) => decoded.close(), () => {});
+        throw error;
+      }
       if (!current()) return bitmap.close();
       if (embeddings.vectors.size === 0) {
         bitmap.close();
