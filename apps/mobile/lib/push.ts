@@ -105,7 +105,11 @@ export function useChangePushSettings() {
       const { error } = await supabase.from("push_settings").upsert({ user_id: viewer!, ...change });
       if (error) throw error;
     },
-    onMutate: (change) => queries.setQueryData<PushSettings>(queryKey, (now) => now && { ...now, ...change }),
+    onMutate: async (change) => {
+      // A load already on its way would bring back the old value over this one.
+      await queries.cancelQueries({ queryKey, exact: true });
+      queries.setQueryData<PushSettings>(queryKey, (now) => now && { ...now, ...change });
+    },
     onError: () => tell("Couldn't save that. Please try again."),
     onSettled: () => {
       if (queries.isMutating({ mutationKey: queryKey }) === 1) void queries.invalidateQueries({ queryKey });

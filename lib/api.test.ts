@@ -37,3 +37,12 @@ test("a body over the limit is 413, however it's sent", async () => {
   // Routes that need more say so.
   assert.equal((await answer(post(big), 32 * 1024)).status, 200);
 });
+
+test("a thrown refusal of the login is 401, any other throw is 500", async () => {
+  const request = new Request(URL);
+  const refused = await guarded(request, async () => { throw Object.assign(new Error("JWT expired"), { code: "PGRST303" }); });
+  assert.equal(refused.status, 401);
+  assert.equal((await refused.json()).error.code, "unauthorized");
+  const other = await guarded(request, async () => { throw Object.assign(new Error("boom"), { code: "XX000" }); });
+  assert.equal(other.status, 500);
+});

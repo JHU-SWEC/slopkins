@@ -1,7 +1,7 @@
 import type { ApiHall } from "@slopkins/core/api/types";
 import type { HallFriend } from "@slopkins/core/dining/friends";
 import { shownName } from "@slopkins/core/profile/shared";
-import { bandOf } from "@slopkins/core/ranking/score";
+import { bandOf, formatScore } from "@slopkins/core/ranking/score";
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
@@ -53,7 +53,7 @@ function HallRow({ hall, friends }: { hall: ApiHall; friends: HallFriend[] }) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={[
-          hall.name, hall.status, hall.top && `${hall.top.label}, ${hall.top.name}, score ${hall.top.score}`,
+          hall.name, hall.status, hall.top && `${hall.top.label}, ${hall.top.name}, score ${formatScore(hall.top.score)}`,
           names && `${names} ate here today`,
         ].filter(Boolean).join(". ")}
         onPress={() => router.push({ pathname: "/dining/[slug]", params: { slug: hall.slug } })}

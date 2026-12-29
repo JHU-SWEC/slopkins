@@ -33,6 +33,8 @@ def embed(sb: Supabase, config: dict, model, tokenizer, since: str, everything: 
             "model": f"eq.{config['model']}",
             "prompt_version": f"eq.{version}",
             "nutrislice_food_id": "gt.0",
+            # A unique order, so pages of 1000 can't skip or repeat rows.
+            "order": "nutrislice_food_id",
         },
     )
     fresh = (
@@ -47,6 +49,7 @@ def embed(sb: Supabase, config: dict, model, tokenizer, since: str, everything: 
                     "model": f"eq.{config['tunedModel']}",
                     "prompt_version": f"eq.{version}",
                     "updated_at": f"gte.{since}",
+                    "order": "nutrislice_food_id",
                 },
             )
         }
