@@ -112,6 +112,9 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
   const [customTitle, setCustomTitle] = useState("");
   const [tagged, setTagged] = useState<TaggedPerson[]>([]);
   const [draftPhotoRemoved, setDraftPhotoRemoved] = useState(false);
+  // One id per draft (DraftSteps is keyed by it), so a retry or double tap
+  // after a lost reply saves one meal, not two. Needs a secure context.
+  const [clientId] = useState(() => globalThis.crypto?.randomUUID?.());
 
   if (saved) {
     return <Summary meal={saved.meal} list={saved.list} celebrate onRank={() => {}} />;
@@ -151,6 +154,7 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
         tagged: tagged.map((person) => person.id),
         sentiment: result.sentiment,
         position: result.position,
+        clientId,
       });
       if (response.error || !response.mealId || !response.list) {
         setError(response.error ?? "Couldn't save your meal. Please try again.");
