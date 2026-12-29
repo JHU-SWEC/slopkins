@@ -131,7 +131,8 @@ function Menu({ hall, tabs, date, today, scores, refreshControl, top }: {
     });
   }
   const rateOnceClosed = useRef(false);
-  const rate = () => router.push({ pathname: "/rank", params: { plate: key } });
+  // navigate, not push: a second quick tap on Rate would stack another rank screen.
+  const rate = () => router.navigate({ pathname: "/rank", params: { plate: key } });
 
   const hasNutrition = viewer !== null && tab.dishes.some((dish) => dish.calories !== null);
   const sortKey = hasNutrition ? sort ?? "menu" : "menu";
