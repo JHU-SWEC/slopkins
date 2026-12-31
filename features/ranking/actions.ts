@@ -27,7 +27,7 @@ async function signedIn() {
  * Saves today's meal and its ranking together (logAndRankMeal in save-meal.ts).
  * On success, returns the new meal's id and your updated list.
  */
-export async function logAndRankMealAction(input: Omit<SaveMealInput, "place" | "clientId"> & {
+export async function logAndRankMealAction(input: Omit<SaveMealInput, "place"> & {
   /** 0-based index in the sentiment group, from the comparisons. */
   position: number;
 }): Promise<ActionResult & { mealId?: number; list?: RankedPlate[] }> {
@@ -35,7 +35,7 @@ export async function logAndRankMealAction(input: Omit<SaveMealInput, "place" | 
   if (!user) redirect("/login");
 
   const { position, ...meal } = input;
-  const result = await logAndRankMeal({ supabase, userId: user.id }, { ...meal, clientId: undefined, place: { position } });
+  const result = await logAndRankMeal({ supabase, userId: user.id }, { ...meal, place: { position } });
   return "error" in result ? { error: result.error } : result;
 }
 

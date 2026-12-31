@@ -47,12 +47,16 @@ export async function asUser(request: Request, handler: (user: TokenUser) => Pro
   });
 }
 
-/** 500 with the usual shape instead of Next's error page (413 for a body over readJson's limit). The log has no user id or post text. */
+/** 401 if a thrown database error says the login ran out, 500 with the usual shape instead of Next's error page (413 for a body over readJson's limit). The log has no user id or post text. */
 export async function guarded(request: Request, handler: () => Promise<Response>) {
   try {
     return await handler();
   } catch (error) {
     if (error instanceof BodyTooLarge) return apiError(fail("too_large", "That request is too big."));
+    // A database call as the user was refused because the login ran out after the route checked it.
+    if (typeof error === "object" && error !== null && isLoginRefused(error as { code?: string })) {
+      return apiError(fail("unauthorized", "Log in again."));
+    }
     if (error instanceof AuthUnavailable) return apiError(fail("auth_unavailable", "Couldn't check your login right now. Try again in a bit."));
     console.error("[api]", request.method, new URL(request.url).pathname, error instanceof Error ? error.message : "unknown error");
     return apiError(fail("failed", "Something went wrong. Please try again."));

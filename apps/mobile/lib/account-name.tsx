@@ -10,6 +10,7 @@ import { Welcome } from "@/components/welcome";
 import { SUPABASE_KEY, SUPABASE_URL } from "./env";
 import { forgetInvite, readInvite } from "./invite";
 import { clientAs, tryNaming, type NamingResult } from "./naming";
+import { reloadPeople } from "./reload";
 import { useSession } from "./session";
 import { forgetAppleName, savedAppleName } from "./sign-in";
 import { supabase } from "./supabase";
@@ -51,7 +52,7 @@ export function NameAccount() {
           current: () => !gone,
         });
         if (result !== "just-named" || gone) return;
-        void queries.invalidateQueries();
+        void reloadPeople(queries);
         setWelcome(user.id);
       } catch {
         // Offline: the next launch or return to the app tries again.

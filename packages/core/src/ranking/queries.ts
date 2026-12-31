@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { shownName } from "../profile/shared";
 import { plateTitle } from "../feed/plate-title";
 import { startOfDay, todayISO } from "../dates";
+import { dishNameKey, dishNamePattern } from "../dining/dish-names";
 import { getHall, sourceTabs, type HallSlug } from "../halls";
 import { one } from "../joined";
 import { DISH_LISTS, type DishList } from "./dish-lists";
@@ -234,19 +235,34 @@ export type DishScore = { score: number; plates: number };
 /**
  * Community scores for menu items, keyed by Nutrislice food id (what menus
  * use). Items no ranked plate has included are left out.
+ *
+ * A dish's score counts every plate any of its rows was on: Nutrislice gives
+ * one dish several food ids and spellings over time (dish_scores_by_name,
+ * dish-names.ts). Falls back to each id's own plates (the dish_scores view)
+ * if the database doesn't have that function yet.
  */
 export async function getDishScoresByFoodId(
   supabase: SupabaseClient,
   foodIds: number[],
 ): Promise<Record<number, DishScore>> {
   if (foodIds.length === 0) return {};
+  const ids = [...new Set(foodIds)];
+  const byFoodId: Record<number, DishScore> = {};
+  const { data: merged, error } = await supabase.rpc("dish_scores_by_name", { p_food_ids: ids });
+  if (!error) {
+    for (const row of (merged ?? []) as { nutrislice_food_id: number; avg_score: number | string | null; num_rankings: number }[]) {
+      if (row.avg_score === null) continue;
+      byFoodId[row.nutrislice_food_id] = { score: Number(row.avg_score), plates: Number(row.num_rankings) };
+    }
+    return byFoodId;
+  }
+
   // One round trip: each dish with its score embedded (PostgREST follows the
   // view's dish_id to dishes). !inner leaves out dishes nobody has ranked.
   const { data } = await supabase
     .from("dishes")
     .select("nutrislice_food_id, dish_scores!inner(avg_score, num_rankings)")
-    .in("nutrislice_food_id", [...new Set(foodIds)]);
-  const byFoodId: Record<number, DishScore> = {};
+    .in("nutrislice_food_id", ids);
   for (const row of (data ?? []) as { nutrislice_food_id: number; dish_scores: unknown }[]) {
     const score = one<{ avg_score: number | string | null; num_rankings: number }>(row.dish_scores);
     if (!score || score.avg_score === null) continue;
@@ -266,38 +282,29 @@ export type TodayPlate = {
   photo_path: string | null;
 };
 
-/**
- * The plates ranked today (since midnight in Baltimore), newest first, from
- * everyone. Deleted or reported meals, blocked people and accounts still on
- * a placeholder username drop out through RLS (the !inner joins).
- */
-export async function getRankedToday(supabase: SupabaseClient, limit = 5): Promise<TodayPlate[]> {
-  const { data, error } = await supabase
-    .from("plate_rankings")
-    .select(
-      "score, sentiment, created_at, meals!inner(id, meal, photo_path, photo_deleted_at, custom_title, plate_title_sources, hall:dining_halls(slug), meal_dishes(dish:dishes(id, name)), profile:profiles!meals_user_id_fkey!inner(username, display_name))",
-    )
-    .gte("created_at", startOfDay(todayISO()))
-    .order("created_at", { ascending: false })
-    .limit(limit);
-  if (error) console.error("getRankedToday failed", error);
+/** What a plate row needs from the meal, embedded from plate_rankings. */
+const PLATE_ROW_MEAL =
+  "id, meal, photo_path, photo_deleted_at, custom_title, plate_title_sources, hall:dining_halls(slug), meal_dishes(dish:dishes(id, name)), profile:profiles!meals_user_id_fkey!inner(username, display_name)";
 
-  type Row = {
-    score: number | string;
-    sentiment: Sentiment;
-    meals: {
-      id: number;
-      meal: MealType | null;
-      photo_path: string | null;
-      photo_deleted_at: string | null;
-      custom_title: string | null;
-      plate_title_sources: unknown;
-      hall: unknown;
-      meal_dishes: { dish: unknown }[];
-      profile: unknown;
-    };
+type PlateRowData = {
+  score: number | string;
+  sentiment: Sentiment;
+  meals: {
+    id: number;
+    meal: MealType | null;
+    photo_path: string | null;
+    photo_deleted_at: string | null;
+    custom_title: string | null;
+    plate_title_sources: unknown;
+    hall: unknown;
+    meal_dishes: { dish: unknown }[];
+    profile: unknown;
   };
-  return ((data ?? []) as unknown as Row[]).flatMap(({ score, sentiment, meals: meal }) => {
+};
+
+/** A ranked plate as a TodayPlate row: its name, who and where, score and photo. */
+function toPlateRows(rows: PlateRowData[]): TodayPlate[] {
+  return rows.flatMap(({ score, sentiment, meals: meal }) => {
     const profile = one<{ username: string; display_name: string | null }>(meal.profile);
     if (!profile) return [];
     const dishes = meal.meal_dishes.flatMap(({ dish }) => {
@@ -320,4 +327,64 @@ export async function getRankedToday(supabase: SupabaseClient, limit = 5): Promi
       },
     ];
   });
+}
+
+/**
+ * The plates ranked today (since midnight in Baltimore), newest first, from
+ * everyone. Deleted or reported meals, blocked people and accounts still on
+ * a placeholder username drop out through RLS (the !inner joins).
+ */
+export async function getRankedToday(supabase: SupabaseClient, limit = 5): Promise<TodayPlate[]> {
+  const { data, error } = await supabase
+    .from("plate_rankings")
+    .select(`score, sentiment, created_at, meals!inner(${PLATE_ROW_MEAL})`)
+    .gte("created_at", startOfDay(todayISO()))
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) console.error("getRankedToday failed", error);
+  return toPlateRows((data ?? []) as unknown as PlateRowData[]);
+}
+
+/**
+ * The best-liked plates with a photo that a dish was on, for the menu's dish
+ * sheet: a look at the dish on a real plate. Matched by name, not food id,
+ * because Nutrislice gives one dish several ids and spellings over time
+ * (dish-names.ts), and today's id alone misses most of its plates.
+ *
+ * Highest score first, newer first on a tie. Plates without a photo, or whose
+ * photo was removed, are left out in the query, so `limit` photos come back
+ * when there are that many. Same rows and RLS as getRankedToday. `with_dish`
+ * is a second, filtered embed of meal_dishes, so meal_dishes still lists the
+ * whole plate.
+ */
+export async function getTopPlatesWithDish(
+  supabase: SupabaseClient,
+  name: string,
+  limit = 3,
+  { orThrow = false } = {},
+): Promise<TodayPlate[]> {
+  const fail = (error: unknown) => {
+    if (orThrow) throw error;
+    console.error("getTopPlatesWithDish failed", error);
+    return [];
+  };
+  const pattern = dishNamePattern(name);
+  if (!pattern) return [];
+  const key = dishNameKey(name);
+  const { data: dishes, error: dishError } = await supabase.from("dishes").select("id, name").ilike("name", pattern).limit(100);
+  if (dishError) return fail(dishError);
+  const ids = (dishes ?? []).filter((dish) => dishNameKey(dish.name) === key).map((dish) => dish.id);
+  if (ids.length === 0) return [];
+
+  const { data, error } = await supabase
+    .from("plate_rankings")
+    .select(`score, sentiment, created_at, meals!inner(${PLATE_ROW_MEAL}, with_dish:meal_dishes!inner(dish_id))`)
+    .in("meals.with_dish.dish_id", ids)
+    .not("meals.photo_path", "is", null)
+    .is("meals.photo_deleted_at", null)
+    .order("score", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) return fail(error);
+  return toPlateRows((data ?? []) as unknown as PlateRowData[]);
 }

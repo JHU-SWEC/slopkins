@@ -9,6 +9,7 @@ import { api, messageOf, orThrow } from "./api";
 import { tick } from "./haptics";
 import { usePages } from "./pages";
 import { patchPosts } from "./posts";
+import { reloadPeople } from "./reload";
 import { useViewerId } from "./session";
 import { supabase } from "./supabase";
 
@@ -72,7 +73,7 @@ export function useBlock() {
       orThrow(setBlocked({ supabase, userId: viewer! }, id, block)),
     onSuccess: (_result, { id, block }) => {
       if (block) patchPosts(queries, (post) => (post.person.id === id ? null : post));
-      void queries.invalidateQueries();
+      void reloadPeople(queries);
     },
     onError: (error) => tell(messageOf(error)),
   });

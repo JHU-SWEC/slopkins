@@ -3,7 +3,8 @@ import { getFriendsByHall } from "@slopkins/core/dining/friends";
 import { getMyRawMeatReports, getRawMeatAlerts, undoRawMeatReport } from "@slopkins/core/dining/raw-meat";
 import type { HallSlug } from "@slopkins/core/halls";
 import { removeFromList, type DishList } from "@slopkins/core/ranking/dish-lists";
-import { getDishScoresByFoodId, getListFoodIds } from "@slopkins/core/ranking/queries";
+import { getDishScoresByFoodId, getListFoodIds, getTopPlatesWithDish } from "@slopkins/core/ranking/queries";
+import { dishNameKey } from "@slopkins/core/dining/dish-names";
 import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { tell } from "./alerts";
 import { api, ApiError, messageOf, orThrow } from "./api";
@@ -32,6 +33,20 @@ export function useDishScores(slug: HallSlug, date: string, menus: ApiMenus | un
     queryKey: ["dish-scores", slug, date],
     queryFn: () => getDishScoresByFoodId(supabase, menus!.tabs.flatMap((tab) => tab.dishes.map((dish) => dish.id))),
     enabled: menus !== undefined,
+  });
+}
+
+/**
+ * Photos of the best-liked plates a dish was on, by name (so across all of its
+ * Nutrislice ids), for the dish sheet's dropdown. Read only once it's opened.
+ */
+export function useBestPlates(name: string, enabled: boolean) {
+  const viewer = useViewerId();
+  return useQuery({
+    queryKey: ["best-plates", dishNameKey(name), viewer],
+    queryFn: () => getTopPlatesWithDish(supabase, name, 3, { orThrow: true }),
+    enabled,
+    staleTime: 5 * 60_000,
   });
 }
 
