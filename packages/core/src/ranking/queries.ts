@@ -266,38 +266,29 @@ export type TodayPlate = {
   photo_path: string | null;
 };
 
-/**
- * The plates ranked today (since midnight in Baltimore), newest first, from
- * everyone. Deleted or reported meals, blocked people and accounts still on
- * a placeholder username drop out through RLS (the !inner joins).
- */
-export async function getRankedToday(supabase: SupabaseClient, limit = 5): Promise<TodayPlate[]> {
-  const { data, error } = await supabase
-    .from("plate_rankings")
-    .select(
-      "score, sentiment, created_at, meals!inner(id, meal, photo_path, photo_deleted_at, custom_title, plate_title_sources, hall:dining_halls(slug), meal_dishes(dish:dishes(id, name)), profile:profiles!meals_user_id_fkey!inner(username, display_name))",
-    )
-    .gte("created_at", startOfDay(todayISO()))
-    .order("created_at", { ascending: false })
-    .limit(limit);
-  if (error) console.error("getRankedToday failed", error);
+/** What a plate row needs from the meal, embedded from plate_rankings. */
+const PLATE_ROW_MEAL =
+  "id, meal, photo_path, photo_deleted_at, custom_title, plate_title_sources, hall:dining_halls(slug), meal_dishes(dish:dishes(id, name)), profile:profiles!meals_user_id_fkey!inner(username, display_name)";
 
-  type Row = {
-    score: number | string;
-    sentiment: Sentiment;
-    meals: {
-      id: number;
-      meal: MealType | null;
-      photo_path: string | null;
-      photo_deleted_at: string | null;
-      custom_title: string | null;
-      plate_title_sources: unknown;
-      hall: unknown;
-      meal_dishes: { dish: unknown }[];
-      profile: unknown;
-    };
+type PlateRowData = {
+  score: number | string;
+  sentiment: Sentiment;
+  meals: {
+    id: number;
+    meal: MealType | null;
+    photo_path: string | null;
+    photo_deleted_at: string | null;
+    custom_title: string | null;
+    plate_title_sources: unknown;
+    hall: unknown;
+    meal_dishes: { dish: unknown }[];
+    profile: unknown;
   };
-  return ((data ?? []) as unknown as Row[]).flatMap(({ score, sentiment, meals: meal }) => {
+};
+
+/** A ranked plate as a TodayPlate row: its name, who and where, score and photo. */
+function toPlateRows(rows: PlateRowData[]): TodayPlate[] {
+  return rows.flatMap(({ score, sentiment, meals: meal }) => {
     const profile = one<{ username: string; display_name: string | null }>(meal.profile);
     if (!profile) return [];
     const dishes = meal.meal_dishes.flatMap(({ dish }) => {
@@ -320,4 +311,48 @@ export async function getRankedToday(supabase: SupabaseClient, limit = 5): Promi
       },
     ];
   });
+}
+
+/**
+ * The plates ranked today (since midnight in Baltimore), newest first, from
+ * everyone. Deleted or reported meals, blocked people and accounts still on
+ * a placeholder username drop out through RLS (the !inner joins).
+ */
+export async function getRankedToday(supabase: SupabaseClient, limit = 5): Promise<TodayPlate[]> {
+  const { data, error } = await supabase
+    .from("plate_rankings")
+    .select(`score, sentiment, created_at, meals!inner(${PLATE_ROW_MEAL})`)
+    .gte("created_at", startOfDay(todayISO()))
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) console.error("getRankedToday failed", error);
+  return toPlateRows((data ?? []) as unknown as PlateRowData[]);
+}
+
+/**
+ * The best-liked plates a menu item was on (by Nutrislice food id), for the
+ * menu's dish sheet: highest score first, newer first on a tie. Same rows and
+ * the same RLS as getRankedToday. `with_dish` is a second, filtered embed of
+ * meal_dishes, so meal_dishes still lists the whole plate.
+ */
+export async function getTopPlatesWithDish(
+  supabase: SupabaseClient,
+  foodId: number,
+  limit = 3,
+  { orThrow = false } = {},
+): Promise<TodayPlate[]> {
+  const { data, error } = await supabase
+    .from("plate_rankings")
+    .select(
+      `score, sentiment, created_at, meals!inner(${PLATE_ROW_MEAL}, with_dish:meal_dishes!inner(dish:dishes!inner(nutrislice_food_id)))`,
+    )
+    .eq("meals.with_dish.dish.nutrislice_food_id", foodId)
+    .order("score", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) {
+    if (orThrow) throw error;
+    console.error("getTopPlatesWithDish failed", error);
+  }
+  return toPlateRows((data ?? []) as unknown as PlateRowData[]);
 }
