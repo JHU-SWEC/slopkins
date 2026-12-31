@@ -24,6 +24,8 @@ import { BuiltPlateCard, NothingFits, type Built } from "./built-plate";
 import { DayMenu, type MenuDay } from "./day-switcher";
 import { PickMark, Score } from "./dish-marks";
 import { DishSheet } from "./dish-sheet";
+import { PresetsSheet } from "@/features/presets/presets-sheet";
+import type { PlatePreset } from "@slopkins/core/presets/presets";
 import { MacrosMenu } from "./macros-menu";
 import { NutritionFacts } from "./nutrition-facts";
 import { PlateBar } from "./plate-bar";
@@ -64,6 +66,7 @@ export function MenuPicker({
   captureScanFixtures = false,
   rawMeat = NO_RAW_MEAT,
   canBuildPlate = false,
+  presets = null,
 }: {
   /** Today and the coming week, for the day control. */
   days: MenuDay[];
@@ -95,6 +98,8 @@ export function MenuPicker({
   rawMeat?: RawMeatState;
   /** Offer "Build me a plate" (its switch is on). Shown only where you can pick a plate. */
   canBuildPlate?: boolean;
+  /** Your plate presets; null when signed out. */
+  presets?: PlatePreset[] | null;
 }) {
   const router = useRouter();
   const [going, startGoing] = useTransition();
@@ -136,6 +141,14 @@ export function MenuPicker({
     setScanFile(null);
     setScanBusy(false);
   }
+  // Presets: the sheet, and after one is added, what was and wasn't on this menu.
+  const [presetsOpen, setPresetsOpen] = useState(false);
+  const [presetNotice, setPresetNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (!presetNotice) return;
+    const timer = setTimeout(() => setPresetNotice(null), 8000);
+    return () => clearTimeout(timer);
+  }, [presetNotice]);
   const [showStaples, setShowStaples] = useState(false);
   const [query, setSearchQuery] = useState("");
   const [stationFilter, setStationFilter] = useState<string | null>(null);
@@ -377,6 +390,29 @@ export function MenuPicker({
     forgetScans();
     endScan();
     setPlate(new Map(dishes.map((dish) => [dish.id, dish])));
+    // Picking happens in a Log Meal session: start one so the plate bar and checkmarks show.
+    if (!guideActive) setGuideActive(true);
+  }
+
+  /**
+   * Adds a preset's dishes that are on this menu to your plate, keeping what's
+   * already on it, and says which of its dishes aren't here.
+   */
+  function addPreset(preset: PlatePreset, found: MenuDish[], missing: string[]) {
+    if (handoff.current || found.length === 0) return;
+    const sources = plateSources();
+    for (const dish of found) if (!plate.has(dish.id)) sources.set(dish.id, sourceOf(dish));
+    setPlate((prev) => {
+      const next = new Map(prev);
+      for (const dish of found) if (!next.has(dish.id)) next.set(dish.id, dish);
+      return next;
+    });
+    setPresetsOpen(false);
+    setPresetNotice(
+      missing.length === 0
+        ? `Added ${preset.name}.`
+        : `Added ${preset.name}. Not on this menu: ${missing.join(", ")}.`,
+    );
     // Picking happens in a Log Meal session: start one so the plate bar and checkmarks show.
     if (!guideActive) setGuideActive(true);
   }
@@ -659,6 +695,7 @@ export function MenuPicker({
       )}
 
       {scanNotice && guideActive && <p role="status" className="mt-2 text-sm">{scanNotice}</p>}
+      {presetNotice && guideActive && <p role="status" className="mt-2 text-sm">{presetNotice}</p>}
       {built?.plateKey === plateKey && (
         built.plates.length === 0 ? (
           <NothingFits mealLabel={tab.label} hidden={justHidden?.dish} onUndoHide={undoHide} />
@@ -833,8 +870,21 @@ export function MenuPicker({
         busyLabel={scanBusy ? "Scanning your plate…" : photo.uploading ? "Uploading photo…" : null}
         onNext={() => next()}
         onRemove={toggle}
+        onPresets={canPick && presets ? () => setPresetsOpen(true) : undefined}
         pulse={pulse}
       />
+
+      {canPick && presets && (
+        <PresetsSheet
+          open={presetsOpen}
+          presets={presets}
+          menu={tab.dishes}
+          picks={picks}
+          hallSlug={hallSlug}
+          onAdd={addPreset}
+          onClose={() => setPresetsOpen(false)}
+        />
+      )}
 
       {canBuildPlate && canPick && (
         <PlateBuilderSheet

@@ -26,6 +26,7 @@ export function PlateBar({
   busyLabel,
   onNext,
   onRemove,
+  onPresets,
   pulse,
 }: {
   hallSlug: HallSlug;
@@ -41,6 +42,8 @@ export function PlateBar({
   busyLabel: string | null;
   onNext: () => void;
   onRemove: (dish: MenuDish) => void;
+  /** Opens your presets; given only while you can log a plate. */
+  onPresets?: () => void;
   pulse: ReturnType<typeof useEntryPulse>;
 }) {
   const { active } = useMealLogGuide();
@@ -71,10 +74,22 @@ export function PlateBar({
       </Link>
     </>
   ) : (
-    <div className="min-w-0 flex-1" role="status">
-      <p className="font-serif text-lg font-bold leading-tight">What did you eat?</p>
-      <p className="mt-1 text-sm">Tap dishes on the menu to add them to your plate.</p>
-    </div>
+    <>
+      <div className="min-w-0 flex-1" role="status">
+        <p className="font-serif text-lg font-bold leading-tight">What did you eat?</p>
+        <p className="mt-1 text-sm">Tap dishes on the menu to add them to your plate.</p>
+      </div>
+      {onPresets && (
+        <button
+          type="button"
+          onClick={onPresets}
+          className="flex h-10 shrink-0 items-center gap-1.5 rounded-full border border-slopkins-blue/30 bg-background px-3.5 text-[14px] transition hover:bg-gray-100"
+        >
+          <PresetsIcon />
+          Presets
+        </button>
+      )}
+    </>
   );
 
   return (
@@ -93,6 +108,17 @@ export function PlateBar({
                 </p>
                 {note && <p className="mt-0.5 text-[13px] text-gray-500">{note}</p>}
               </div>
+              {onPresets && (
+                <button
+                  type="button"
+                  onClick={onPresets}
+                  disabled={busy}
+                  aria-label="Presets"
+                  className="grid size-11 shrink-0 place-items-center rounded-full border border-gray-300 transition hover:bg-gray-100 disabled:opacity-30"
+                >
+                  <PresetsIcon />
+                </button>
+              )}
               <button
                 type="button"
                 onClick={onNext}
@@ -145,6 +171,17 @@ export function PlateBar({
               ))}
             </ul>
             {note && <p className="mt-3 text-[13px] text-gray-500">{note}</p>}
+            {onPresets && (
+              <button
+                type="button"
+                onClick={onPresets}
+                disabled={busy}
+                className="mt-4 flex items-center gap-1.5 self-start text-sm text-gray-600 hover:text-foreground disabled:opacity-30"
+              >
+                <PresetsIcon />
+                Presets · save this plate
+              </button>
+            )}
             <button
               type="button"
               onClick={onNext}
@@ -158,5 +195,16 @@ export function PlateBar({
         </SideColumn>
       )}
     </>
+  );
+}
+
+/** Stacked plates: a preset is a plate kept for later. */
+function PresetsIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="size-4">
+      <path d="M12 4 3 8.5l9 4.5 9-4.5L12 4Z" />
+      <path d="m3 12.5 9 4.5 9-4.5" />
+      <path d="m3 16.5 9 4.5 9-4.5" />
+    </svg>
   );
 }

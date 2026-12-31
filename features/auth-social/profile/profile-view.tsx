@@ -1,5 +1,6 @@
 import { DeveloperBadge } from "./developer-badge";
 import { ProfileBadges } from "@/features/badges/profile-badges";
+import { ProfilePresets } from "@/features/presets/profile-presets";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Eatmap } from "@/features/ranking/components/eatmap";
@@ -187,6 +188,13 @@ export function ProfileView({
       <Suspense fallback={null}>
         <ProfileBadges userId={profile.id} isOwner={isOwner} />
       </Suspense>
+
+      {/* Your plate presets: private, so only on your own profile. */}
+      {isOwner && (
+        <Suspense fallback={null}>
+          <ProfilePresets userId={profile.id} />
+        </Suspense>
+      )}
 
       {/* ---------- 2. Tabs: Activity (posts by date), Rankings (your list, best first), Want to Try ---------- */}
       <Suspense fallback={<TabsSkeleton />}>
