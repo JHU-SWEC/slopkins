@@ -7,8 +7,10 @@ insert into auth.users (id, email) values
   ('a0000000-0000-0000-0000-00000000000a', 'a@example.com'),
   ('b0000000-0000-0000-0000-00000000000b', 'b@example.com'),
   ('c0000000-0000-0000-0000-00000000000c', 'c@example.com');
+-- The number goes first: a new account's placeholder username is "user_" and
+-- the first 12 hex digits of its id, so ids differing only at the end collide.
 insert into auth.users (id, email)
-  select ('d0000000-0000-0000-0000-0000000000' || lpad(n::text, 2, '0'))::uuid, 'd' || n || '@example.com'
+  select ('dd' || lpad(n::text, 2, '0') || '0000-0000-0000-0000-000000000000')::uuid, 'd' || n || '@example.com'
   from generate_series(1, 10) n;
 insert into public.dishes (nutrislice_food_id, name) values (999000011, 'Test rice');
 create function pg_temp.act_as(p_user uuid) returns void language sql as $$
@@ -36,8 +38,8 @@ select is((select count(*)::int from public.meal_tags where user_id = 'c0000000-
 
 -- Up to ten.
 select pg_temp.act_as('a0000000-0000-0000-0000-00000000000a');
-select lives_ok($$insert into public.meal_tags (meal_id, user_id) select t.meal, p.id from t, public.profiles p where p.id::text like 'd0000000-%' and p.id <> 'd0000000-0000-0000-0000-000000000010'$$, 'nine more is ten');
-select throws_ok($$insert into public.meal_tags (meal_id, user_id) select meal, 'd0000000-0000-0000-0000-000000000010' from t$$, '54000', null, 'not an eleventh');
+select lives_ok($$insert into public.meal_tags (meal_id, user_id) select t.meal, p.id from t, public.profiles p where p.id::text like 'dd%' and p.id <> 'dd100000-0000-0000-0000-000000000000'$$, 'nine more is ten');
+select throws_ok($$insert into public.meal_tags (meal_id, user_id) select meal, 'dd100000-0000-0000-0000-000000000000' from t$$, '54000', null, 'not an eleventh');
 select lives_ok($$insert into public.meal_tags (meal_id, user_id) select meal, 'c0000000-0000-0000-0000-00000000000c' from t on conflict do nothing$$, 'adding someone already tagged is fine at ten');
 select lives_ok($$select public.set_meal_tags((select meal from t), array(select user_id from public.meal_tags where meal_id = (select meal from t)))$$, 'so is keeping all ten with set_meal_tags');
 reset role;
