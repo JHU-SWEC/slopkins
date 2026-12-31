@@ -14,8 +14,8 @@ const loaded = new Map<number, TodayPlate[]>();
 let startOpen = false;
 
 /**
- * The best-liked plates a dish was on, in the dish sheet: what people ate it
- * with when it was good. Closed by default so the sheet stays short; the
+ * Photos of the best-liked plates a dish was on, in the dish sheet: what it
+ * looks like on a plate, and what people ate it with when it was good. Closed by default so the sheet stays short; the
  * plates are read (as the viewer, so blocks and reports apply) only once
  * it's opened.
  */
@@ -62,9 +62,9 @@ export function DishPlates({ foodId }: { foodId: number }) {
         {shown === undefined ? (
           <p className="text-[13px] text-gray-500">Loading…</p>
         ) : shown === "error" ? (
-          <p className="text-[13px] text-gray-500">Couldn&apos;t load plates. Close and open to try again.</p>
+          <p className="text-[13px] text-gray-500">Couldn&apos;t load photos. Close and open to try again.</p>
         ) : shown.length === 0 ? (
-          <p className="text-[13px] text-gray-500">No plates to show.</p>
+          <p className="text-[13px] text-gray-500">No photos of it yet.</p>
         ) : (
           <RankedTodayList plates={shown} />
         )}

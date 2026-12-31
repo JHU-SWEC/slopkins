@@ -330,10 +330,13 @@ export async function getRankedToday(supabase: SupabaseClient, limit = 5): Promi
 }
 
 /**
- * The best-liked plates a menu item was on (by Nutrislice food id), for the
- * menu's dish sheet: highest score first, newer first on a tie. Same rows and
- * the same RLS as getRankedToday. `with_dish` is a second, filtered embed of
- * meal_dishes, so meal_dishes still lists the whole plate.
+ * The best-liked plates with a photo that a menu item was on (by Nutrislice
+ * food id), for the menu's dish sheet: a look at the dish on a real plate.
+ * Highest score first, newer first on a tie. Plates without a photo, or whose
+ * photo was removed, are left out in the query, so `limit` photos come back
+ * when there are that many. Same rows and RLS as getRankedToday. `with_dish`
+ * is a second, filtered embed of meal_dishes, so meal_dishes still lists the
+ * whole plate.
  */
 export async function getTopPlatesWithDish(
   supabase: SupabaseClient,
@@ -347,6 +350,8 @@ export async function getTopPlatesWithDish(
       `score, sentiment, created_at, meals!inner(${PLATE_ROW_MEAL}, with_dish:meal_dishes!inner(dish:dishes!inner(nutrislice_food_id)))`,
     )
     .eq("meals.with_dish.dish.nutrislice_food_id", foodId)
+    .not("meals.photo_path", "is", null)
+    .is("meals.photo_deleted_at", null)
     .order("score", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(limit);
