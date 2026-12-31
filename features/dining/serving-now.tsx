@@ -6,7 +6,7 @@ import { getDishScoresByFoodId } from "@slopkins/core/ranking/queries";
 import { SCORE_RANGES } from "@slopkins/core/ranking/score";
 import { todayISO } from "@slopkins/core/dates";
 import type { Hall } from "@slopkins/core/halls";
-import { servingNowIndex } from "@slopkins/core/hours";
+import { hasStallHours, openTiming, servingNowIndex } from "@slopkins/core/hours";
 import { getMenus } from "@/lib/menus";
 import { createClient } from "@/lib/supabase/server";
 
@@ -55,7 +55,18 @@ export async function topPicks(hall: Hall, count: number, supabase?: SupabaseCli
   const hasMeals = tabs.some((t) => t.meal !== null);
   const index = servingNowIndex(hall.slug, tabs);
   if (hasMeals && index < 0) return null; // done serving today
-  const shown = hasMeals ? [tabs[index]] : tabs;
+  // Halls without meals (Levering, the BLC cafe, the student center) have no
+  // "done serving" index, so check their hours: after closing, nothing is a pick.
+  if (!hasMeals) {
+    const open = openTiming(hall.slug);
+    if (open.state === "ended" || open.state === "none") return null;
+  }
+  // At the student center only stalls open now or later today count.
+  const shown = hasMeals
+    ? [tabs[index]]
+    : hasStallHours(hall.slug)
+      ? tabs.filter((t) => ["now", "later"].includes(openTiming(hall.slug, t.menuTypeSlug).state))
+      : tabs;
   const label = `Top-rated ${hasMeals ? `at ${tabs[index].label.toLowerCase()}` : "today"}`;
 
   // Mains only: sides and toppings ride along on good plates and would crowd out the real picks.

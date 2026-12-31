@@ -4,10 +4,12 @@ import { CloseIcon } from "@/lib/icons";
 import type { MenuDish } from "@slopkins/core/menu-types";
 import type { DishScore } from "@slopkins/core/ranking/queries";
 import { bandOf, formatScore } from "@slopkins/core/ranking/score";
+import { DishPlates } from "./dish-plates";
 
 /**
  * A dish up close: where it's served, its score, and (signed in) favorite,
- * Want to try and its nutrition label. A sheet from the bottom on phones.
+ * Want to try and its nutrition label, and the best-liked plates it was on.
+ * A sheet from the bottom on phones.
  */
 export function DishSheet({
   dish,
@@ -36,7 +38,7 @@ export function DishSheet({
       ref={ref}
       onClose={onClose}
       onClick={(event) => event.target === ref.current && onClose()}
-      className="mx-auto mb-0 mt-auto w-full max-w-md rounded-t-[26px] bg-background p-0 text-foreground backdrop:bg-black/30 md:m-auto md:rounded-[26px]"
+      className="mx-auto mb-0 mt-auto max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-[26px] bg-background p-0 text-foreground backdrop:bg-black/30 md:m-auto md:rounded-[26px]"
     >
       {dish && (
         <div className="p-6 pb-8">
@@ -67,6 +69,9 @@ export function DishSheet({
             )}
           </p>
           {dish.tags.length > 0 && <p className="mt-2 text-[13px] text-gray-500">{dish.tags.join(" · ")}</p>}
+          {/* Not only for a scored dish: its plates may be under another of its
+              Nutrislice ids. Keyed so each dish starts fresh. */}
+          <DishPlates key={dish.id} name={dish.name} />
           {children}
           {/* No label to show for items without nutrition (the BLC cafe's). */}
           {signedIn && Object.values(dish.nutrition).some((value) => value !== null) && (

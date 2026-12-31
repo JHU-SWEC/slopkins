@@ -13,6 +13,7 @@ import type { MenuDish } from "@slopkins/core/menu-types";
 import { button } from "@/lib/ui";
 import { buildCandidates, dishCandidates, isNatureBarItem, unambiguousDishes } from "./candidates";
 import { createScanner, fetchEmbeddings, FIRST_DOWNLOAD_MB, isModelCached, rankStations, recordScan, requestPersist, type Embeddings, type Scanner, type StationResults } from "./client";
+import { explain, STEPS } from "./scan-errors";
 import { requestScanVectorToken } from "./privacy";
 import { scaledSize } from "./crops";
 import { MODEL, TEXT_DTYPE, TEXT_VECTOR_CODEC } from "./model";
@@ -82,29 +83,9 @@ async function step<T>(label: string, work: Promise<T>): Promise<T> {
   } catch (caught) {
     if (caught instanceof ScanError) throw caught;
     const raw = caught instanceof Error ? `${caught.name}: ${caught.message}` : String(caught);
-    throw new ScanError(explain(label, raw), `${label} failed. ${raw}`);
+    throw new ScanError(explain(label, raw, navigator.onLine), `${label} failed. ${raw}`);
   }
 }
-
-// The user-facing message for a failed step.
-function explain(label: string, raw: string) {
-  if (typeof navigator !== "undefined" && !navigator.onLine) return "You're offline. Connect to the internet and try again.";
-  if (/out of memory|Aborted\(|RangeError|allocation/i.test(raw)) {
-    return "Your phone ran out of memory while scanning. Close other tabs and apps, then try again.";
-  }
-  if (/quota/i.test(raw)) return "Your phone doesn't have enough free storage to save the scanner. Free up some space and try again.";
-  if (label === STEPS.photo) return "Couldn't open that photo. Try another photo, or a JPEG or PNG.";
-  if (label === STEPS.dishes) return "Couldn't load this menu's dish data. Check your connection and try again.";
-  if (label === STEPS.model) return "Couldn't load the scanner. Check your connection (it's a big download the first time) and try again.";
-  return "Couldn't scan that photo. Try again or pick your dishes from the menu.";
-}
-
-const STEPS = {
-  photo: "Reading the photo",
-  dishes: "Loading this menu's dishes",
-  model: "Loading the scanner",
-  analyze: "Analyzing the photo",
-} as const;
 
 export default function ScanPlate({
   hallSlug,
@@ -268,11 +249,19 @@ export default function ScanPlate({
         if (current()) setProgress({ loaded, total });
       });
       scanner.current = worker;
-      const [embeddings, bitmap] = await Promise.all([
-        preflight ?? step(STEPS.dishes, fetchEmbeddings(expected, { batchSize: 80 })),
-        step(STEPS.photo, photoBitmap(file)),
-        step(STEPS.model, worker.load()),
-      ]);
+      const photo = step(STEPS.photo, photoBitmap(file));
+      let embeddings: Embeddings, bitmap: ImageBitmap;
+      try {
+        [embeddings, bitmap] = await Promise.all([
+          preflight ?? step(STEPS.dishes, fetchEmbeddings(expected, { batchSize: 80 })),
+          photo,
+          step(STEPS.model, worker.load()),
+        ]);
+      } catch (error) {
+        // The photo may still be decoding when another step fails: free it once it lands.
+        void photo.then((decoded) => decoded.close(), () => {});
+        throw error;
+      }
       if (!current()) return bitmap.close();
       if (embeddings.vectors.size === 0) {
         bitmap.close();
@@ -329,7 +318,7 @@ export default function ScanPlate({
       const failed =
         caught instanceof ScanError
           ? { message: caught.message, detail: caught.detail }
-          : { message: explain("", String(caught)), detail: caught instanceof Error ? `${caught.name}: ${caught.message}` : String(caught) };
+          : { message: explain("", String(caught), navigator.onLine), detail: caught instanceof Error ? `${caught.name}: ${caught.message}` : String(caught) };
       console.warn("[plate-scan]", failed.detail ?? failed.message, caught);
       setFailure(failed);
       setStatus("error");
