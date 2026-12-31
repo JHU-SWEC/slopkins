@@ -7,9 +7,10 @@ type Where = { screen: string } | { browser: string } | "ignore" | "start";
  * the app's own scheme, or just a path. Links can come from anyone, so nothing
  * passes through unchecked.
  */
-export function whereTo(link: string, site: string): Where {
-  // A development build's own link to the computer it loads from.
-  if (/expo-development-client/.test(link)) return { screen: link };
+export function whereTo(link: string, site: string, { dev = false } = {}): Where {
+  // A development build's own link to the computer it loads from. Only that
+  // exact form, and only there: anywhere else it would let any path through.
+  if (dev && /^[a-z][a-z0-9+.-]*:\/\/expo-development-client\/?(?=$|\?)/i.test(link)) return { screen: link };
   const web = /^https?:\/\/[^/?#]+/i.exec(link)?.[0];
   if (web) {
     const path = link.slice(web.length) || "/";

@@ -6,7 +6,7 @@ import { whereTo } from "@/lib/incoming-link";
 // started the app, so there must be some screen to show.
 export function redirectSystemPath({ path, initial }: { path: string; initial: boolean }): string | null {
   const nowhere = initial ? "/" : null;
-  const where = whereTo(path, SITE_URL);
+  const where = whereTo(path, SITE_URL, { dev: __DEV__ });
   if (where === "start") return "/";
   if (where === "ignore") return nowhere;
   if ("browser" in where) {

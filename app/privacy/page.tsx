@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 // Where people (and Google's brand verification) read what we collect and why.
 // Linked from the home page. Keep it in step with the app: when a feature starts
 // storing something new, add it here and update the date.
-const UPDATED = "December 27, 2026";
+const UPDATED = "December 28, 2026";
 
 export default function PrivacyPolicy() {
   return (
@@ -52,8 +52,8 @@ export default function PrivacyPolicy() {
           </li>
           <li>
             <b>Blocks and reports:</b> who you block, and the posts, comments or profiles you report, with the reason
-            and any details you add. Only the Slopkins team sees reports, which also reach the team&apos;s email inbox. The person you
-            report or block isn&apos;t told.
+            and any details you add. Each report keeps a copy of the text you reported and whose it was. Only the Slopkins
+            team sees reports, which also reach the team&apos;s email inbox. The person you report or block isn&apos;t told.
           </li>
           <li>
             <b>Plate scanner:</b> the scanner runs in your browser, and it doesn&apos;t upload your photo. We save which
@@ -133,12 +133,14 @@ export default function PrivacyPolicy() {
             Delete your account and everything in it from{" "}
             <Link href="/profile/delete" className="underline underline-offset-2">Edit profile → Delete account</Link>, or in the iPhone app under Settings → Delete account.
             It happens right away and can&apos;t be undone. Feedback and reports you sent stay, without your name, and the
-            team&apos;s email inbox keeps copies of reports. If you can&apos;t sign in, email us at{" "}
+            team&apos;s email inbox keeps copies of reports. Reports other people made about your posts, comments or profile
+            also stay, with your username and a copy of the reported text (not photos), so the team can finish reviewing
+            them. If you can&apos;t sign in, email us at{" "}
             <ContactLink />.
           </li>
           <li>
-            A post, comment or photo you delete disappears from Slopkins right away. We delete the photo file within
-            about 30 days. The rest of a deleted post stays in our database, hidden, until you delete your account.
+            A post, comment or photo you delete disappears from Slopkins right away. We delete the photo file at the
+            first weekly cleanup after 30 days, so within 37 days. The rest of a deleted post stays in our database, hidden, until you delete your account.
           </li>
         </ul>
       </Section>

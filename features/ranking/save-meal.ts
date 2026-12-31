@@ -7,7 +7,7 @@ import { after } from "next/server";
 import { isFoodId, type FullDish, type MenuTab } from "@slopkins/core/menu-types";
 import { DISH_LISTS, removeFromList, type DishList } from "@slopkins/core/ranking/dish-lists";
 import { blockedTextMessage, isBlockedText } from "@slopkins/core/safety/text-filter";
-import { fail, type Failure } from "@/lib/api";
+import { fail, isLoginRefused, type Failure } from "@/lib/api";
 import { canLogOn, pickMenuDate, todayISO } from "@slopkins/core/dates";
 import { getHall } from "@slopkins/core/halls";
 import { getFreshLeveringMenus, getMenus } from "@/lib/menus";
@@ -18,6 +18,7 @@ import type { MealDishSources, MealScanAttribution } from "./draft";
 import { SENTIMENT_ORDER } from "@slopkins/core/ranking/insertion";
 import { MEAL_PHOTO_PATH } from "@slopkins/core/ranking/photo";
 import { getRankedPlates } from "@slopkins/core/ranking/queries";
+import { firstChars, isStorableText } from "@slopkins/core/text";
 import type { RankedPlate, Sentiment } from "@slopkins/core/ranking/types";
 
 /** Who's asking, with a client that acts as them. */
@@ -235,7 +236,11 @@ export async function logAndRankMeal(
   if (foodIds.length > MAX_DISHES) return fail("bad_request", `A meal can have up to ${MAX_DISHES} dishes.`);
 
   const photoPath = input.photoPath || null;
-  const customTitle = input.customTitle?.trim().slice(0, MAX_TITLE) || null;
+  if (![input.caption, input.customTitle].every((text) => typeof text !== "string" || isStorableText(text))) {
+    return fail("bad_request", "Your caption or title has a character that can't be saved. Remove it and try again.");
+  }
+  const customTitle = firstChars(input.customTitle?.trim() ?? "", MAX_TITLE) || null;
+  const caption = firstChars(input.caption?.trim() ?? "", MAX_CAPTION) || null;
   if (photoPath && (!MEAL_PHOTO_PATH.test(photoPath) || !photoPath.startsWith(`${userId}/`))) {
     return fail("bad_request", "That photo couldn't be used. Try adding it again.");
   }
@@ -252,9 +257,12 @@ export async function logAndRankMeal(
   // picked from: not the clock, so a dinner ranked after midnight still counts
   // (and checks against) the day it was served.
   const date = input.serviceDate ?? todayISO();
-  if (!canLogOn(date)) return fail("bad_request", "That day is too far back to log. Pick a day from last week or this week.");
-  const recorded = await recordDishes(hall, current.menuTypeSlug, date, foodIds, input.dishSources);
-  if ("error" in recorded) return recorded;
+  const recorded = canLogOn(date)
+    ? await recordDishes(hall, current.menuTypeSlug, date, foodIds, input.dishSources)
+    : fail("bad_request", "That day is too far back to log. Pick a day from last week or this week.");
+  // A retry can fail here when the first try worked: the week has turned, or
+  // the menu is down. Answer with what the first try saved.
+  if ("error" in recorded) return (await savedBefore(caller, input.clientId)) ?? recorded;
   const { dishIds, hallId } = recorded;
 
   // The meal and its place are saved in one transaction, as the user, so RLS
@@ -270,7 +278,7 @@ export async function logAndRankMeal(
       p_above: place.above ?? undefined,
       p_below: place.below ?? undefined,
       p_photo_path: photoPath ?? undefined,
-      p_caption: input.caption?.trim().slice(0, MAX_CAPTION) || undefined,
+      p_caption: caption ?? undefined,
       p_custom_title: customTitle ?? undefined,
       p_eaten_on: date,
       p_tagged: tagIds(input.tagged),
@@ -281,6 +289,7 @@ export async function logAndRankMeal(
     if (error?.code === "SK002") return fail("list_changed", "Your list changed. Please try again.");
     if (error?.code === "SK003") return fail("too_many", "That's a lot of meals for one day. Try again tomorrow.");
     if (error?.code === "23505" && input.clientId) return fail("already_saved", "You already saved this meal.");
+    if (isLoginRefused(error)) return fail("unauthorized", "Log in again.");
     console.error("[ranking] log_and_rank_meal failed", error?.code, error?.message);
     return fail("failed", "Couldn't save your meal. Please try again.");
   };
@@ -353,6 +362,20 @@ export async function logAndRankMeal(
   forgetWantToTry(caller, foodIds.map((id) => dishIds.get(id)!));
 
   return { mealId, list: await getRankedPlates(supabase, userId) };
+}
+
+/**
+ * The meal a draft's client id already saved, with your list, or
+ * already_saved if its post has since been deleted. Null if there's none, or
+ * the lookup failed.
+ */
+async function savedBefore(caller: Caller, clientId: string | undefined): Promise<{ mealId: number; list: RankedPlate[] } | Failure | null> {
+  if (!clientId) return null;
+  const { data, error } = await caller.supabase.rpc("my_meal_by_client_id", { p_client_id: clientId });
+  const meal = (data as { meal_id: number; deleted: boolean }[] | null)?.[0];
+  if (error || !meal) return null;
+  if (meal.deleted) return fail("already_saved", "You already saved this meal.");
+  return { mealId: meal.meal_id, list: await getRankedPlates(caller.supabase, caller.userId) };
 }
 
 /**

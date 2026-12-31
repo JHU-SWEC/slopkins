@@ -33,9 +33,15 @@ export function createSessionStore(keychain: Keychain, newId: () => string) {
     return match ? { id: match[1], count: Number(match[2]) } : null;
   }
 
-  async function removePieces(key: string, pointer: Pointer | null) {
-    for (let i = 0; i < (pointer?.count ?? 0); i++) await keychain.deleteItemAsync(pieceKey(key, pointer!.id, i));
+  /** Tries every one, so a Keychain error can't leave part of a login behind, then throws the first error. */
+  async function removeAll(keys: string[]) {
+    const results = await Promise.allSettled(keys.map((each) => keychain.deleteItemAsync(each)));
+    const failed = results.find((result) => result.status === "rejected");
+    if (failed) throw failed.reason;
   }
+
+  const pieceKeys = (key: string, pointer: Pointer | null) =>
+    Array.from({ length: pointer?.count ?? 0 }, (_, i) => pieceKey(key, pointer!.id, i));
 
   return {
     getItem: (key: string) => inOrder(async () => {
@@ -57,13 +63,12 @@ export function createSessionStore(keychain: Keychain, newId: () => string) {
         await keychain.setItemAsync(pieceKey(key, next.id, i), value.slice(i * PIECE, (i + 1) * PIECE));
       }
       await keychain.setItemAsync(key, `${next.id}:${next.count}`);
-      await removePieces(key, old);
+      await removeAll(pieceKeys(key, old));
     }),
 
     removeItem: (key: string) => inOrder(async () => {
       const old = await readPointer(key);
-      await keychain.deleteItemAsync(key);
-      await removePieces(key, old);
+      await removeAll([key, ...pieceKeys(key, old)]);
     }),
   };
 }

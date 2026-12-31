@@ -23,7 +23,7 @@ Halls, hours, dates, ranking rules, name rules and most queries come from `packa
    EXPO_PUBLIC_SITE_URL=<where the website runs, e.g. http://192.168.1.20:3000>
    ```
 
-   On a real phone, "localhost" is the phone itself: use your computer's address on the Wi-Fi network. Use a test Supabase project, never the shared one.
+   On a real phone, "localhost" is the phone itself: use your computer's address on the Wi-Fi network. Use a test Supabase project, never the shared one. Each value is just an address, with no path, `?` or `#`; plain `http://` works only in development builds, so preview and production builds need `https://`.
 3. Install a development build on your phone (below), then `npm start` in `apps/mobile`. Expo Go won't work: sign-in with Apple and push need our own build.
 
 Without a Mac you can still check your work with `npm run typecheck`, `npm run lint`, `npm test` (all from the repo root) and `npm run bundle` here, which builds the app's JavaScript.

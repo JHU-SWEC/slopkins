@@ -1,7 +1,7 @@
 // Saving your profile, shared by the website's form and the app's screen.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { blockedTextMessage, isBlockedText } from "../safety/text-filter";
-import { nameProblem } from "./name-rules";
+import { nameProblem, withoutInvisible } from "./name-rules";
 import {
   BIO_LIMIT, DISPLAY_NAME_LIMIT, GRADES, isPlaceholderUsername, MAJOR_LIMIT, USERNAME_PATTERN,
 } from "./shared";
@@ -59,7 +59,7 @@ function checkNames(username: string, displayName: string): string | null {
   }
   // Looks like the automatic "user_5acf5a3af2f7" names, which mean "not picked yet".
   if (isPlaceholderUsername(username)) return "Pick a username of your own.";
-  if (!displayName) return "Add a display name.";
+  if (!withoutInvisible(displayName).trim()) return "Add a display name.";
   // No slurs, derogatory terms, or official-sounding names (see name-rules.ts).
   const problem = nameProblem(username, "username") ?? nameProblem(displayName, "display name");
   if (problem) return problem;

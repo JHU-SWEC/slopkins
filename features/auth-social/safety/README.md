@@ -12,8 +12,8 @@ Signed-out visitors aren't affected, since everything they see is public.
 - `supabase/migrations/20261208140000_blocks_and_reports.sql`: the `user_blocks` and `content_reports` tables, `block_user`, `unblock_user`, `report_content`, and the read policies.
 - The feed, comments, notifications and follow lists all read through security-invoker RPCs, so the **select policies** hide blocked and reported content everywhere at once. Each table's `anon` policy is unchanged; the `authenticated` one adds the block and report filters.
 - Triggers on `follows` and `meal_comments` stop following or commenting across a block, including through `add_comment`.
-- Deleting an account keeps the reports that person sent, with `reporter_id` cleared. Reports about their own posts and profile go with the content.
-- `report_content` allows 20 reports per person per day.
+- Deleting an account keeps the reports that person sent, with `reporter_id` cleared, and the reports about their posts, comments and profile (and other people's comments under their posts), with `meal_id`, `comment_id` or `profile_id` cleared. Each report keeps a copy of what it was about, taken by a trigger when it's made (`20261228200100_keep_reported_content.sql`): `reported_kind`, `reported_user_id`, `reported_username` and `reported_body` (a post's title and caption, a comment, or a profile's name, major and bio; never photos).
+- `report_content` allows 20 reports per person per day. It takes a per-person lock before counting (so many calls at once can't all get in) and counts before looking up the target.
 
 ## Handling a report
 
@@ -21,6 +21,7 @@ Each new report is emailed to **jhuswec@gmail.com**. The email has a link and a 
 
 1. In Supabase, open **Table Editor → content_reports**. Find the report number from the email.
 2. Open the link and decide whether it breaks the rules.
+   If the link is gone, the post, comment or profile was deleted: `reported_body` has its text, and `reported_user_id` finds other reports about the same person.
 3. If it does, remove it the same way users delete their own things:
    - **Post:** in **meals**, set `deleted_at` to now for that `meal_id`.
    - **Comment:** in **meal_comments**, set `deleted_at` to now for that `comment_id`.
@@ -30,7 +31,9 @@ Each new report is emailed to **jhuswec@gmail.com**. The email has a link and a 
 Open reports, newest first (SQL editor):
 
 ```sql
-select r.id, r.created_at, r.reason, r.details, r.meal_id, r.comment_id, r.profile_id, p.username as reporter -- empty if they deleted their account
+select r.id, r.created_at, r.reason, r.details, r.reported_kind, r.reported_username, r.reported_body,
+  r.meal_id, r.comment_id, r.profile_id, -- empty once deleted
+  p.username as reporter -- empty if they deleted their account
 from content_reports r
 left join profiles p on p.id = r.reporter_id
 where r.status = 'open'

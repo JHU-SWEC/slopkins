@@ -184,6 +184,10 @@ export type Database = {
           meal_id: number | null
           profile_id: string | null
           reason: string
+          reported_body: string | null
+          reported_kind: string
+          reported_user_id: string
+          reported_username: string | null
           reporter_id: string | null
           status: string
         }
@@ -196,6 +200,10 @@ export type Database = {
           meal_id?: number | null
           profile_id?: string | null
           reason: string
+          reported_body?: string | null
+          reported_kind: string
+          reported_user_id: string
+          reported_username?: string | null
           reporter_id?: string | null
           status?: string
         }
@@ -207,6 +215,10 @@ export type Database = {
           meal_id?: number | null
           profile_id?: string | null
           reason?: string
+          reported_body?: string | null
+          reported_kind?: string
+          reported_user_id?: string
+          reported_username?: string | null
           reporter_id?: string | null
           status?: string
         }
@@ -1552,6 +1564,13 @@ export type Database = {
       }
     }
     Functions: {
+      account_files: {
+        Args: { p_limit?: number; p_user: string }
+        Returns: {
+          bucket_id: string
+          name: string
+        }[]
+      }
       block_user: { Args: { p_user: string }; Returns: undefined }
       claim_notification: { Args: { p_id: number }; Returns: Json }
       create_text_post: {
@@ -1574,6 +1593,13 @@ export type Database = {
           p_tagged?: string[]
         }
         Returns: number
+      }
+      my_meal_by_client_id: {
+        Args: { p_client_id: string }
+        Returns: {
+          deleted: boolean
+          meal_id: number
+        }[]
       }
       photos_to_purge: {
         Args: { p_limit?: number }

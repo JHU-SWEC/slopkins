@@ -10,6 +10,7 @@ import { api, ApiError, messageOf, orThrow } from "./api";
 import { tap } from "./haptics";
 import { useViewerId } from "./session";
 import { supabase } from "./supabase";
+import { toggleOptions } from "./toggle";
 
 /** Menus change a few times a day at most. */
 const MENU_FRESH = 10 * 60_000;
@@ -82,48 +83,29 @@ export function useDishList(list: DishList) {
   });
 }
 
-/**
- * A change that shows at once and goes back if it fails. `key` is the list of
- * food ids it changes.
- */
+/** A change that shows at once and goes back if it fails (toggle.ts). */
 function useFoodIdToggle<Input extends { foodId: number; on: boolean }>(
-  key: (input: Input) => QueryKey,
+  key: QueryKey,
   write: (input: Input) => Promise<unknown>,
-  after: (input: Input) => QueryKey[],
+  after: QueryKey[],
 ) {
   const queries = useQueryClient();
-  return useMutation({
-    mutationFn: write,
-    onMutate: async (input) => {
-      tap();
-      await queries.cancelQueries({ queryKey: key(input), exact: true });
-      const before = queries.getQueryData<number[]>(key(input));
-      queries.setQueryData<number[]>(key(input), (ids = []) =>
-        input.on ? [...new Set([...ids, input.foodId])] : ids.filter((id) => id !== input.foodId));
-      return { before };
-    },
-    onError: (error, input, context) => {
-      queries.setQueryData(key(input), context?.before);
-      tell("That didn't work", messageOf(error));
-    },
-    onSettled: (_data, _error, input) => {
-      for (const queryKey of after(input)) void queries.invalidateQueries({ queryKey });
-    },
-  });
+  const options = toggleOptions(queries, key, write, { after, onFail: (error) => tell("That didn't work", messageOf(error)) });
+  return useMutation({ ...options, onMutate: (input) => { tap(); return options.onMutate(input); } });
 }
 
 /** Puts a dish on a list or takes it off. */
 export function useToggleDishList(list: DishList, menu: { hallSlug: HallSlug; menuTypeSlug: string; date: string }) {
   const viewer = useViewerId();
   return useFoodIdToggle(
-    () => listKey(list),
+    listKey(list),
     async ({ foodId, on }: { foodId: number; on: boolean }) => {
       if (on) await api("/saved-dishes", { method: "POST", body: { list, ...menu, foodId } satisfies ApiSaveDish });
       else if (!(await removeFromList(supabase, viewer!, list, foodId))) {
         throw new ApiError("failed", "Couldn't remove that. Please try again.");
       }
     },
-    () => [listKey(list), ["profile"]],
+    [["profile"]],
   );
 }
 
@@ -131,11 +113,11 @@ export function useToggleDishList(list: DishList, menu: { hallSlug: HallSlug; me
 export function useToggleRawMeat(menu: { hallSlug: HallSlug; menuTypeSlug: string }, today: string) {
   const viewer = useViewerId();
   return useFoodIdToggle(
-    () => myReportsKey(menu.hallSlug, today),
+    myReportsKey(menu.hallSlug, today),
     async ({ foodId, on }: { foodId: number; on: boolean }) => {
       if (on) await api("/raw-meat-reports", { method: "POST", body: { ...menu, foodId } });
       else await orThrow(undoRawMeatReport(supabase, viewer!, menu.hallSlug, foodId));
     },
-    () => [alertsKey(today)],
+    [alertsKey(today)],
   );
 }

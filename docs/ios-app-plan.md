@@ -414,7 +414,7 @@ Apple requires deletion inside the app, covering [the whole account and the cont
 
 If a step fails, the user can start again. The server steps are safe to repeat, and signing in again gives a new Apple code, because each works once. If Apple's revoke call fails, log it and carry on with the deletion. Access tokens last up to an hour, but writes with one fail because the profile row is gone. Photo uploads don't check for a profile, so the purge job below also clears folders with no owner.
 
-**Keep reports made by the person who leaves.** `content_reports.reporter_id` cascades today, so deleting an account would also erase its open reports about other people's posts. Change it to `on delete set null`. Reports about the deleted account can go, since the content goes with it. The privacy policy should say that the team's inbox keeps a copy.
+**Keep reports made by the person who leaves.** `content_reports.reporter_id` cascades today, so deleting an account would also erase its open reports about other people's posts. Change it to `on delete set null`. Reports about the deleted account stay too (`keep_reported_content`): each keeps a copy of the reported text and whose it was, so deleting an account doesn't get anyone out of an open report. The privacy policy should say that the team's inbox keeps a copy.
 
 **Deleted posts keep their photos today.** Soft delete hides the row while the file stays at its public URL, and removing just the photo works the same way. A weekly job should purge both kinds after 30 days, and the privacy policy should state that window. The job deletes a file only if it sits in the post owner's own folder and no live post uses it. Otherwise one person's deleted post could remove another person's photo.
 

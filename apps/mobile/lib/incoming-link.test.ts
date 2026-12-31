@@ -29,3 +29,22 @@ test("the app's own scheme: only shared screens, never a login or settings", () 
     "slopkins://auth/callback?code=x", "slopkins:///auth/callback?code=x", "/auth/callback#x", "slopkins://settings/delete-account", "javascript:alert(1)",
   ]) assert.equal(whereTo(link, SITE), "ignore", link);
 });
+
+test("a development build's link to its computer passes only in development, and only as itself", () => {
+  const devLink = "slopkins://expo-development-client/?url=http%3A%2F%2F192.168.1.20%3A8081";
+  assert.deepEqual(whereTo(devLink, SITE, { dev: true }), { screen: devLink });
+  assert.equal(whereTo(devLink, SITE), "ignore");
+  for (const link of [
+    "slopkins://settings/delete-account?expo-development-client", "slopkins://auth/callback?code=x#expo-development-client",
+    "slopkins:///auth/callback?x=expo-development-client", "slopkins://expo-development-client.evil/settings",
+  ]) {
+    assert.equal(whereTo(link, SITE), "ignore", link);
+    assert.equal(whereTo(link, SITE, { dev: true }), "ignore", link);
+  }
+});
+
+test("sign-in links are dropped however they're written", () => {
+  for (const link of [
+    "slopkins:/auth/callback?code=x", "SLOPKINS://AUTH/CALLBACK?code=x", "slopkins://auth/%63allback?code=x", "slopkins:auth/callback?code=x",
+  ]) assert.equal(whereTo(link, SITE), "ignore", link);
+});
