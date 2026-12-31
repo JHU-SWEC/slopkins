@@ -5,6 +5,7 @@ import { getHall, stationLabel, type Hall } from "@slopkins/core/halls";
 import { servingNowIndex } from "@slopkins/core/hours";
 import type { MenuDish, MenuTab } from "@slopkins/core/menu-types";
 import { shownName } from "@slopkins/core/profile/shared";
+import type { PlatePreset } from "@slopkins/core/presets/presets";
 import type { DishScore } from "@slopkins/core/ranking/queries";
 import { bandOf } from "@slopkins/core/ranking/score";
 import { router, Stack, useLocalSearchParams } from "expo-router";
@@ -13,13 +14,14 @@ import { Pressable, RefreshControl, ScrollView, SectionList, StyleSheet, TextInp
 import { SafeAreaView } from "react-native-safe-area-context";
 import { DayStrip } from "@/components/day-strip";
 import { DishSheet } from "@/components/dish-sheet";
+import { PresetsSheet } from "@/components/presets-sheet";
 import { Icon } from "@/components/icon";
 import { toggled } from "@/components/plate-picks";
 import { RawMeatAlerts } from "@/components/raw-meat";
 import { Avatar, Button, Divider, Empty, IconButton, LinkText, Loading, LoadError, Score, Txt } from "@/components/ui";
-import { choose } from "@/lib/alerts";
+import { choose, tell } from "@/lib/alerts";
 import { messageOf } from "@/lib/api";
-import { tick } from "@/lib/haptics";
+import { tap, tick } from "@/lib/haptics";
 import { useDishList, useDishScores, useFriendsByHall, useMenus, useRawMeatAlerts } from "@/lib/menus";
 import { newPlate, plateKey, toPlateDish, usePlates } from "@/lib/plates";
 import { useViewerId } from "@/lib/session";
@@ -117,6 +119,7 @@ function Menu({ hall, tabs, date, today, scores, refreshControl, top }: {
   const [sort, setSort] = useState<SortKey | null>(null);
   const [showAlways, setShowAlways] = useState(false);
   const [open, setOpen] = useState<{ dish: MenuDish; knownStation: boolean } | null>(null);
+  const [presetsOpen, setPresetsOpen] = useState(false);
 
   const { plates, change } = usePlates();
   const canPick = plates !== undefined && canLogOn(date, today);
@@ -129,6 +132,17 @@ function Menu({ hall, tabs, date, today, scores, refreshControl, top }: {
       const plate = current ?? newPlate(hall.slug, date, tab);
       return { ...plate, dishes: toggled(plate.dishes, toPlateDish(dish, tab, knownStation)) };
     });
+  }
+  /** Adds a preset's dishes that are on this menu, keeping what's on the plate. */
+  function addPreset(preset: PlatePreset, found: MenuDish[], missing: string[]) {
+    tap();
+    change(key, (current) => {
+      const plate = current ?? newPlate(hall.slug, date, tab);
+      const have = new Set(plate.dishes.map((dish) => dish.id));
+      return { ...plate, dishes: [...plate.dishes, ...found.filter((dish) => !have.has(dish.id)).map((dish) => toPlateDish(dish, tab, false))] };
+    });
+    setPresetsOpen(false);
+    if (missing.length > 0) tell(`Added ${preset.name}`, `Not on this menu: ${missing.join(", ")}.`);
   }
   const rateOnceClosed = useRef(false);
   // navigate, not push: a second quick tap on Rate would stack another rank screen.
@@ -211,6 +225,7 @@ function Menu({ hall, tabs, date, today, scores, refreshControl, top }: {
               </View>
             )}
             {tab.dishes.length > 0 && (
+              <View style={styles.searchRow}>
               <View style={[styles.search, { borderColor: colors.gray300 }]}>
                 <TextInput
                   value={query}
@@ -225,6 +240,11 @@ function Menu({ hall, tabs, date, today, scores, refreshControl, top }: {
                 {!!query && (
                   <IconButton label="Clear search" onPress={() => setQuery("")}><Icon name="close" size={16} color={colors.gray500} /></IconButton>
                 )}
+              </View>
+              {canPick && (
+                <Button label="Presets" variant="secondary" small onPress={() => setPresetsOpen(true)}
+                  icon={<Icon name="presets" size={16} color={colors.foreground} />} />
+              )}
               </View>
             )}
           </View>
@@ -276,9 +296,24 @@ function Menu({ hall, tabs, date, today, scores, refreshControl, top }: {
             <Txt weight="medium" style={{ flex: 1 }} numberOfLines={3} accessibilityLabel={`On your plate: ${plateSentence(picks.map((pick) => pick.name))}`}>
               {plateSentence(picks.map((pick) => pick.name))}
             </Txt>
+            {canPick && (
+              <IconButton label="Presets" accessibilityHint="Add a preset, or save this plate as one" onPress={() => setPresetsOpen(true)}>
+                <Icon name="presets" size={20} color={colors.gray600} />
+              </IconButton>
+            )}
             <Button label="Rate" onPress={rate} accessibilityLabel="Rate this plate" />
           </View>
         </SafeAreaView>
+      )}
+      {canPick && (
+        <PresetsSheet
+          open={presetsOpen}
+          onClose={() => setPresetsOpen(false)}
+          menu={tab.dishes}
+          picks={picks}
+          hallSlug={hall.slug}
+          onAdd={addPreset}
+        />
       )}
       <DishSheet
         dish={open?.dish ?? null}
@@ -381,7 +416,8 @@ function FriendsHere({ hall }: { hall: Hall }) {
 const styles = StyleSheet.create({
   inset: { paddingHorizontal: 20 },
   status: { flexDirection: "row", alignItems: "center", gap: 12 },
-  search: { flexDirection: "row", alignItems: "center", marginHorizontal: 20, borderWidth: 1, borderRadius: 999, minHeight: 44 },
+  searchRow: { flexDirection: "row", alignItems: "center", gap: 10, marginHorizontal: 20 },
+  search: { flex: 1, flexDirection: "row", alignItems: "center", borderWidth: 1, borderRadius: 999, minHeight: 44 },
   input: { flex: 1, fontFamily: FONTS.regular, fontSize: 16, paddingHorizontal: 16, paddingVertical: 10 },
   header: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 6 },
   row: { flexDirection: "row", alignItems: "center", marginRight: -10 },

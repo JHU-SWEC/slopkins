@@ -25,6 +25,7 @@ import { Post } from "../post/post";
 import { Divider, Empty, IconButton, Loading, LoadError, Txt } from "../ui";
 import { Eatmap } from "./eatmap";
 import { ProfileHeader, type ProfileData } from "./header";
+import { ProfilePresets } from "./presets";
 
 const TABS: { id: ProfileTab; label: string }[] = [
   { id: "activity", label: "Activity" }, { id: "rankings", label: "Rankings" }, { id: "want-to-try", label: "Want to Try" },
@@ -96,6 +97,7 @@ function Loaded({ data, profile }: { data: ProfileData; profile: ReturnType<type
       ListHeaderComponent={
         <>
           <ProfileHeader data={data} isOwner={isOwner} signedIn={viewer !== null} />
+          {isOwner && <ProfilePresets />}
           <TabBar tab={tab} onPick={setTab} />
           {tab === "activity" && <Eatmap id={id} />}
         </>

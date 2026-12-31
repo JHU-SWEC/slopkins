@@ -4,13 +4,16 @@ import type { MenuDish, MenuTab } from "@slopkins/core/menu-types";
 import type { DishScore } from "@slopkins/core/ranking/queries";
 import { bandOf } from "@slopkins/core/ranking/score";
 import { router } from "expo-router";
-import { StyleSheet, Switch, View } from "react-native";
-import { useDishDetails, useDishList, useMyRawMeatReports, useRawMeatAlerts, useToggleDishList, useToggleRawMeat } from "@/lib/menus";
+import { useState } from "react";
+import { Pressable, StyleSheet, Switch, View } from "react-native";
+import { tick } from "@/lib/haptics";
+import { useBestPlates, useDishDetails, useDishList, useMyRawMeatReports, useRawMeatAlerts, useToggleDishList, useToggleRawMeat } from "@/lib/menus";
 import { useViewerId } from "@/lib/session";
 import { useColors } from "@/lib/theme";
 import { useToday } from "@/lib/today";
 import { Icon } from "./icon";
 import { NutritionLabel } from "./nutrition-label";
+import { PlateRow } from "./plate-row";
 import { Sheet } from "./sheet";
 import { Button, Divider, LinkText, Score, Txt } from "./ui";
 
@@ -60,6 +63,8 @@ function Dish({ dish, hallSlug, tab, date, score, actions, onClose }: Props & { 
         {dish.tags.length > 0 && <Txt size="small" color="gray500">{dish.tags.join(" · ")}</Txt>}
       </View>
 
+      <BestPlates name={dish.name} onClose={onClose} />
+
       {actions}
       {viewer && <Lists dish={dish} menu={{ ...menu, date }} />}
       {date === today && (viewer
@@ -74,6 +79,49 @@ function Dish({ dish, hallSlug, tab, date, score, actions, onClose }: Props & { 
         Nutrition, ingredients and allergens come from the dining halls and may be wrong. If you have an allergy, ask the staff.
       </Txt>
     </>
+  );
+}
+
+/** Opened once, it starts open on the next dish too, until the app restarts. */
+let bestPlatesOpen = false;
+
+/**
+ * Photos of the best-liked plates the dish was on: what it looks like on a
+ * plate. Closed by default so the sheet stays short; read once it's opened.
+ */
+function BestPlates({ name, onClose }: { name: string; onClose: () => void }) {
+  const colors = useColors();
+  const [open, setOpen] = useState(bestPlatesOpen);
+  const plates = useBestPlates(name, open);
+  function toggle() {
+    tick();
+    bestPlatesOpen = !open;
+    setOpen(!open);
+  }
+  return (
+    <View>
+      <Divider />
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={toggle}
+        style={({ pressed }) => [styles.disclosure, pressed && { opacity: 0.6 }]}>
+        <Txt style={{ flex: 1 }}>Best plates with it</Txt>
+        <View style={open && { transform: [{ rotate: "180deg" }] }}>
+          <Icon name="down" size={16} color={colors.gray500} />
+        </View>
+      </Pressable>
+      {open && (plates.data ? (
+        plates.data.length > 0 ? (
+          <View style={{ marginHorizontal: -16 }}>
+            {plates.data.map((plate) => (
+              <PlateRow key={plate.meal_id} photo={plate.photo_path} title={plate.title} detail={plate.detail} score={plate}
+                onPress={() => { onClose(); router.push(`/post/${plate.meal_id}`); }} />
+            ))}
+          </View>
+        ) : <Txt size="small" color="gray500" style={styles.note}>No photos of it yet.</Txt>
+      ) : plates.isError ? (
+        <LinkText size="small" color="gray500" style={styles.note} onPress={() => void plates.refetch()}>Couldn&apos;t load photos. Tap to try again.</LinkText>
+      ) : <Txt size="small" color="gray500" style={styles.note}>Loading…</Txt>)}
+      <Divider />
+    </View>
   );
 }
 
@@ -150,5 +198,7 @@ function Ingredients({ dish, hallSlug, date }: { dish: MenuDish; hallSlug: HallS
 const styles = StyleSheet.create({
   score: { flexDirection: "row", alignItems: "baseline", gap: 6 },
   toggle: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 },
+  disclosure: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48 },
+  note: { paddingBottom: 12 },
   reports: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 12, padding: 12 },
 });
