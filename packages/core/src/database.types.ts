@@ -943,6 +943,52 @@ export type Database = {
           },
         ]
       }
+      plate_presets: {
+        Row: {
+          created_at: string
+          dining_hall_id: number | null
+          id: number
+          items: Json
+          name: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          dining_hall_id?: number | null
+          id?: never
+          items: Json
+          name: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          dining_hall_id?: number | null
+          id?: never
+          items?: Json
+          name?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plate_presets_dining_hall_id_fkey"
+            columns: ["dining_hall_id"]
+            isOneToOne: false
+            referencedRelation: "dining_halls"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "plate_presets_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       plate_rankings: {
         Row: {
           comment: string | null

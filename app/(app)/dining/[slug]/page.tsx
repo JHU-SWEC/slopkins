@@ -15,6 +15,7 @@ import {
 import { DayMenu, type MenuDay } from "./day-switcher";
 import { HallFriends, HallHeading } from "./hall-heading";
 import { MenuPicker } from "./menu-picker";
+import { getMyPresets } from "@slopkins/core/presets/presets";
 import { extendedScanTabEnabled, plateScanEnabled } from "@/features/plate-scan/flag";
 import { plateBuilderEnabled } from "@/features/plate-builder/flag";
 import { getFriendsByHall } from "@/features/dining/hall-summaries";
@@ -73,7 +74,7 @@ async function HallMenu({
     .then(({ data }) => data.user)
     .catch(() => null);
 
-  const [menus, scores, savedFoodIds, favoriteFoodIds, pending, rawMeatAlerts, myRawMeat] = await Promise.all([
+  const [menus, scores, savedFoodIds, favoriteFoodIds, pending, rawMeatAlerts, myRawMeat, presets] = await Promise.all([
     menusPromise,
     // Every item's score from everyone's ranked plates; missing ones just don't show.
     menusPromise.then(({ tabs }) =>
@@ -92,6 +93,8 @@ async function HallMenu({
           .catch(() => [])
       : [],
     user && isToday ? getMyRawMeatReports(supabase, user.id, hall.slug, date).catch(() => []) : [],
+    // Your plate presets, offered while logging (getMyPresets returns [] on an error).
+    user ? getMyPresets(supabase, user.id) : null,
   ]);
 
   // The halls show at once; today's friends stream in without holding up the menu.
@@ -157,6 +160,7 @@ async function HallMenu({
         extendedScanTabs={plateScanEnabled && isToday && user && (hall.slug !== "levering" || freshLeveringMenu(tabs)) ? tabs.filter((tab) =>
           extendedScanTabEnabled(hall.slug, tab.menuTypeSlug)).map((tab) => tab.menuTypeSlug) : []}
         canBuildPlate={plateBuilderEnabled}
+        presets={presets}
         captureScanFixtures={process.env.VERCEL_ENV !== "production" && process.env.PLATE_SCAN_CAPTURE_FIXTURES === "1"}
         rawMeat={{ counts: countByDish(rawMeatAlerts), mine: myRawMeat }}
       />
