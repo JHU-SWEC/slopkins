@@ -110,7 +110,7 @@ export async function getMyPresets(supabase: SupabaseClient, userId: string): Pr
 
 /** Saves a plate as a new preset. `hallSlug` is where it's being saved from. */
 export async function createPreset(
-  { supabase, userId }: Caller,
+  { supabase }: Caller,
   rawName: unknown,
   dishes: readonly { id: number; name: string }[],
   hallSlug: string | null,
@@ -130,8 +130,9 @@ export async function createPreset(
   }
   const { data, error } = await supabase
     .from("plate_presets")
+    // No user_id: it defaults to the signed-in user, and users may only
+    // insert name, dining_hall_id and items (column grants).
     .insert({
-      user_id: userId,
       name: named.name,
       dining_hall_id: diningHallId,
       items: items.map((item) => ({ food_id: item.foodId, name: item.name })),
