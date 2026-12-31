@@ -12,6 +12,9 @@ insert into auth.users (id, email) values
 insert into auth.users (id, email)
   select ('dd' || lpad(n::text, 2, '0') || '0000-0000-0000-0000-000000000000')::uuid, 'd' || n || '@example.com'
   from generate_series(1, 10) n;
+-- Accounts still on that placeholder are hidden from everyone else, so give
+-- them names, as real people tagged would have.
+update public.profiles set username = 'tagged_' || substr(id::text, 3, 2) where id::text like 'dd%';
 insert into public.dishes (nutrislice_food_id, name) values (999000011, 'Test rice');
 create function pg_temp.act_as(p_user uuid) returns void language sql as $$
   select set_config('role', 'authenticated', true),
