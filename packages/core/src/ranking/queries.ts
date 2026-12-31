@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { shownName } from "../profile/shared";
 import { plateTitle } from "../feed/plate-title";
 import { startOfDay, todayISO } from "../dates";
+import { dishNameKey, dishNamePattern } from "../dining/dish-names";
 import { getHall, sourceTabs, type HallSlug } from "../halls";
 import { one } from "../joined";
 import { DISH_LISTS, type DishList } from "./dish-lists";
@@ -330,8 +331,11 @@ export async function getRankedToday(supabase: SupabaseClient, limit = 5): Promi
 }
 
 /**
- * The best-liked plates with a photo that a menu item was on (by Nutrislice
- * food id), for the menu's dish sheet: a look at the dish on a real plate.
+ * The best-liked plates with a photo that a dish was on, for the menu's dish
+ * sheet: a look at the dish on a real plate. Matched by name, not food id,
+ * because Nutrislice gives one dish several ids and spellings over time
+ * (dish-names.ts), and today's id alone misses most of its plates.
+ *
  * Highest score first, newer first on a tie. Plates without a photo, or whose
  * photo was removed, are left out in the query, so `limit` photos come back
  * when there are that many. Same rows and RLS as getRankedToday. `with_dish`
@@ -340,24 +344,32 @@ export async function getRankedToday(supabase: SupabaseClient, limit = 5): Promi
  */
 export async function getTopPlatesWithDish(
   supabase: SupabaseClient,
-  foodId: number,
+  name: string,
   limit = 3,
   { orThrow = false } = {},
 ): Promise<TodayPlate[]> {
+  const fail = (error: unknown) => {
+    if (orThrow) throw error;
+    console.error("getTopPlatesWithDish failed", error);
+    return [];
+  };
+  const pattern = dishNamePattern(name);
+  if (!pattern) return [];
+  const key = dishNameKey(name);
+  const { data: dishes, error: dishError } = await supabase.from("dishes").select("id, name").ilike("name", pattern).limit(100);
+  if (dishError) return fail(dishError);
+  const ids = (dishes ?? []).filter((dish) => dishNameKey(dish.name) === key).map((dish) => dish.id);
+  if (ids.length === 0) return [];
+
   const { data, error } = await supabase
     .from("plate_rankings")
-    .select(
-      `score, sentiment, created_at, meals!inner(${PLATE_ROW_MEAL}, with_dish:meal_dishes!inner(dish:dishes!inner(nutrislice_food_id)))`,
-    )
-    .eq("meals.with_dish.dish.nutrislice_food_id", foodId)
+    .select(`score, sentiment, created_at, meals!inner(${PLATE_ROW_MEAL}, with_dish:meal_dishes!inner(dish_id))`)
+    .in("meals.with_dish.dish_id", ids)
     .not("meals.photo_path", "is", null)
     .is("meals.photo_deleted_at", null)
     .order("score", { ascending: false })
     .order("created_at", { ascending: false })
     .limit(limit);
-  if (error) {
-    if (orThrow) throw error;
-    console.error("getTopPlatesWithDish failed", error);
-  }
+  if (error) return fail(error);
   return toPlateRows((data ?? []) as unknown as PlateRowData[]);
 }

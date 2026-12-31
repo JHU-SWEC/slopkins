@@ -8,8 +8,8 @@ import { getTopPlatesWithDish, type TodayPlate } from "@slopkins/core/ranking/qu
 
 const SHOWN = 3;
 
-/** Each dish's plates once read, kept for the visit (the sheet unmounts on close). */
-const loaded = new Map<number, TodayPlate[]>();
+/** Each dish's plates once read, by name, kept for the visit (the sheet unmounts on close). */
+const loaded = new Map<string, TodayPlate[]>();
 /** Opened once, it starts open on the next dish too, until the page reloads. */
 let startOpen = false;
 
@@ -19,27 +19,27 @@ let startOpen = false;
  * plates are read (as the viewer, so blocks and reports apply) only once
  * it's opened.
  */
-export function DishPlates({ foodId }: { foodId: number }) {
+export function DishPlates({ name }: { name: string }) {
   const [open, setOpen] = useState(startOpen);
-  const [result, setResult] = useState<{ foodId: number; plates: TodayPlate[] | "error" } | null>(null);
-  const shown = loaded.get(foodId) ?? (result?.foodId === foodId ? result.plates : undefined);
+  const [result, setResult] = useState<{ name: string; plates: TodayPlate[] | "error" } | null>(null);
+  const shown = loaded.get(name) ?? (result?.name === name ? result.plates : undefined);
 
   useEffect(() => {
-    if (!open || loaded.has(foodId)) return;
+    if (!open || loaded.has(name)) return;
     let cancelled = false;
-    getTopPlatesWithDish(createClient(), foodId, SHOWN, { orThrow: true }).then(
+    getTopPlatesWithDish(createClient(), name, SHOWN, { orThrow: true }).then(
       (plates) => {
-        loaded.set(foodId, plates);
-        if (!cancelled) setResult({ foodId, plates });
+        loaded.set(name, plates);
+        if (!cancelled) setResult({ name, plates });
       },
       () => {
-        if (!cancelled) setResult({ foodId, plates: "error" });
+        if (!cancelled) setResult({ name, plates: "error" });
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [open, foodId]);
+  }, [open, name]);
 
   return (
     <details

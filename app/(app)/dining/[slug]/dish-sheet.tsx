@@ -69,8 +69,9 @@ export function DishSheet({
             )}
           </p>
           {dish.tags.length > 0 && <p className="mt-2 text-[13px] text-gray-500">{dish.tags.join(" · ")}</p>}
-          {/* Only a ranked dish has plates to show; keyed so each dish starts fresh. */}
-          {score && <DishPlates key={dish.id} foodId={dish.id} />}
+          {/* Not only for a scored dish: its plates may be under another of its
+              Nutrislice ids. Keyed so each dish starts fresh. */}
+          <DishPlates key={dish.id} name={dish.name} />
           {children}
           {/* No label to show for items without nutrition (the BLC cafe's). */}
           {signedIn && Object.values(dish.nutrition).some((value) => value !== null) && (
