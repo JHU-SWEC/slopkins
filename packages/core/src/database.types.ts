@@ -1577,6 +1577,15 @@ export type Database = {
         Args: { p_body: string; p_photo_path?: string }
         Returns: number
       }
+      dish_name_key: { Args: { p_name: string }; Returns: string }
+      dish_scores_by_name: {
+        Args: { p_food_ids: number[] }
+        Returns: {
+          avg_score: number
+          num_rankings: number
+          nutrislice_food_id: number
+        }[]
+      }
       log_and_rank_meal: {
         Args: {
           p_above?: number

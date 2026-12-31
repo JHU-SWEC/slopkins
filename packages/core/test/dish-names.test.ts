@@ -7,7 +7,8 @@ test("dishNameKey treats respellings of a dish as one", () => {
   assert.equal(key, "char grilled chicken thighs");
   assert.equal(dishNameKey("Char Grilled Chicken Thighs"), key);
   assert.equal(dishNameKey("  char grilled  CHICKEN thighs "), key);
-  assert.equal(dishNameKey("Jalapeño Poppers"), dishNameKey("Jalapeno Poppers"));
+  // Same rule as SQL's dish_name_key, which can't fold accents.
+  assert.equal(dishNameKey("Jalapeño Poppers"), "jalape o poppers");
   assert.equal(dishNameKey("Mac & Cheese"), "mac cheese");
   assert.notEqual(dishNameKey("Grilled Chicken"), dishNameKey("Grilled Chicken Thighs"));
 });

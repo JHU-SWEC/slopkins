@@ -235,19 +235,34 @@ export type DishScore = { score: number; plates: number };
 /**
  * Community scores for menu items, keyed by Nutrislice food id (what menus
  * use). Items no ranked plate has included are left out.
+ *
+ * A dish's score counts every plate any of its rows was on: Nutrislice gives
+ * one dish several food ids and spellings over time (dish_scores_by_name,
+ * dish-names.ts). Falls back to each id's own plates (the dish_scores view)
+ * if the database doesn't have that function yet.
  */
 export async function getDishScoresByFoodId(
   supabase: SupabaseClient,
   foodIds: number[],
 ): Promise<Record<number, DishScore>> {
   if (foodIds.length === 0) return {};
+  const ids = [...new Set(foodIds)];
+  const byFoodId: Record<number, DishScore> = {};
+  const { data: merged, error } = await supabase.rpc("dish_scores_by_name", { p_food_ids: ids });
+  if (!error) {
+    for (const row of (merged ?? []) as { nutrislice_food_id: number; avg_score: number | string | null; num_rankings: number }[]) {
+      if (row.avg_score === null) continue;
+      byFoodId[row.nutrislice_food_id] = { score: Number(row.avg_score), plates: Number(row.num_rankings) };
+    }
+    return byFoodId;
+  }
+
   // One round trip: each dish with its score embedded (PostgREST follows the
   // view's dish_id to dishes). !inner leaves out dishes nobody has ranked.
   const { data } = await supabase
     .from("dishes")
     .select("nutrislice_food_id, dish_scores!inner(avg_score, num_rankings)")
-    .in("nutrislice_food_id", [...new Set(foodIds)]);
-  const byFoodId: Record<number, DishScore> = {};
+    .in("nutrislice_food_id", ids);
   for (const row of (data ?? []) as { nutrislice_food_id: number; dish_scores: unknown }[]) {
     const score = one<{ avg_score: number | string | null; num_rankings: number }>(row.dish_scores);
     if (!score || score.avg_score === null) continue;
