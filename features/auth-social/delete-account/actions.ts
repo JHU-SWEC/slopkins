@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getBasicProfile } from "@slopkins/core/profile/queries";
 import { oauthUrl } from "../oauth";
+import { loginPath } from "../return-path";
 import { deleteAccount } from "./delete-account";
 import { signedInRecently } from "./recent";
 import { DELETE_ACCOUNT_COOKIE, DELETE_ACCOUNT_COOKIE_OPTIONS, DELETE_ACCOUNT_PAGE, DELETE_ACCOUNT_PATH } from "./shared";
@@ -17,7 +18,7 @@ export type DeleteState = { error?: string };
 export async function startDeletingAccount(_: DeleteState, form: FormData): Promise<DeleteState> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  if (!user) redirect(loginPath(DELETE_ACCOUNT_PAGE));
 
   const typed = String(form.get("username") ?? "").trim().replace(/^@/, "").toLowerCase();
   const profile = await getBasicProfile(supabase, { id: user.id });
@@ -37,7 +38,7 @@ export async function finishDeletingAccount(): Promise<DeleteState> {
   const supabase = await createClient();
   // Asks Supabase, rather than trusting the cookie's token alone.
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  if (!user) redirect(loginPath(DELETE_ACCOUNT_PAGE));
   const cookieStore = await cookies();
   const [{ data: claims }, { data: { session } }] = await Promise.all([supabase.auth.getClaims(), supabase.auth.getSession()]);
   if (cookieStore.get(DELETE_ACCOUNT_COOKIE)?.value !== user.id || !signedInRecently(claims?.claims)) {

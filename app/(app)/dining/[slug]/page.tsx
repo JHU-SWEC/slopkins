@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { getHall, halls, type Hall } from "@slopkins/core/halls";
 import { addDays, canLogOn, formatDay, menuDays, pickMenuDate, todayISO } from "@slopkins/core/dates";
-import { servingNowIndex } from "@slopkins/core/hours";
+import { lastStartedIndex, servingNowIndex } from "@slopkins/core/hours";
 import { freshLeveringMenu, getMenus, listMenus, withoutMacros } from "@/lib/menus";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { PendingMealsList } from "@/features/ranking/components/PendingMeals";
@@ -127,10 +127,11 @@ async function HallMenu({
   }
   const tabs = menus.tabs;
 
-  // Today opens on the meal being served now (or the next one that has food);
-  // other days start on the first tab. Levering starts on its first kitchen;
+  // Today opens on the meal being served now (or the next one that has food, or
+  // after the last one, that one); other days start on the first tab. Levering starts on its first kitchen;
   // the student center on the first stall open now (or opening next).
-  const firstTab = isToday ? Math.max(servingNowIndex(hall.slug, tabs), 0) : 0;
+  const servingNow = servingNowIndex(hall.slug, tabs);
+  const firstTab = isToday ? Math.max(servingNow >= 0 ? servingNow : lastStartedIndex(hall.slug, tabs), 0) : 0;
 
   return (
     <>

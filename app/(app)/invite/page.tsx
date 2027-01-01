@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { loginPath } from "@/features/auth-social/return-path";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { getInviteEmailConfig } from "@/features/auth-social/invites/email-config";
@@ -24,7 +25,7 @@ async function Invite({ searchParams }: Pick<PageProps<"/invite">, "searchParams
   await connection();
   const supabase = await createClient();
   const { data: { user } } = await getSignedInUser(supabase);
-  if (!user) redirect("/login");
+  if (!user) redirect(loginPath("/invite"));
 
   const { from } = await searchParams;
   const { data: profile } = await supabase.from("profiles").select("referral_code, display_name, username").eq("id", user.id).single();

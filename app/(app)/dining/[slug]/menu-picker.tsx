@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { dishCandidates, unambiguousDishes } from "@/features/plate-scan/candidates";
@@ -9,14 +10,14 @@ import { PlateBuilderSheet } from "@/features/plate-builder/plate-builder-sheet"
 import { hideDish, loadHiddenDishes, unhideDish } from "@/features/plate-builder/hidden";
 import { buildSections, mealStatus, SORTS, type SortKey } from "@slopkins/core/dining/sections";
 import { useMealPhoto } from "@/features/ranking/components/use-meal-photo";
-import { parseDraft, readDraftRaw, saveDraft, type MealDishSource } from "@/features/ranking/draft";
+import { parseDraft, readDraftRaw, sendDraft, type MealDishSource } from "@/features/ranking/draft";
 import { SENTIMENT_STYLES } from "@/features/ranking/components/styles";
 import { SaveDishToggle } from "@/features/ranking/components/save-dish-toggle";
 import { RawMeatReport } from "@/features/dining/raw-meat/report-button";
 import type { DishScore } from "@slopkins/core/ranking/queries";
 import { bandOf, formatScore, SCORE_RANGES } from "@slopkins/core/ranking/score";
-import { formatDay, todayISO } from "@slopkins/core/dates";
-import { servingNowIndex } from "@slopkins/core/hours";
+import { addDays, formatDay, todayISO } from "@slopkins/core/dates";
+import { beforeFirstMeal, lastStartedIndex, servingNowIndex } from "@slopkins/core/hours";
 import { stationLabel, type HallSlug } from "@slopkins/core/halls";
 import type { MenuDish, MenuTab, Nutrition } from "@slopkins/core/menu-types";
 import { mealTotals, nutritionFor, type Basis } from "@slopkins/core/nutrition";
@@ -34,6 +35,7 @@ import { ROW_FADE, useCurrentInView } from "./scroll-row";
 import { setShowMacros, useShowMacros } from "../use-macros";
 import { useEntryPulse, useMealLogGuide } from "../../meal-log-guide";
 import { ArrowRightIcon } from "@/lib/icons";
+import { LogInLink } from "@/features/auth-social/log-in-link";
 
 // The plate scanner's UI, loaded only once the camera button is tapped.
 const ScanPlate = dynamic(() => import("@/features/plate-scan/scan-plate"), { ssr: false });
@@ -103,12 +105,19 @@ export function MenuPicker({
 }) {
   const router = useRouter();
   const [going, startGoing] = useTransition();
-  const { active: guideActive, setActive: setGuideActive } = useMealLogGuide();
+  const { active: guideActive, setActive: setGuideActive, picked, setPicked } = useMealLogGuide();
   const pulse = useEntryPulse();
   const dishGuideRef = useRef<HTMLDivElement>(null);
   const scanRevealRef = useRef<HTMLDivElement>(null);
   const photo = useMealPhoto();
-  const [tabIndex, setTabIndex] = useState(firstTab);
+  // The meal you picked, here or at the hall you came from. -1: none, or this hall has no food for it.
+  const pickedTab = picked.meal === null ? -1 : tabs.findIndex((t) => t.meal === picked.meal && t.dishes.length > 0);
+  const [tabIndex, setTabIndex] = useState(() => {
+    if (pickedTab >= 0) return pickedTab;
+    // Logging: the meal you just ate rather than the next one.
+    const eaten = guideActive && isToday ? lastStartedIndex(hallSlug, tabs) : -1;
+    return eaten >= 0 ? eaten : firstTab;
+  });
   // Your plates: one per meal tab, so looking at dinner doesn't lose your lunch
   // picks (Levering's kitchens share one; see plateKey). Each in the order you picked.
   const [plates, setPlates] = useState<Record<string, Map<number, MenuDish>>>({});
@@ -176,6 +185,8 @@ export function MenuPicker({
   }
   // The draft this plate went to /rank as (its createdAt), until it's ranked.
   const sentDraft = useRef<string | null>(null);
+  // The photo that went with it: /rank may have removed or changed it since.
+  const sentPhoto = useRef<string | null>(null);
 
   // This page stays mounted, hidden, while you rank (cacheComponents keeps
   // recent routes in <Activity>), and effects run again when it's shown. Back
@@ -190,6 +201,7 @@ export function MenuPicker({
     if (sentDraft.current === null) return;
     if (parseDraft(readDraftRaw())?.createdAt === sentDraft.current) return;
     sentDraft.current = null;
+    sentPhoto.current = null;
     sourcesByPlate.current.clear();
     attributableScan.current = null;
     confirmedScans.current.clear();
@@ -239,6 +251,10 @@ export function MenuPicker({
   }
   function switchTab(index: number) {
     if (handoff.current) return;
+    if (tabs[index].meal) setPicked({ meal: tabs[index].meal });
+    showTab(index);
+  }
+  function showTab(index: number) {
     attributableScan.current = null;
     setTabIndex(index);
     endScan();
@@ -247,17 +263,32 @@ export function MenuPicker({
 
   // This page stays mounted while you're elsewhere, so coming back would show
   // whatever tab you left on, even hours later. Each time it's shown, move to the
-  // meal being served now, as a fresh visit would, unless you're mid-plate on
-  // this tab or a scan is open.
+  // meal you picked at the hall you came from, or else the one being served now,
+  // as a fresh visit would, unless you're mid-plate on this tab or a scan is open.
+  function moveTo(index: number) {
+    if (index < 0 || index === activeTab || plate.size > 0 || scanFile !== null || handoff.current) return;
+    showTab(index);
+  }
   useEffect(() => {
-    if (!isToday) return;
-    const now = servingNowIndex(hallSlug, tabs);
-    if (now < 0 || now === activeTab || plate.size > 0 || scanFile !== null) return;
     // Syncing with the clock, once per showing: one extra render is fine.
-    switchTab(now);
+    if (pickedTab >= 0) moveTo(pickedTab);
+    else if (isToday && !guideActive) moveTo(servingNowIndex(hallSlug, tabs));
     // Runs only when the page is shown, not on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Logging a meal: go to the one you just ate (at 2:05 pm, lunch and not
+  // dinner), unless you picked a meal yourself.
+  useEffect(() => {
+    if (guideActive && isToday && pickedTab < 0) moveTo(lastStartedIndex(hallSlug, tabs));
+    // Runs when logging starts and when the page is shown, not on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guideActive]);
+
+  // Switching halls keeps this day, even past one without days (the BLC cafe).
+  useEffect(() => {
+    if (!fixedMenu) setPicked({ day: isToday ? null : date });
+  }, [fixedMenu, isToday, date, setPicked]);
 
   function openScan() {
     if (handoff.current) return;
@@ -325,7 +356,7 @@ export function MenuPicker({
     const createdAt = new Date().toISOString();
     const extended = extendedScans.current.get(plateKey);
     const legacyId = confirmedScans.current.get(plateKey);
-    const draft: Parameters<typeof saveDraft>[0] = {
+    const draft: Parameters<typeof sendDraft>[0] = {
       hallSlug,
       menuTypeSlug: tab.menuTypeSlug,
       meal: tab.meal,
@@ -363,7 +394,8 @@ export function MenuPicker({
       setWaitingForScan(false);
     }
     sentDraft.current = createdAt;
-    saveDraft(draft);
+    sendDraft(draft, sentPhoto.current);
+    sentPhoto.current = draft.photoPath;
     startGoing(() => router.push("/rank"));
   }
 
@@ -571,6 +603,8 @@ export function MenuPicker({
 
   const status = isToday ? mealStatus(hallSlug, tab) : null;
   const busy = going || scanBusy || photo.uploading || waitingForScan;
+  // Logging after midnight or before breakfast: what you ate is on yesterday's menu.
+  const ateYesterday = canSelectDishes && isToday && plate.size === 0 && beforeFirstMeal(hallSlug, tabs);
 
   return (
     // Wide screens: the menu, with your plate in a column beside it. Not
@@ -621,6 +655,19 @@ export function MenuPicker({
         )}
         </div>
       </div>
+
+      {ateYesterday && (
+        <p className="mt-1 text-sm text-gray-500">
+          Ate last night?{" "}
+          <Link
+            href={`/dining/${hallSlug}?date=${addDays(date, -1)}`}
+            onNavigate={() => setPicked({ meal: "dinner" })}
+            className="inline-block py-2 text-foreground underline decoration-gray-300 underline-offset-4 hover:decoration-foreground"
+          >
+            Log yesterday&apos;s dinner
+          </Link>
+        </p>
+      )}
 
       {guideActive && scannable && (
         <input
@@ -907,6 +954,12 @@ export function MenuPicker({
           setLabelDish(dish);
         }}
       >
+        {/* Signed out, on a day that can be logged: what an account is for. */}
+        {sheetDish && !signedIn && canLog && (
+          <LogInLink className="mt-5 flex h-12 w-full items-center justify-center rounded-full bg-foreground text-[15px] text-background transition hover:opacity-85">
+            Log in to rank this
+          </LogInLink>
+        )}
         {/* Browsing: start logging a meal with this dish on the plate, so the
             rest of the plate can be picked from the menu. */}
         {sheetDish && canPick && !guideActive && (

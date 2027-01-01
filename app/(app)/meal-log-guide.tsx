@@ -2,17 +2,26 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import type { MealType } from "@slopkins/core/ranking/types";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+
+/** What you picked on a hall's menu: the meal, and the day when it isn't today. */
+type Picked = { meal: MealType | null; day: string | null };
+const NOTHING_PICKED: Picked = { meal: null, day: null };
 
 const LogGuideContext = createContext<{
   active: boolean;
   setActive: (active: boolean) => void;
+  /** Kept while you go from hall to hall, so comparing dinners stays on dinner. */
+  picked: Picked;
+  setPicked: (change: Partial<Picked>) => void;
   scanPulsePendingRef: RefObject<boolean>;
   checkboxFlashPendingRef: RefObject<boolean>;
 } | null>(null);
 
 export function MealLogGuideProvider({ children }: { children: ReactNode }) {
   const [active, setGuideActive] = useState(false);
+  const [picked, setAllPicked] = useState(NOTHING_PICKED);
   const scanPulsePendingRef = useRef(false);
   const checkboxFlashPendingRef = useRef(false);
 
@@ -22,8 +31,16 @@ export function MealLogGuideProvider({ children }: { children: ReactNode }) {
     setGuideActive(next);
   }
 
+  // Called from effects: changing nothing must not render again.
+  const setPicked = useCallback((change: Partial<Picked>) => {
+    setAllPicked((all) => {
+      const next = { ...all, ...change };
+      return next.meal === all.meal && next.day === all.day ? all : next;
+    });
+  }, []);
+
   return (
-    <LogGuideContext.Provider value={{ active, setActive, scanPulsePendingRef, checkboxFlashPendingRef }}>
+    <LogGuideContext.Provider value={{ active, setActive, picked, setPicked, scanPulsePendingRef, checkboxFlashPendingRef }}>
       {children}
     </LogGuideContext.Provider>
   );
@@ -82,7 +99,7 @@ export function CloseMealLogGuide({ stopPulse }: { stopPulse?: () => void }) {
 export function MealLogEntry() {
   const pathname = usePathname();
   const [openedOnHome] = useState(pathname === "/feed");
-  const { active, setActive, scanPulsePendingRef, checkboxFlashPendingRef } = useMealLogGuide();
+  const { active, setActive, setPicked, scanPulsePendingRef, checkboxFlashPendingRef } = useMealLogGuide();
   const previousPathname = useRef(pathname);
   const { pulsing, stopPulse } = useEntryPulse();
 
@@ -95,8 +112,10 @@ export function MealLogEntry() {
       scanPulsePendingRef.current = true;
       checkboxFlashPendingRef.current = true;
     }
+    // Away from the halls' menus, the next one opens on what's being served again.
+    if (!pathname.startsWith("/dining/")) setPicked(NOTHING_PICKED);
     previousPathname.current = pathname;
-  }, [active, scanPulsePendingRef, checkboxFlashPendingRef, pathname]);
+  }, [active, scanPulsePendingRef, checkboxFlashPendingRef, pathname, setPicked]);
 
   if (pathname === "/feed") {
     return (

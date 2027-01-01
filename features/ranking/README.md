@@ -6,7 +6,7 @@ Log a meal, then rank the plate as a whole. Schema: [docs/database-schema.md](..
 ## Pipeline
 
 1. **Log** (`/dining/[slug]`, picked from the campus map or the list at `/dining`, or the hall tabs on a hall's page). Tap what you had (or scan your plate); the bar lists them back. Any plate can be ranked, sides and all.
-   - The arrow opens `/rank` with the meal as an unsaved draft (`draft.ts`, in sessionStorage). Nothing is written yet. There's no "log only": every plate gets ranked.
+   - The arrow opens `/rank` with the meal as an unsaved draft (`draft.ts`, in sessionStorage). Nothing is written yet. The photo, caption, title and tags added there are kept in the draft, also when you go back and change the plate; Home and Menus show "Finish ranking your plate" while there is one (`components/draft-banner.tsx`). There's no "log only": every plate gets ranked.
    - Any day the menu can be browsed for, up to today, can be logged: last week and this week, so 7 to 13 days back (`canLogOn` in `packages/core/src/dates.ts`, mirrored by `log_meal`). That covers a late dinner ranked after midnight or a forgotten meal. The meal is saved on the menu's day (`meals.eaten_on`, from the draft's `serviceDate`), not the day it's ranked. Later days are browse-only; scanning is today only.
    - The menu lists the day's mains best-first ("Best today", by `dish_scores`), then the rest, then "Always here": dishes served every day that week (`MenuTab.staples`, from the cached week in `lib/menus.ts`).
 2. **Rank** (`/rank`). The whole plate:
@@ -15,7 +15,7 @@ Log a meal, then rank the plate as a whole. Schema: [docs/database-schema.md](..
    - Saves (`rank_plate`) as soon as the plate's spot is known: on the last answer, or right after the verdict when there's nothing to compare. No separate save step.
    - On the last answer, `logAndRankMealAction` saves the meal and its ranking together in one transaction (`log_and_rank_meal`), so a plate is never posted unranked.
    - No skip. Leave before the last answer and nothing is saved.
-3. **Summary**. The score reveal: the plate's score in its verdict color and its spot on your list. Rankings can't be changed yet (older plates that were skipped show **Rank it**).
+3. **Summary**. The score reveal: the plate's score in its verdict color and its spot on your list. **Change ranking** (and **Re-rank** in the post's ⋯ menu) opens `/rank?meal=<id>&change=1` to answer again; the plate keeps its old spot until the new one is saved. Older plates that were skipped show **Rank it**.
 
 Older meals were saved before ranking, so a queue still exists for them in `meal_dishes.rank_status`: a plate is waiting while any of its dishes is `pending`, and `rank_plate` marks them all `ranked`. The Log page shows "A plate to rank" for those, which opens `/rank?meal=<id>`. New meals never enter the queue.
 

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { loginPath } from "@/features/auth-social/return-path";
 import { Suspense } from "react";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { getPlateCount, getProfileData, getProfileTab, profileSelection } from "@slopkins/core/profile/queries";
@@ -26,7 +27,7 @@ async function MyProfile({ searchParams }: Pick<PageProps<"/profile">, "searchPa
   const {
     data: { user },
   } = await getSignedInUser(supabase);
-  if (!user) redirect("/login");
+  if (!user) redirect(loginPath("/profile"));
 
   // Your id is known already, so the tabs start loading alongside the header.
   const selection = profileSelection(await searchParams);

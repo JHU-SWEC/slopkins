@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { loginPath } from "@/features/auth-social/return-path";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { stopDeletingAccount } from "@/features/auth-social/delete-account/actions";
@@ -31,7 +32,7 @@ async function DeleteAccount() {
   await connection();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  if (!user) redirect(loginPath("/profile/delete"));
   const [profile, { data: claims }, cookieStore] = await Promise.all([
     getBasicProfile(supabase, { id: user.id }), supabase.auth.getClaims(), cookies(),
   ]);

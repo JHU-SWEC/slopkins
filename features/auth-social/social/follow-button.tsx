@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
+import { LogInLink } from "../log-in-link";
 import { setFollowing } from "./actions";
 
 // Instagram-style button: "Follow" / "Follow back" (filled) or "Following" (outlined).
@@ -61,9 +61,9 @@ export function FollowButton({
   // Signed-out visitors get sent to log in first.
   if (!signedIn) {
     return (
-      <Link href="/login" className={`${base} ${filled}`}>
+      <LogInLink className={`${base} ${filled}`}>
         Follow
-      </Link>
+      </LogInLink>
     );
   }
 

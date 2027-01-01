@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState, type ComponentProps } from "react";
 import { logOut } from "@/features/auth-social/actions";
+import { LogInLink } from "@/features/auth-social/log-in-link";
+import { clearDraft } from "@/features/ranking/draft";
 import { FeedbackDialog } from "@/features/feedback/feedback-dialog";
 import { ProfileSkinToggle } from "@/features/auth-social/invites/profile-skin-toggle";
 import { createClient } from "@/lib/supabase/client";
@@ -144,11 +146,12 @@ function SettingsMenuContent({
             Send feedback
           </button>
           {signedIn === false ? (
-            <Link href="/login" role="menuitem" onClick={close} className={`${ITEM} text-gray-700`}>
+            <LogInLink role="menuitem" onClick={close} className={`${ITEM} text-gray-700`}>
               Log In
-            </Link>
+            </LogInLink>
           ) : (
-            <form action={logOut}>
+            // A plate waiting to be ranked is yours: don't leave it for whoever logs in next.
+            <form action={logOut} onSubmit={clearDraft}>
               <button type="submit" role="menuitem" className={`${ITEM} text-red-600 hover:text-red-700`}>
                 Log Out
               </button>

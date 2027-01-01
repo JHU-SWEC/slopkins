@@ -13,7 +13,7 @@ import type { ActivityVisit } from "./pages";
 /** What signed-out visitors see instead. */
 export function SignedOutActivity() {
   return (
-    <EmptyState action={{ label: "Log in", href: "/login" }}>
+    <EmptyState action={{ label: "Log in", href: "/login?next=/activity" }}>
       Log in to see who followed you and who liked, commented on or bookmarked your posts.
     </EmptyState>
   );

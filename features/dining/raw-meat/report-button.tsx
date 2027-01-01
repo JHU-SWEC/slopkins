@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
+import { LogInLink } from "@/features/auth-social/log-in-link";
 import { reportRawMeatAction, undoRawMeatReportAction } from "./actions";
 import { WarningIcon } from "./alert-list";
 
@@ -71,12 +71,11 @@ export function RawMeatReport({
         </button>
       )}
       {!canReport && showLogIn && (
-        <Link
-          href="/login"
-          className="mt-2 flex h-11 w-full items-center justify-center rounded-full border border-disliked/40 text-[15px] text-disliked transition hover:bg-disliked/10"
-        >
+        // Quiet: the sheet's main button is about ranking, and a red one here
+        // makes every dish look suspect.
+        <LogInLink className="inline-flex min-h-11 items-center text-[13px] text-gray-500 underline decoration-gray-300 underline-offset-4 transition hover:text-foreground">
           Log in to report raw meat
-        </Link>
+        </LogInLink>
       )}
       {error && (
         <p role="alert" className="mt-2 text-center text-[13px] text-disliked">
