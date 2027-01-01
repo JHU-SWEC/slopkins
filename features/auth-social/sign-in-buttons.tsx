@@ -4,9 +4,10 @@ import { useActionState } from "react";
 import { signInWithApple, signInWithGoogle, type SignInState } from "./actions";
 
 // Used on the home screen and /login (the same page).
-export function GoogleSignInButton() {
+// `next`: the page to come back to, if they came from one.
+export function GoogleSignInButton({ next }: { next?: string | null }) {
   return (
-    <SignInButton action={signInWithGoogle} name="Google">
+    <SignInButton action={signInWithGoogle} name="Google" next={next}>
       {/* On a dark button the G sits on white, as Google's guidelines ask. */}
       <span className="grid size-7 place-items-center rounded-full bg-white">
         <GoogleLogo />
@@ -16,23 +17,25 @@ export function GoogleSignInButton() {
 }
 
 /** For people who joined on the iPhone app with Apple. */
-export function AppleSignInButton() {
+export function AppleSignInButton({ next }: { next?: string | null }) {
   return (
-    <SignInButton action={signInWithApple} name="Apple">
+    <SignInButton action={signInWithApple} name="Apple" next={next}>
       <span className="grid size-7 place-items-center"><AppleLogo /></span>
     </SignInButton>
   );
 }
 
-function SignInButton({ action, name, children }: {
-  action: (state: SignInState) => Promise<SignInState>;
+function SignInButton({ action, name, next, children }: {
+  action: (state: SignInState, form: FormData) => Promise<SignInState>;
   name: string;
+  next?: string | null;
   children: React.ReactNode;
 }) {
-  const [state, formAction, pending] = useActionState<SignInState>(action, {});
+  const [state, formAction, pending] = useActionState<SignInState, FormData>(action, {});
 
   return (
     <form action={formAction}>
+      {next && <input type="hidden" name="next" value={next} />}
       <button
         type="submit"
         disabled={pending}

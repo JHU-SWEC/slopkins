@@ -155,6 +155,31 @@ export function servingNowIndex(
   return next ? next.index : -1;
 }
 
+/**
+ * Today's tab for the meal that started most recently, still on or not: the
+ * one you'd be logging, since people log after they eat. -1 before the first
+ * meal of the day, and at halls without meals.
+ */
+export function lastStartedIndex(
+  hall: HallSlug,
+  tabs: { meal: Meal | null; dishes: unknown[] }[],
+  now = new Date(),
+): number {
+  let last = { index: -1, start: -1 };
+  tabs.forEach((tab, index) => {
+    if (!tab.meal || tab.dishes.length === 0) return;
+    const timing = mealTiming(hall, tab.meal, now);
+    if ((timing.state === "now" || timing.state === "ended") && timing.start > last.start) last = { index, start: timing.start };
+  });
+  return last.index;
+}
+
+/** Whether none of these meals has started yet today (so the last one eaten was yesterday's). */
+export function beforeFirstMeal(hall: HallSlug, tabs: { meal: Meal | null }[], now = new Date()) {
+  const states = tabs.flatMap((tab) => (tab.meal ? [mealTiming(hall, tab.meal, now).state] : []));
+  return states.includes("later") && !states.includes("now") && !states.includes("ended");
+}
+
 /** "7 am", "10:30 am", "12 pm". */
 export function formatTime(minutes: number) {
   const hour = Math.floor(minutes / 60);

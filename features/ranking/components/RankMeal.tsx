@@ -3,9 +3,9 @@
 import Link from "next/link";
 import Image from "next/image";
 import { unstable_rethrow, useRouter } from "next/navigation";
-import { startTransition, useMemo, useState, useSyncExternalStore, useTransition } from "react";
+import { startTransition, useLayoutEffect, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import { logAndRankMealAction, rankPlateAction, rerankPlateAction, type ActionResult } from "../actions";
-import { clearDraft, draftAsMeal, parseDraft, readDraftRaw, type MealDraft } from "../draft";
+import { clearDraft, draftAsMeal, parseDraft, readDraftRaw, updateDraft, type MealDraft } from "../draft";
 import { mealTitle } from "@slopkins/core/ranking/format";
 import type { MealWithDishes, RankedPlate } from "@slopkins/core/ranking/types";
 import { Confetti } from "./Confetti";
@@ -23,12 +23,21 @@ import { mealPhotoSrc } from "../photo";
 /**
  * Ranking for one logged meal: the plate as a whole, then a summary.
  * `meal` and `list` come from the server; each action re-renders the page with fresh data.
+ * `change`: open on the questions even if it's ranked, to change the answers.
+ * The plate keeps its old spot until the new one is saved.
  */
-export default function RankMeal({ meal, list }: { meal: MealWithDishes; list: RankedPlate[] }) {
+export default function RankMeal({ meal, list, change = false }: { meal: MealWithDishes; list: RankedPlate[]; change?: boolean }) {
   const [saving, startSaving] = useTransition();
   const [error, setError] = useState<string | null>(null);
   // Ranked on this visit (not an old link to a ranked plate), so it's worth celebrating.
   const [justRanked, setJustRanked] = useState(false);
+  const [changing, setChanging] = useState(change);
+  // This page stays mounted, hidden, after you leave. Opening it again from
+  // Re-rank should ask again, not show the last result.
+  useLayoutEffect(() => () => {
+    setChanging(change);
+    setJustRanked(false);
+  }, [change]);
 
   function run(action: () => Promise<ActionResult>, onDone?: () => void) {
     setError(null);
@@ -47,7 +56,7 @@ export default function RankMeal({ meal, list }: { meal: MealWithDishes; list: R
     </p>
   );
 
-  if (!waiting) {
+  if (!waiting && !changing) {
     return (
       <>
         <Summary
@@ -55,6 +64,11 @@ export default function RankMeal({ meal, list }: { meal: MealWithDishes; list: R
           list={list}
           celebrate={justRanked}
           onRank={() => run(() => rerankPlateAction(meal.id))}
+          change={
+            <button type="button" onClick={() => setChanging(true)} className={QUIET_LINK}>
+              Change ranking
+            </button>
+          }
         />
         {errorLine}
       </>
@@ -68,12 +82,20 @@ export default function RankMeal({ meal, list }: { meal: MealWithDishes; list: R
         key={meal.id}
         meal={meal}
         list={list}
+        customTitle={meal.custom_title ?? undefined}
         onRank={(result) =>
           run(
             () => rankPlateAction({ ...result, mealId: meal.id }),
-            () => setJustRanked(true),
+            () => {
+              setJustRanked(true);
+              setChanging(false);
+            },
           )
         }
+        onBack={waiting ? undefined : () => {
+          setError(null);
+          setChanging(false);
+        }}
         failed={error !== null}
       />
       {errorLine}
@@ -107,17 +129,34 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<{ meal: MealWithDishes; list: RankedPlate[] } | null>(null);
   // A photo picked here (the menu's scanner may have added one already).
-  const photo = useMealPhoto();
-  const [caption, setCaption] = useState("");
-  const [customTitle, setCustomTitle] = useState("");
-  const [tagged, setTagged] = useState<TaggedPerson[]>([]);
+  const photo = useMealPhoto((photoPath) => keep({ photoPath }));
+  // Kept in the draft as they change, so they start from what it has.
+  const [caption, setCaption] = useState(draft?.caption ?? "");
+  const [customTitle, setCustomTitle] = useState(draft?.customTitle ?? "");
+  const [tagged, setTagged] = useState<TaggedPerson[]>(draft?.tagged ?? []);
   const [draftPhotoRemoved, setDraftPhotoRemoved] = useState(false);
+  function keep(changes: Parameters<typeof updateDraft>[1]) {
+    if (draft) updateDraft(draft.createdAt, changes);
+  }
   // One id per draft (DraftSteps is keyed by it), so a retry or double tap
   // after a lost reply saves one meal, not two. Needs a secure context.
   const [clientId] = useState(() => globalThis.crypto?.randomUUID?.());
 
   if (saved) {
-    return <Summary meal={saved.meal} list={saved.list} celebrate onRank={() => {}} />;
+    return (
+      <Summary
+        meal={saved.meal}
+        list={saved.list}
+        celebrate
+        onRank={() => {}}
+        change={
+          // In place of this page, so Back doesn't return to the old score.
+          <Link href={`/rank?meal=${saved.meal.id}&change=1`} replace className={QUIET_LINK}>
+            Change ranking
+          </Link>
+        }
+      />
+    );
   }
   if (draft === undefined) {
     return <div className="mt-16 h-40 animate-pulse rounded-3xl bg-gray-100" />;
@@ -179,7 +218,10 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
       {/* Always there, one line that grows as you type; no autofocus, so the keyboard waits until you tap it. */}
       <textarea
         value={caption}
-        onChange={(event) => setCaption(event.target.value)}
+        onChange={(event) => {
+          setCaption(event.target.value);
+          keep({ caption: event.target.value });
+        }}
         maxLength={500}
         rows={1}
         placeholder="Add a caption…"
@@ -188,7 +230,13 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
       />
       <div className="mt-2 flex flex-col items-start gap-1">
         <span className="text-xs font-bold">Tag friends</span>
-        <TagFriends tagged={tagged} onChange={setTagged} />
+        <TagFriends
+          tagged={tagged}
+          onChange={(people) => {
+            setTagged(people);
+            keep({ tagged: people });
+          }}
+        />
       </div>
       <div className="mt-2 flex flex-col items-start gap-1">
         <span className="text-xs font-bold">Add a photo</span>
@@ -211,6 +259,7 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
                 onClick={() => {
                   photo.remove();
                   setDraftPhotoRemoved(true);
+                  keep({ photoPath: null });
                 }}
                 aria-label="Remove photo"
                 title="Remove photo"
@@ -241,7 +290,10 @@ function DraftSteps({ draft, list }: { draft: MealDraft | null | undefined; list
           <input
             type="text"
             value={customTitle}
-            onChange={(event) => setCustomTitle(event.target.value)}
+            onChange={(event) => {
+              setCustomTitle(event.target.value);
+              keep({ customTitle: event.target.value });
+            }}
             maxLength={80}
             placeholder="Title"
             aria-label="Custom post title"
@@ -280,17 +332,22 @@ function milestone(ranking: RankedPlate, total: number): string | null {
   return null;
 }
 
+const QUIET_LINK = "px-3 py-3 text-[15px] text-gray-500 transition hover:text-foreground";
+
 function Summary({
   meal,
   list,
   celebrate,
   onRank,
+  change,
 }: {
   meal: MealWithDishes;
   list: RankedPlate[];
   /** Ranked just now, so a big moment gets confetti. */
   celebrate: boolean;
   onRank: () => void;
+  /** "Change ranking", for a plate that's ranked. */
+  change: React.ReactNode;
 }) {
   const ranking = list.find((item) => item.meal_id === meal.id);
   const headline = ranking && celebrate ? milestone(ranking, list.length) : null;
@@ -340,9 +397,12 @@ function Summary({
         <Link href="/feed" className={button("primary", { full: true })}>
           Done
         </Link>
-        <Link href="/profile#rankings" className="px-3 py-3 text-[15px] text-gray-500 transition hover:text-foreground">
-          See your list
-        </Link>
+        <div className="flex flex-wrap justify-center">
+          <Link href="/profile#rankings" className={QUIET_LINK}>
+            See your list
+          </Link>
+          {ranking && change}
+        </div>
       </div>
     </div>
   );

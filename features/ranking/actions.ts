@@ -3,6 +3,7 @@
 // Writes for meals and rankings. Reads are in @slopkins/core/ranking/queries.
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { loginPath } from "@/features/auth-social/return-path";
 import { removeWantToTry, type DishList } from "@slopkins/core/ranking/dish-lists";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 import { SENTIMENT_ORDER } from "@slopkins/core/ranking/insertion";
@@ -32,14 +33,14 @@ export async function logAndRankMealAction(input: Omit<SaveMealInput, "place"> &
   position: number;
 }): Promise<ActionResult & { mealId?: number; list?: RankedPlate[] }> {
   const { supabase, user } = await signedIn();
-  if (!user) redirect("/login");
+  if (!user) redirect(loginPath("/rank"));
 
   const { position, ...meal } = input;
   const result = await logAndRankMeal({ supabase, userId: user.id }, { ...meal, place: { position } });
   return "error" in result ? { error: result.error } : result;
 }
 
-/** Places one of your plates on your list (see rank_plate in the migrations). */
+/** Places one of your plates on your list, or moves it (see rank_plate in the migrations). */
 export async function rankPlateAction(input: RankPlateInput): Promise<ActionResult> {
   const { supabase, user } = await signedIn();
   if (!user) return { error: "Log in to rank plates." };
@@ -51,6 +52,8 @@ export async function rankPlateAction(input: RankPlateInput): Promise<ActionResu
     input.position >= 0;
   if (!valid) return { error: "Couldn't save that ranking." };
 
+  // Ranked before: this only changes its place.
+  const { data: before } = await supabase.from("plate_rankings").select("meal_id").eq("meal_id", input.mealId).maybeSingle();
   const { error } = await supabase.rpc("rank_plate", {
     p_meal_id: input.mealId,
     p_sentiment: input.sentiment,
@@ -61,11 +64,14 @@ export async function rankPlateAction(input: RankPlateInput): Promise<ActionResu
     return { error: "Couldn't save that ranking. Please try again." };
   }
 
-  // You've tried these dishes now, so they come off Want to try.
-  const { data: eaten } = await supabase.from("meal_dishes").select("dish_id").eq("meal_id", input.mealId);
-  const dishIds = (eaten ?? []).map((row) => row.dish_id as number);
-  if (dishIds.length > 0) {
-    await supabase.from("dish_alerts").delete().eq("user_id", user.id).in("dish_id", dishIds);
+  // You've tried these dishes now, so they come off Want to try. Not when
+  // changing a ranking: one saved since then was meant to stay.
+  if (!before) {
+    const { data: eaten } = await supabase.from("meal_dishes").select("dish_id").eq("meal_id", input.mealId);
+    const dishIds = (eaten ?? []).map((row) => row.dish_id as number);
+    if (dishIds.length > 0) {
+      await supabase.from("dish_alerts").delete().eq("user_id", user.id).in("dish_id", dishIds);
+    }
   }
 
   refresh();

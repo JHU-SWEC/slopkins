@@ -21,9 +21,10 @@ export type MealPhoto = {
 /**
  * State for the optional meal photo. Uploads straight to Supabase Storage as
  * soon as a photo is picked (going through the server would hit Next.js's
- * 1 MB form limit), so it's usually done by the time you tap Log.
+ * 1 MB form limit), so it's usually done by the time you tap Log. `onUploaded`
+ * runs even if you've gone to another page by then.
  */
-export function useMealPhoto(): MealPhoto {
+export function useMealPhoto(onUploaded?: (path: string) => void): MealPhoto {
   const [path, setPath] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -85,6 +86,7 @@ export function useMealPhoto(): MealPhoto {
       return;
     }
     setPath(objectPath);
+    onUploaded?.(objectPath);
   }
 
   function remove() {

@@ -4,28 +4,31 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { BestRightNow } from "@/features/dining/best-right-now";
 import { AppleSignInButton, GoogleSignInButton } from "@/features/auth-social/sign-in-buttons";
+import { safeReturnPath } from "@/features/auth-social/return-path";
 import { INVITE_DESCRIPTION } from "@/features/auth-social/invites/shared";
 import { createClient } from "@/lib/supabase/server";
 import { Logo } from "./(app)/logo";
 
 // The front door (and /login): the logo, one line, sign in. The one extra is a
 // live line at the bottom naming the best dish being served right now.
-export default function SignIn() {
+// /login?next=<path> comes back to that page after signing in.
+export default function SignIn({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return (
     <Suspense fallback={<div className="min-h-dvh" aria-busy="true" />}>
-      <SignInContent />
+      <SignInContent searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function SignInContent() {
+async function SignInContent({ searchParams }: Parameters<typeof SignIn>[0]) {
   // The home page doubles as the sign-in page. If this browser already has a
-  // valid Supabase session cookie, skip the sign-in screen and open the feed.
+  // valid Supabase session cookie, skip the sign-in screen.
   // Wait for the real request first: checking the session reads the clock.
   await connection();
+  const next = safeReturnPath((await searchParams).next);
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
-  if (data?.claims.sub) redirect("/feed");
+  if (data?.claims.sub) redirect(next ?? "/feed");
 
   return (
     <div className="relative flex min-h-dvh items-center bg-background text-foreground">
@@ -42,11 +45,11 @@ async function SignInContent() {
         </p>
 
         <div className="mt-10 space-y-3">
-          <GoogleSignInButton />
+          <GoogleSignInButton next={next} />
           {/* Only once Apple's sign-in for websites is set up (README). */}
-          {process.env.APPLE_SERVICES_ID && <AppleSignInButton />}
+          {process.env.APPLE_SERVICES_ID && <AppleSignInButton next={next} />}
         </div>
-        <Link href="/dining" className="mt-5 inline-block text-[15px] text-gray-500 transition hover:text-foreground">
+        <Link href={next?.startsWith("/dining") ? next : "/dining"} className="mt-5 inline-block text-[15px] text-gray-500 transition hover:text-foreground">
           Just browse the menus
         </Link>
       </main>

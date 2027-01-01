@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { loginPath } from "@/features/auth-social/return-path";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { getBasicProfile, getProfileDetails } from "@slopkins/core/profile/queries";
@@ -39,7 +40,7 @@ async function EditProfile() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
+  if (!user) redirect(loginPath("/profile/edit"));
 
   const [basic, details] = await Promise.all([
     getBasicProfile(supabase, { id: user.id }),

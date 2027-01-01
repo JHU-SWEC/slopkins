@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LogInLink } from "@/features/auth-social/log-in-link";
 import { ArrowRightIcon } from "@/lib/icons";
 import { SideColumn } from "@/lib/ui";
 import { formatDay } from "@slopkins/core/dates";
@@ -66,12 +67,9 @@ export function PlateBar({
   ) : !signedIn ? (
     <>
       <p className="flex-1 font-serif text-[1.09rem] leading-tight text-gray-500">Log in to rank what you had.</p>
-      <Link
-        href="/login"
-        className="flex h-12 shrink-0 items-center rounded-full bg-foreground px-6 text-[15px] text-background transition hover:opacity-85"
-      >
+      <LogInLink className="flex h-12 shrink-0 items-center rounded-full bg-foreground px-6 text-[15px] text-background transition hover:opacity-85">
         Log in
-      </Link>
+      </LogInLink>
     </>
   ) : (
     <>

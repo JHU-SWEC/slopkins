@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { loginPath } from "@/features/auth-social/return-path";
 import { saveProfile } from "@slopkins/core/profile/writes";
 import { createClient, getSignedInUser } from "@/lib/supabase/server";
 
@@ -14,7 +15,7 @@ export async function updateProfile(
   const {
     data: { user },
   } = await getSignedInUser(supabase);
-  if (!user) redirect("/login");
+  if (!user) redirect(loginPath("/profile/edit"));
 
   const field = (name: string) => String(formData.get(name) ?? "");
   const { error } = await saveProfile({ supabase, userId: user.id }, {

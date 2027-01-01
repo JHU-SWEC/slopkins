@@ -6,6 +6,7 @@ import { FeedInvites } from "@/features/auth-social/invites/feed-invites";
 import { getInviteEmailConfig } from "@/features/auth-social/invites/email-config";
 import { getInviteAppUrl, INVITE_PROMPT_COOKIE, winterInvitesLeft } from "@/features/auth-social/invites/shared";
 import { PagedPosts } from "@/features/feed/paged-posts";
+import { DraftBanner } from "@/features/ranking/components/draft-banner";
 import { PostComposer } from "@/features/feed/post-composer";
 import { getPostPage } from "@slopkins/core/feed/pages";
 import { Logo } from "../logo";
@@ -53,6 +54,7 @@ async function Feed() {
 
   return (
     <>
+      <DraftBanner className="mb-4" />
       <PostComposer />
       <Suspense>
         <FeedReferral supabase={supabase} userId={user.id} />
